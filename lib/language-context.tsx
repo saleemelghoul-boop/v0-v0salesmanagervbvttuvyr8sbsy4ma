@@ -1,0 +1,205 @@
+"use client"
+
+import type React from "react"
+import { createContext, useContext, useState, useEffect } from "react"
+
+type Language = "ar" | "en"
+
+type LanguageContextType = {
+  language: Language
+  setLanguage: (lang: Language) => void
+  t: (key: string) => string
+}
+
+const LanguageContext = createContext<LanguageContextType>({
+  language: "ar",
+  setLanguage: () => {},
+  t: () => "",
+})
+
+const translations: Record<Language, Record<string, string>> = {
+  ar: {
+    "app.title": "triaq-jadid",
+    "nav.orders": "طلبياتي",
+    "nav.customers": "عملائي",
+    "nav.notifications": "الإشعارات",
+    "nav.create": "طلبية جديدة",
+    "nav.admin": "الإدارة",
+    "button.delete": "حذف",
+    "button.confirm": "تأكيد",
+    "button.cancel": "إلغاء",
+    "button.edit": "تعديل",
+    "button.add": "إضافة",
+    "button.save": "حفظ",
+    "message.deleteConfirm": "هل أنت متأكد من حذف هذه الطلبية نهائياً؟",
+    "message.deleteSuccess": "تم حذف الطلبية بنجاح",
+    "message.deleteCustomerConfirm": "هل أنت متأكد من حذف هذا العميل؟",
+    "message.deleteCustomerSuccess": "تم حذف العميل بنجاح",
+    "message.customerAdded": "تم إضافة العميل بنجاح!",
+    "message.customerUpdated": "تم تعديل العميل بنجاح!",
+    "message.error": "حدث خطأ",
+    "customers.manage": "إدارة العملاء",
+    "customers.pharmacies": "الصيدليات والعملاء",
+    "customers.addNew": "إضافة عميل جديد",
+    "customers.editTitle": "تعديل العميل",
+    "customers.addTitle": "إضافة عميل جديد",
+    "customers.noCustomers": "لا يوجد عملاء مضافين",
+    "customers.addToStart": "قم بإضافة عملائك للبدء",
+    "customers.name": "اسم العميل / الصيدلية",
+    "customers.namePlaceholder": "مثال: صيدلية الشفاء",
+    "customers.phone": "رقم الهاتف",
+    "customers.phonePlaceholder": "07XX XXX XXXX",
+    "customers.area": "المنطقة",
+    "customers.areaPlaceholder": "مثال: الكرادة، المنصور...",
+    "customers.address": "العنوان التفصيلي",
+    "customers.notes": "ملاحظات",
+    "customers.notesPlaceholder": "ملاحظات إضافية",
+    "customers.saveChanges": "حفظ التعديلات",
+    "customers.createOrder": "إنشاء طلبية",
+    loading: "جاري التحميل...",
+    "createOrderView.title": "إنشاء طلبية جديدة",
+    "createOrderView.description": "أنشئ طلبية جديدة بإضافة صور أو نص الطلبية",
+    "createOrderView.refresh": "تحديث",
+    "createOrderView.selectCustomer": "اختر العميل",
+    "createOrderView.noCustomers": "لا يوجد عملاء - قم بإضافة عملاء أولاً",
+    "createOrderView.selectCustomerPlaceholder": "اختر عميلاً من القائمة",
+    "createOrderView.writeOrderText": "كتابة نص الطلبية",
+    "createOrderView.writeOrderTextDescription": "اكتب وصف الطلبية بالتفاصيل (اختياري)",
+    "createOrderView.writeOrderTextPlaceholder": "مثال: أحتاج إلى 100 علبة من الفيتامينات...",
+    "createOrderView.textWritten": "تم كتابة {count} حرف",
+    "createOrderView.attachImages": "إرفاق الصور",
+    "createOrderView.attachImagesDescription": "أضف صور من المنتجات المطلوبة",
+    "createOrderView.captureImage": "التقاط صورة",
+    "createOrderView.selectFromGallery": "من المعرض",
+    "createOrderView.image": "صورة",
+    "createOrderView.saveDraft": "حفظ كمسودة",
+    "createOrderView.sendToManager": "إرسال للمدير",
+    "createOrderView.sending": "جاري الإرسال...",
+    "admin.welcome": "مرحباً،",
+    "admin.dashboard": "لوحة تحكم المدير",
+    "admin.toggleTheme": "تبديل الوضع",
+    "admin.orders": "الطلبيات",
+    "admin.messages": "رسائل",
+    "admin.targets": "الأهداف",
+    "admin.stats": "الإحصائيات",
+    "admin.reps": "المندوبين",
+    "admin.products": "المنتجات",
+    "admin.admins": "المديرين",
+    "admin.advances": "السلف",
+    // Sales rep bottom nav
+    "salesRep.newOrder": "طلب جديد",
+    "salesRep.myOrders": "طلباتي",
+    "salesRep.customers": "العملاء",
+    "salesRep.notifications": "الإشعارات",
+  },
+  en: {
+    "app.title": "triaq-jadid",
+    "nav.orders": "My Orders",
+    "nav.customers": "Customers",
+    "nav.notifications": "Notifications",
+    "nav.create": "New Order",
+    "nav.admin": "Admin",
+    "button.delete": "Delete",
+    "button.confirm": "Confirm",
+    "button.cancel": "Cancel",
+    "button.edit": "Edit",
+    "button.add": "Add",
+    "button.save": "Save",
+    "message.deleteConfirm": "Are you sure you want to permanently delete this order?",
+    "message.deleteSuccess": "Order deleted successfully",
+    "message.deleteCustomerConfirm": "Are you sure you want to delete this customer?",
+    "message.deleteCustomerSuccess": "Customer deleted successfully",
+    "message.customerAdded": "Customer added successfully!",
+    "message.customerUpdated": "Customer updated successfully!",
+    "message.error": "An error occurred",
+    "customers.manage": "Manage Customers",
+    "customers.pharmacies": "Pharmacies & Customers",
+    "customers.addNew": "Add Customer",
+    "customers.editTitle": "Edit Customer",
+    "customers.addTitle": "Add New Customer",
+    "customers.noCustomers": "No customers added",
+    "customers.addToStart": "Add your customers to get started",
+    "customers.name": "Customer / Pharmacy Name",
+    "customers.namePlaceholder": "Example: Al-Shifa Pharmacy",
+    "customers.phone": "Phone Number",
+    "customers.phonePlaceholder": "07XX XXX XXXX",
+    "customers.area": "Area",
+    "customers.areaPlaceholder": "Example: Al-Karada, Al-Mansur...",
+    "customers.address": "Detailed Address",
+    "customers.notes": "Notes",
+    "customers.notesPlaceholder": "Additional notes",
+    "customers.saveChanges": "Save Changes",
+    "customers.createOrder": "Create Order",
+    loading: "Loading...",
+    "createOrderView.title": "Create New Order",
+    "createOrderView.description": "Create a new order by adding photos or order text",
+    "createOrderView.refresh": "Refresh",
+    "createOrderView.selectCustomer": "Select Customer",
+    "createOrderView.noCustomers": "No customers - please add customers first",
+    "createOrderView.selectCustomerPlaceholder": "Select a customer from the list",
+    "createOrderView.writeOrderText": "Order Text",
+    "createOrderView.writeOrderTextDescription": "Write a detailed description of your order (optional)",
+    "createOrderView.writeOrderTextPlaceholder": "Example: I need 100 boxes of vitamins...",
+    "createOrderView.textWritten": "{count} characters written",
+    "createOrderView.attachImages": "Attach Images",
+    "createOrderView.attachImagesDescription": "Add photos of the requested products",
+    "createOrderView.captureImage": "Capture Photo",
+    "createOrderView.selectFromGallery": "From Gallery",
+    "createOrderView.image": "Image",
+    "createOrderView.saveDraft": "Save Draft",
+    "createOrderView.sendToManager": "Send to Manager",
+    "createOrderView.sending": "Sending...",
+    "admin.welcome": "Welcome,",
+    "admin.dashboard": "Admin Dashboard",
+    "admin.toggleTheme": "Toggle Theme",
+    "admin.orders": "Orders",
+    "admin.messages": "Messages",
+    "admin.targets": "Targets",
+    "admin.stats": "Statistics",
+    "admin.reps": "Sales Reps",
+    "admin.products": "Products",
+    "admin.admins": "Admins",
+    "admin.advances": "Advances",
+    // Sales rep bottom nav
+    "salesRep.newOrder": "New Order",
+    "salesRep.myOrders": "My Orders",
+    "salesRep.customers": "Customers",
+    "salesRep.notifications": "Notifications",
+  },
+}
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguageState] = useState<Language>("ar")
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    const saved = localStorage.getItem("language") as Language | null
+    if (saved && (saved === "ar" || saved === "en")) {
+      setLanguageState(saved)
+      document.documentElement.lang = saved
+      document.documentElement.dir = saved === "ar" ? "rtl" : "ltr"
+    }
+    setMounted(true)
+  }, [])
+
+  const setLanguage = (lang: Language) => {
+    setLanguageState(lang)
+    localStorage.setItem("language", lang)
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
+  }
+
+  const t = (key: string): string => {
+    return translations[language][key as keyof (typeof translations)[Language]] || key
+  }
+
+  if (!mounted) {
+    return <>{children}</>
+  }
+
+  return <LanguageContext.Provider value={{ language, setLanguage, t }}>{children}</LanguageContext.Provider>
+}
+
+export function useLanguage() {
+  return useContext(LanguageContext)
+}

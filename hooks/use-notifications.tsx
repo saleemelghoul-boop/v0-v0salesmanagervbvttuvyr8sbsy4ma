@@ -1,0 +1,61 @@
+"use client"
+
+import { useState, useEffect, useCallback, useRef } from "react"
+import useSWR from "swr"
+import { db } from "@/lib/database"
+
+// Separate fetcher for notifications only - broadcast messages use global cache
+const fetchNotifications = async () => {
+  try {
+    return await db.getNotifications()
+  } catch (error) {
+    return []
+  }
+}
+
+export function useNotifications(userId: string) {
+  const [unreadMessages, setUnreadMessages] = useState(0)
+  const userIdRef = useRef(userId)
+
+  // Keep ref in sync
+  useEffect(() => {
+    userIdRef.current = userId
+  }, [userId])
+
+  // Use SWR for notifications with longer cache time
+  const { data: notifications = [], mutate } = useSWR(
+    userId ? `notifications-${userId}` : null,
+    fetchNotifications,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      dedupingInterval: 60000, // 1 minute deduping
+      errorRetryCount: 1,
+      refreshInterval: 120000, // Auto refresh every 2 minutes
+    }
+  )
+
+  // Calculate unread count from cached data
+  const unreadCount = notifications.filter(
+    (n) => n.user_id === userId && !n.is_read
+  ).length
+
+  // Refresh function
+  const refreshNotifications = useCallback(() => {
+    mutate()
+  }, [mutate])
+
+  // Set app badge
+  useEffect(() => {
+    if ("setAppBadge" in navigator && typeof navigator.setAppBadge === "function") {
+      const totalBadge = unreadCount + unreadMessages
+      if (totalBadge > 0) {
+        ;(navigator as any).setAppBadge(totalBadge)
+      } else {
+        ;(navigator as any).clearAppBadge?.()
+      }
+    }
+  }, [unreadCount, unreadMessages])
+
+  return { unreadCount, unreadMessages, refreshNotifications }
+}

@@ -1,0 +1,168 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useAuth } from "@/lib/auth-context"
+import { useLanguage } from "@/lib/language-context"
+import { Button } from "@/components/ui/button"
+import { LanguageSwitcher } from "@/components/ui/language-switcher"
+import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun } from "lucide-react"
+import { ManageCustomersView } from "@/components/sales-rep/manage-customers-view"
+import { CreateOrderView } from "@/components/sales-rep/create-order-view"
+import { MyOrdersView } from "@/components/sales-rep/my-orders-view"
+import { NotificationsView } from "@/components/sales-rep/notifications-view"
+import { useNotifications } from "@/hooks/use-notifications"
+import { useTheme } from "next-themes"
+import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
+import { TargetSummaryView } from "@/components/sales-rep/target-summary-view"
+import { BottomNav } from "@/components/bottom-nav"
+import Image from "next/image"
+
+type SalesRepTab = "orders" | "create-order" | "customers" | "notifications"
+
+function BrandedFooter() {
+  return (
+    <footer className="hidden md:block py-4 text-center text-xs text-muted-foreground border-t border-border bg-card/50">
+      <p className="font-medium">Developed & Powered by: Salim Alghoul © 2026</p>
+    </footer>
+  )
+}
+
+export function SalesRepDashboard() {
+  const { user, logout, checkUserStatus } = useAuth()
+  const { t } = useLanguage()
+  const [activeTab, setActiveTab] = useState<SalesRepTab>("create-order")
+  const { unreadCount, unreadMessages } = useNotifications(user?.id || "")
+  const { theme, setTheme } = useTheme()
+
+  // Check user status periodically - removed from dependency array to prevent infinite loops
+  useEffect(() => {
+    const interval = setInterval(() => {
+      checkUserStatus()
+    }, 60000) // Check every 60 seconds
+    return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const requestPush = async () => {
+      if ("Notification" in window && Notification.permission === "default") {
+        const permission = await Notification.requestPermission()
+        if (permission === "granted") {
+          localStorage.setItem("pushEnabled", "true")
+        }
+      }
+    }
+    requestPush()
+  }, [])
+
+  useEffect(() => {
+    const handleCreateOrderForCustomer = (event: Event) => {
+      setActiveTab("create-order")
+      const customEvent = event as CustomEvent
+      if (customEvent.detail) {
+        sessionStorage.setItem("selectedCustomerId", customEvent.detail.id)
+      }
+    }
+
+    window.addEventListener("createOrderForCustomer", handleCreateOrderForCustomer)
+    return () => window.removeEventListener("createOrderForCustomer", handleCreateOrderForCustomer)
+  }, [])
+
+  return (
+    <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80 shadow-lg">
+        <div className="flex h-16 items-center justify-between px-4 md:px-6 max-w-7xl mx-auto">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg overflow-hidden">
+              <Image src="/logo.png" alt="Teriaq Jadid" width={48} height={48} className="object-contain" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-foreground tracking-tight">{t("app.title")}</h1>
+              <p className="text-xs text-muted-foreground">
+                {user?.full_name ? `${t("nav.salesRep")}: ${user.full_name}` : "Sales Rep"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              className="rounded-full hover:bg-accent/10"
+            >
+              <Sun
+                className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0"
+                strokeWidth={1.5}
+              />
+              <Moon
+                className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100"
+                strokeWidth={1.5}
+              />
+              <span className="sr-only">Toggle theme</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={logout}
+              className="rounded-full hover:bg-destructive/10 hover:text-destructive"
+            >
+              <LogOut className="h-5 w-5" strokeWidth={1.5} />
+            </Button>
+          </div>
+        </div>
+
+        <div className="hidden md:flex items-center justify-between px-4 md:px-6 border-t border-border bg-card/50">
+          <div className="flex gap-1 overflow-x-auto max-w-full">
+            {[
+              { id: "create-order", label: t("nav.create"), icon: ShoppingCart },
+              { id: "orders", label: t("nav.orders"), icon: Package },
+              { id: "customers", label: t("nav.customers"), icon: Users },
+              { id: "notifications", label: t("nav.notifications"), icon: Bell },
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id as SalesRepTab)}
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
+                  activeTab === id
+                    ? "border-primary text-primary bg-primary/5"
+                    : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="h-5 w-5" strokeWidth={activeTab === id ? 2.5 : 1.5} />
+                  {id === "notifications" && unreadCount > 0 && (
+                    <span className="absolute -top-2 -right-2 flex h-5 w-5 rounded-full bg-red-500 text-[10px] font-bold text-white items-center justify-center shadow-lg border border-white dark:border-slate-900" />
+                  )}
+                </div>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">
+        <BroadcastMessageDisplay userId={user?.id || ""} />
+
+        {user?.id && <TargetSummaryView userId={user.id} />}
+
+        {activeTab === "create-order" && <CreateOrderView />}
+
+        {activeTab === "orders" && <MyOrdersView />}
+        {activeTab === "customers" && <ManageCustomersView />}
+        {activeTab === "notifications" && <NotificationsView />}
+      </main>
+
+      <BrandedFooter />
+
+      <BottomNav
+        activeTab={activeTab}
+        onTabChange={(tab) => setActiveTab(tab as SalesRepTab)}
+        variant="sales-rep"
+        unreadNotifications={unreadCount}
+        unreadMessages={unreadMessages}
+      />
+    </div>
+  )
+}
