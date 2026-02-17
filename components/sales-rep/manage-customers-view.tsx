@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useState, useTransition } from "react"
+import { useEffect, useState, useTransition, useMemo } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { db, type Customer } from "@/lib/database"
@@ -18,7 +18,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Plus, Store, Phone, MapPin, FileText, Trash2, ShoppingCart } from "lucide-react"
+import { Plus, Store, Phone, MapPin, FileText, Trash2, ShoppingCart, Search, X } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 
 export function ManageCustomersView() {
@@ -30,6 +30,7 @@ export function ManageCustomersView() {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
   const [deletingCustomerId, setDeletingCustomerId] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState("")
 
   const [formData, setFormData] = useState({
     name: "",
@@ -38,6 +39,21 @@ export function ManageCustomersView() {
     area: "",
     notes: "",
   })
+
+  // Optimized search with useMemo to prevent unnecessary recalculations
+  const filteredCustomers = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return customers
+    }
+
+    const query = searchQuery.trim().toLowerCase()
+    return customers.filter((customer) => {
+      const matchesName = customer.name.toLowerCase().includes(query)
+      const matchesPhone = customer.phone?.toLowerCase().includes(query)
+      const matchesAddress = customer.address?.toLowerCase().includes(query)
+      return matchesName || matchesPhone || matchesAddress
+    })
+  }, [searchQuery, customers])
 
   useEffect(() => {
     loadCustomers()
@@ -224,7 +240,48 @@ export function ManageCustomersView() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {customers.map((customer) => (
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className={`absolute top-3 h-4 w-4 text-muted-foreground ${language === "ar" ? "right-3" : "left-3"}`} />
+            <Input
+              type="text"
+              placeholder={t("customers.searchPlaceholder") || "ابحث عن العميل..."}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`${language === "ar" ? "pr-10 pl-4 text-right" : "pl-10 pr-4 text-left"}`}
+            />
+            {searchQuery && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={`absolute top-2 h-8 w-8 p-0 ${language === "ar" ? "left-1" : "right-1"}`}
+                onClick={() => setSearchQuery("")}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+
+          {/* Results Count */}
+          {searchQuery && (
+            <p className="text-xs text-muted-foreground">
+              {filteredCustomers.length === 0
+                ? "لم يتم العثور على عملاء"
+                : `عثرت على ${filteredCustomers.length} عميل`}
+            </p>
+          )}
+
+          {/* Filtered Customers List */}
+          {filteredCustomers.length === 0 && searchQuery ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-8">
+                <p className="text-center text-muted-foreground">لم يتم العثور على عملاء يطابقون البحث</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {filteredCustomers.map((customer) => (
             <Card key={customer.id}>
               <CardContent className="p-4">
                 <div className="space-y-2">
@@ -279,7 +336,9 @@ export function ManageCustomersView() {
                 </div>
               </CardContent>
             </Card>
-          ))}
+              ))}
+            </div>
+          )}
         </div>
       )}
 
