@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2 } from "lucide-react"
+import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { useLanguage } from "@/lib/language-context"
 import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
+import { CustomerSearch } from "@/components/customer-search"
 
 export function CreateOrderView() {
   const { user } = useAuth()
@@ -223,23 +224,55 @@ export function CreateOrderView() {
 
       <Card>
         <CardContent className="p-4">
-          <div className="space-y-2">
+          <div className="space-y-3">
             <Label>{t("createOrderView.selectCustomer")}</Label>
             {customers.length === 0 ? (
               <p className="text-sm text-destructive">{t("createOrderView.noCustomers")}</p>
             ) : (
-              <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t("createOrderView.selectCustomerPlaceholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {customers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
-                      {customer.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="space-y-2">
+                {/* Search Bar */}
+                <CustomerSearch
+                  customers={customers}
+                  onSelectCustomer={(customer) => setSelectedCustomerId(customer.id)}
+                  placeholder={t("createOrderView.selectCustomerPlaceholder")}
+                />
+
+                {/* Selected Customer Display */}
+                {selectedCustomerId && (
+                  <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                    <Check className="h-4 w-4 text-green-600" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">
+                        {customers.find((c) => c.id === selectedCustomerId)?.name}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedCustomerId("")}
+                    >
+                      تغيير
+                    </Button>
+                  </div>
+                )}
+
+                {/* Fallback to Select for backward compatibility */}
+                {!selectedCustomerId && (
+                  <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("createOrderView.selectCustomerPlaceholder")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customers.map((customer) => (
+                        <SelectItem key={customer.id} value={customer.id}>
+                          {customer.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
             )}
           </div>
         </CardContent>
