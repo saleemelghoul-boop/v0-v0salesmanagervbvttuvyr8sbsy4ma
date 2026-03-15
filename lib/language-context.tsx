@@ -197,8 +197,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
     }
   }
-    setMounted(true)
-  }, [])
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang)
