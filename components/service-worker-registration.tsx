@@ -7,11 +7,8 @@ export function ServiceWorkerRegistration() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
         .register("/sw.js")
-        .then((registration) => {
-          console.log("Service Worker registered with scope:", registration.scope)
-        })
-        .catch((error) => {
-          console.log("Service Worker registration failed:", error)
+        .catch(() => {
+          // Silently fail - don't log errors that can cause memory issues
         })
     }
   }, [])

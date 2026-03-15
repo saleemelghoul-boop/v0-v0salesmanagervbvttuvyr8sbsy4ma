@@ -47,13 +47,12 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
         }
       }
     } catch (error) {
-      console.error("[v0] Error refreshing notifications:", error)
+      // Silently fail in production to prevent console spam
     }
   }, [userId])
 
   const requestPushPermission = useCallback(async () => {
     if (!("Notification" in window)) {
-      console.log("[v0] Push notifications not supported")
       return false
     }
 
@@ -69,7 +68,6 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
 
       return enabled
     } catch (error) {
-      console.error("[v0] Error requesting push permission:", error)
       return false
     }
   }, [])
@@ -77,7 +75,8 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
   useEffect(() => {
     if (userId) {
       refreshNotifications()
-      const interval = setInterval(refreshNotifications, 30000)
+      // Increased interval from 30s to 5 minutes to reduce server load
+      const interval = setInterval(refreshNotifications, 300000)
       return () => clearInterval(interval)
     }
   }, [userId, refreshNotifications])
@@ -134,7 +133,6 @@ export async function sendPushNotification(title: string, body: string, icon?: s
 
     return true
   } catch (error) {
-    console.error("[v0] Error sending push notification:", error)
     return false
   }
 }

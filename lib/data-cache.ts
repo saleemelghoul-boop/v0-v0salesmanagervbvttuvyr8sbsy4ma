@@ -17,8 +17,8 @@ const STABLE_DATA_CONFIG = {
   revalidateOnFocus: false,
   revalidateOnReconnect: false,
   dedupingInterval: 60000, // 1 minute
-  errorRetryCount: 1, // Only retry once on error
-  errorRetryInterval: 5000,
+  errorRetryCount: 0, // Disable retries in production
+  errorRetryInterval: 0,
   keepPreviousData: true,
 }
 
@@ -27,7 +27,6 @@ const fetchUsers = async (): Promise<User[]> => {
   try {
     return await db.getUsers()
   } catch (error) {
-    console.error("[v0] Error fetching users:", error)
     return []
   }
 }
@@ -37,7 +36,6 @@ const fetchSalesReps = async (): Promise<User[]> => {
     const users = await db.getUsers()
     return users.filter((u) => u.role === "sales_rep")
   } catch (error) {
-    console.error("[v0] Error fetching sales reps:", error)
     return []
   }
 }
@@ -46,8 +44,6 @@ const fetchBroadcastMessages = async (): Promise<BroadcastMessage[]> => {
   try {
     return await db.getBroadcastMessages({ activeOnly: true, limit: 10 })
   } catch (error) {
-    // Don't retry on error - just return empty array
-    console.error("[v0] Error fetching broadcast messages:", error)
     return []
   }
 }
