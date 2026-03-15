@@ -179,26 +179,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const saved = typeof window !== "undefined" ? (localStorage.getItem("language") as Language | null) : null
     if (saved && (saved === "ar" || saved === "en")) {
-      setLanguage(saved)
+      setLanguageState(saved)
       if (typeof document !== "undefined") {
         document.documentElement.lang = saved
         document.documentElement.dir = saved === "ar" ? "rtl" : "ltr"
       }
     }
+    setMounted(true)
   }, [])
 
   const setLanguagePreference = (lang: Language) => {
-    setLanguage(lang)
-    if (typeof window !== "undefined") {
-      localStorage.setItem("language", lang)
-    }
-    if (typeof document !== "undefined") {
-      document.documentElement.lang = lang
-      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
-    }
-  }
-
-  const setLanguage = (lang: Language) => {
     setLanguageState(lang)
     if (typeof window !== "undefined") {
       localStorage.setItem("language", lang)
@@ -217,7 +207,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     return <>{children}</>
   }
 
-  return <LanguageContext.Provider value={{ language, setLanguage, t }}>{children}</LanguageContext.Provider>
+  return <LanguageContext.Provider value={{ language, setLanguage: setLanguagePreference, t }}>{children}</LanguageContext.Provider>
 }
 
 export function useLanguage() {
