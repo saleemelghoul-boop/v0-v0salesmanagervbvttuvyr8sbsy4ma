@@ -119,8 +119,10 @@ export function ManageAdminsView() {
     })
 
     if (updatedUser) {
-      localStorage.setItem("sales_current_user", JSON.stringify(updatedUser))
-      window.location.reload()
+      if (typeof window !== "undefined") {
+        localStorage.setItem("sales_current_user", JSON.stringify(updatedUser))
+        window.location.reload()
+      }
     }
 
     setEditingSelf(null)
@@ -161,15 +163,21 @@ export function ManageAdminsView() {
       ]
 
       keys.forEach((key) => {
-        localStorage.removeItem(key)
+        if (typeof window !== "undefined") {
+          localStorage.removeItem(key)
+        }
       })
 
-      localStorage.clear()
+      if (typeof window !== "undefined") {
+        localStorage.clear()
+      }
 
       alert("تم مسح جميع البيانات بنجاح. سيتم إعادة تحميل الصفحة...")
 
       setTimeout(() => {
-        window.location.reload()
+        if (typeof window !== "undefined") {
+          window.location.reload()
+        }
       }, 1000)
     } catch (err) {
       setDeleteError("حدث خطأ أثناء مسح البيانات")

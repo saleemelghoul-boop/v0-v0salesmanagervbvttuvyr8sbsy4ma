@@ -63,7 +63,9 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
 
       if (enabled) {
         // Store permission state
-        localStorage.setItem("pushEnabled", "true")
+        if (typeof window !== "undefined") {
+          localStorage.setItem("pushEnabled", "true")
+        }
       }
 
       return enabled
@@ -83,7 +85,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
 
   useEffect(() => {
     // Check if push was previously enabled
-    const wasEnabled = localStorage.getItem("pushEnabled") === "true"
+    const wasEnabled = typeof window !== "undefined" && localStorage.getItem("pushEnabled") === "true"
     if (wasEnabled && "Notification" in window) {
       setIsPushEnabled(Notification.permission === "granted")
     }
@@ -127,7 +129,9 @@ export async function sendPushNotification(title: string, body: string, icon?: s
     })
 
     notification.onclick = () => {
-      window.focus()
+      if (typeof window !== "undefined") {
+        window.focus()
+      }
       notification.close()
     }
 

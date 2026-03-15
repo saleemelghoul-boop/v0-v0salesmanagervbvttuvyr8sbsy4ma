@@ -12,6 +12,10 @@ interface RepReport {
 }
 
 export async function generateMonthlyReport(reps: RepReport[], year: number, logoUrl?: string): Promise<void> {
+  if (typeof document === "undefined") {
+    throw new Error("PDF generation not available in server environment")
+  }
+  
   // Create an iframe to isolate from main document styles (avoids oklch parsing issues)
   const iframe = document.createElement("iframe")
   iframe.style.cssText = "position: fixed; left: -9999px; top: 0; width: 850px; height: 1200px; border: none;"
@@ -184,6 +188,8 @@ export async function generateMonthlyReport(reps: RepReport[], year: number, log
     pdf.addImage(imgData, "PNG", imgX, imgY, imgWidth * ratio, imgHeight * ratio)
     pdf.save(`triaq-jadid-report-${year}.pdf`)
   } finally {
-    document.body.removeChild(iframe)
+    if (typeof document !== "undefined" && document.body.contains(iframe)) {
+      document.body.removeChild(iframe)
+    }
   }
 }

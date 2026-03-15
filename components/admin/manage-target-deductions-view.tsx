@@ -17,7 +17,7 @@ export function ManageTargetDeductionsView() {
   const { t } = useLanguage()
   const [reps, setReps] = useState<User[]>([])
   const [selectedRep, setSelectedRep] = useState<User | null>(null)
-  const [year, setYear] = useState(new Date().getFullYear())
+  const [year, setYear] = useState<number | null>(null)
   const [target, setTarget] = useState<YearlyTarget | null>(null)
   const [deductions, setDeductions] = useState<TargetDeduction[]>([])
   const [loading, setLoading] = useState(false)
@@ -30,14 +30,22 @@ export function ManageTargetDeductionsView() {
   })
 
   const [deductForm, setDeductForm] = useState({
-    month: new Date().getMonth() + 1,
+    month: 1,
     deduction_amount: "",
     notes: "",
   })
 
   useEffect(() => {
     setMounted(true)
+    setYear(new Date().getFullYear())
+    setDeductForm(prev => ({ ...prev, month: new Date().getMonth() + 1 }))
   }, [])
+
+  useEffect(() => {
+    if (mounted) {
+      loadReps()
+    }
+  }, [mounted])
 
   useEffect(() => {
     if (mounted) {

@@ -11,9 +11,12 @@ import { toast } from "sonner"
 export function BroadcastMessage() {
   const [messages, setMessages] = useState<BroadcastMessageType[]>([])
   const [greeting, setGreeting] = useState("")
-  const [currentTime, setCurrentTime] = useState(new Date())
+  const [currentTime, setCurrentTime] = useState<Date | null>(null)
+  const [isMounted, setIsMounted] = useState(false)
 
   useEffect(() => {
+    setIsMounted(true)
+    setCurrentTime(new Date())
     loadMessages()
     updateGreeting()
     const interval = setInterval(() => {
@@ -22,6 +25,10 @@ export function BroadcastMessage() {
     }, 60000)
     return () => clearInterval(interval)
   }, [])
+
+  if (!isMounted) {
+    return null
+  }
 
   const updateGreeting = () => {
     const hour = new Date().getHours()

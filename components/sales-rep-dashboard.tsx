@@ -65,7 +65,11 @@ export function SalesRepDashboard() {
     }
 
     window.addEventListener("createOrderForCustomer", handleCreateOrderForCustomer)
-    return () => window.removeEventListener("createOrderForCustomer", handleCreateOrderForCustomer)
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("createOrderForCustomer", handleCreateOrderForCustomer)
+      }
+    }
   }, [])
 
   return (

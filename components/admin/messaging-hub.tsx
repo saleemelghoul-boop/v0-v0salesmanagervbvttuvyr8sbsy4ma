@@ -99,7 +99,9 @@ export function MessagingHub() {
                   (rep as any).phone,
                   `📢 ${typeLabels[messageType]}\n\n${message.trim()}\n\n- إدارة ترياق جديد`,
                 )
-                window.open(whatsappLink, "_blank")
+                if (typeof window !== "undefined") {
+                  window.open(whatsappLink, "_blank")
+                }
                 if (i < repsWithPhone.length - 1) {
                   await new Promise((resolve) => setTimeout(resolve, 2000))
                 }
@@ -138,7 +140,9 @@ export function MessagingHub() {
               (selectedRep as any).phone,
               `📩 رسالة خاصة - ${typeLabels[messageType]}\n\n${message.trim()}\n\n- إدارة ترياق جديد`,
             )
-            window.open(whatsappLink, "_blank")
+            if (typeof window !== "undefined") {
+              window.open(whatsappLink, "_blank")
+            }
           } else if (sendWhatsApp && !(selectedRep as any).phone) {
             toast.warning("هذا المندوب ليس لديه رقم هاتف مسجل")
           }

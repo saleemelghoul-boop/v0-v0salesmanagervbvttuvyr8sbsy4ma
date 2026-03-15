@@ -315,7 +315,9 @@ export function ManageCustomersView() {
                         disabled={isPending}
                         onClick={() => {
                           // This will be handled by parent component by switching tab and passing customer
-                          window.dispatchEvent(new CustomEvent("createOrderForCustomer", { detail: customer }))
+                          if (typeof window !== "undefined") {
+                            window.dispatchEvent(new CustomEvent("createOrderForCustomer", { detail: customer }))
+                          }
                         }}
                       >
                         <ShoppingCart className="h-4 w-4" />

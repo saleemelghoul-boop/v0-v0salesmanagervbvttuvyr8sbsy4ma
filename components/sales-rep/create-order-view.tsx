@@ -48,6 +48,8 @@ export function CreateOrderView() {
   }
 
   const handleCameraCapture = () => {
+    if (typeof document === "undefined") return
+    
     const input = document.createElement("input")
     input.type = "file"
     input.accept = "image/*"
@@ -77,6 +79,8 @@ export function CreateOrderView() {
   }
 
   const handleImageUpload = () => {
+    if (typeof document === "undefined") return
+    
     const input = document.createElement("input")
     input.type = "file"
     input.accept = "image/*"

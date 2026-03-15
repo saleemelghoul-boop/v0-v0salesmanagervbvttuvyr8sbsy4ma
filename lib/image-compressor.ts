@@ -63,6 +63,10 @@ function compressImageElement(
   img: HTMLImageElement,
   options: Required<CompressionOptions>
 ): string {
+  if (typeof document === "undefined") {
+    throw new Error("Canvas API not available in server environment")
+  }
+  
   const canvas = document.createElement("canvas")
   const ctx = canvas.getContext("2d")
   

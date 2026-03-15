@@ -41,11 +41,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     setUser(null)
     userRef.current = null
-    try {
-      localStorage.removeItem(STORAGE_KEY)
-      localStorage.removeItem(SESSION_EXPIRY_KEY)
-    } catch (e) {
-      // localStorage might not be available
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem(SESSION_EXPIRY_KEY)
+      } catch (e) {
+        // localStorage might not be available
+      }
     }
   }, [])
 
@@ -83,16 +85,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const storedUser = localStorage.getItem(STORAGE_KEY)
-        const sessionExpiry = localStorage.getItem(SESSION_EXPIRY_KEY)
+        const storedUser = typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null
+        const sessionExpiry = typeof window !== "undefined" ? localStorage.getItem(SESSION_EXPIRY_KEY) : null
         
         // Check if session is still valid
         if (storedUser && sessionExpiry) {
           const expiryTime = parseInt(sessionExpiry, 10)
           if (Date.now() > expiryTime) {
             // Session expired
-            localStorage.removeItem(STORAGE_KEY)
-            localStorage.removeItem(SESSION_EXPIRY_KEY)
+            if (typeof window !== "undefined") {
+              localStorage.removeItem(STORAGE_KEY)
+              localStorage.removeItem(SESSION_EXPIRY_KEY)
+            }
             setLoading(false)
             return
           }
@@ -114,10 +118,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setUser(currentUser)
               userRef.current = currentUser
               // Refresh session expiry
-              localStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + SESSION_DURATION))
+              if (typeof window !== "undefined") {
+                localStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + SESSION_DURATION))
+              }
             } else if (currentUser && !currentUser.is_active) {
-              localStorage.removeItem(STORAGE_KEY)
-              localStorage.removeItem(SESSION_EXPIRY_KEY)
+              if (typeof window !== "undefined") {
+                localStorage.removeItem(STORAGE_KEY)
+                localStorage.removeItem(SESSION_EXPIRY_KEY)
+              }
               setDisabledError("حسابك معطل. يرجى التواصل مع المدير")
             } else {
               // Use cached data as fallback
@@ -132,8 +140,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (parseError) {
         try {
-          localStorage.removeItem(STORAGE_KEY)
-          localStorage.removeItem(SESSION_EXPIRY_KEY)
+          if (typeof window !== "undefined") {
+            localStorage.removeItem(STORAGE_KEY)
+            localStorage.removeItem(SESSION_EXPIRY_KEY)
+          }
         } catch (e) {
           // Ignore
         }

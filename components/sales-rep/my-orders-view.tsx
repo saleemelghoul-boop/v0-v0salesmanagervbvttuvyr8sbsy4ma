@@ -543,7 +543,7 @@ export function MyOrdersView() {
                 size="icon"
                 className="bg-blue-600 text-white hover:bg-blue-700 rounded-full w-12 h-12 shadow-lg"
                 onClick={() => {
-                  if (fullScreenImage) {
+                  if (fullScreenImage && typeof document !== "undefined") {
                     const link = document.createElement("a")
                     link.href = fullScreenImage
                     link.download = `طلبية-صورة-${Date.now()}.jpg`
