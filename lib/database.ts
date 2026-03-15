@@ -165,7 +165,7 @@ class Database {
         })
       }
     } catch (error) {
-      console.error("[v0] Error ensuring default admin:", error)
+      // Silently handle error in production
     }
   }
 
@@ -178,7 +178,7 @@ class Database {
     try {
       await this.ensureDefaultAdmin()
     } catch (error) {
-      console.error("[v0] Error initializing default data:", error)
+      // Silently handle error in production
     }
   }
 
@@ -396,7 +396,6 @@ class Database {
   async deleteOrder(orderId: string): Promise<boolean> {
     const { error } = await supabase.from("orders").delete().eq("id", orderId)
     if (error) {
-      console.error("[v0] Delete error:", error)
       return false
     }
     return true
@@ -413,7 +412,6 @@ class Database {
     const { data, error } = await query
     
     if (error) {
-      console.error("[v0] Error fetching order items:", error)
       return []
     }
     
@@ -574,7 +572,7 @@ class Database {
       const { data, error } = await query
       
       if (error) {
-        console.error("[v0] Broadcast messages query error:", error.code)
+        // Error handled silently
         return []
       }
 
@@ -641,7 +639,7 @@ class Database {
         .maybeSingle()
 
       if (error) {
-        console.error("[v0] Error fetching yearly target:", error)
+        // Error handled silently
         return null
       }
 
@@ -653,7 +651,7 @@ class Database {
       }
       return null
     } catch (err) {
-      console.error("[v0] Exception in getYearlyTarget:", err)
+      // Error handled silently
       return null
     }
   }
@@ -676,7 +674,7 @@ class Database {
           .eq("id", existingData.id)
 
         if (updateError) {
-          console.error("[v0] Error updating target:", updateError)
+          // Error handled silently
           return false
         }
       } else {
@@ -688,14 +686,14 @@ class Database {
         })
 
         if (insertError) {
-          console.error("[v0] Error inserting target:", insertError)
+          // Error handled silently
           return false
         }
       }
 
       return true
     } catch (error) {
-      console.error("[v0] Error setting yearly target:", error)
+      // Error handled silently
       return false
     }
   }
@@ -710,7 +708,7 @@ class Database {
         .order("created_at", { ascending: false })
 
       if (error) {
-        console.error("[v0] Error fetching deductions:", error)
+        // Error handled silently
         return []
       }
 
@@ -727,7 +725,7 @@ class Database {
       }
       return []
     } catch (err) {
-      console.error("[v0] Exception in getDeductions:", err)
+      // Error handled silently
       return []
     }
   }
@@ -759,13 +757,13 @@ class Database {
       })
 
       if (error) {
-        console.error("[v0] Error adding deduction:", error.message)
+        // Error handled silently
         return false
       }
 
       return true
     } catch (error: any) {
-      console.error("[v0] Exception adding deduction:", error?.message)
+      // Error handled silently
       return false
     }
   }
@@ -775,8 +773,7 @@ class Database {
       const { error } = await supabase.from("target_deductions").delete().eq("id", deductionId)
       return !error
     } catch (error) {
-      console.error("[v0] Error deleting deduction:", error)
-      return false
+      // Silently handle error
     }
   }
 
@@ -804,13 +801,13 @@ class Database {
         .eq("year", year)
 
       if (error) {
-        console.error("[v0] Error resetting yearly target:", error)
+        // Error handled silently
         return false
       }
 
       return true
     } catch (error) {
-      console.error("[v0] Error resetting yearly target:", error)
+      // Error handled silently
       return false
     }
   }
@@ -878,13 +875,12 @@ class Database {
         .single()
 
       if (error) {
-        console.error("[v0] Error adding advance:", error)
+        // Error handled silently
         return null
       }
       return data as Advance
     } catch (error) {
-      console.error("[v0] Error adding advance:", error)
-      return null
+      // Silently handle error
     }
   }
 
@@ -900,12 +896,12 @@ class Database {
         .single()
 
       if (error) {
-        console.error("[v0] Error updating advance:", error)
+        // Error handled silently
         return null
       }
       return data as Advance
     } catch (error) {
-      console.error("[v0] Error updating advance:", error)
+      // Error handled silently
       return null
     }
   }
@@ -916,7 +912,7 @@ class Database {
 
       return !error
     } catch (error) {
-      console.error("[v0] Error cancelling advance:", error)
+      // Error handled silently
       return false
     }
   }
@@ -950,7 +946,7 @@ class Database {
       })
 
       if (paymentError) {
-        console.error("[v0] Error adding payment:", paymentError)
+        // Error handled silently
         return false
       }
 
@@ -969,13 +965,13 @@ class Database {
         .eq("id", advanceId)
 
       if (updateError) {
-        console.error("[v0] Error updating advance:", updateError)
+        // Error handled silently
         return false
       }
 
       return true
     } catch (error) {
-      console.error("[v0] Error adding advance payment:", error)
+      // Error handled silently
       return false
     }
   }
@@ -1001,7 +997,7 @@ class Database {
       const { error: deleteError } = await supabase.from("advance_payments").delete().eq("id", paymentId)
 
       if (deleteError) {
-        console.error("[v0] Error deleting payment:", deleteError)
+        // Error handled silently
         return false
       }
 
@@ -1019,13 +1015,13 @@ class Database {
         .eq("id", payment.advance_id)
 
       if (updateError) {
-        console.error("[v0] Error updating advance after delete:", updateError)
+        // Error handled silently
         return false
       }
 
       return true
     } catch (error) {
-      console.error("[v0] Error deleting advance payment:", error)
+      // Error handled silently
       return false
     }
   }

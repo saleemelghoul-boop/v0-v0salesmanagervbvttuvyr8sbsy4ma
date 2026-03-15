@@ -76,7 +76,6 @@ export function NotificationsView() {
       setNotifications(myNotifications)
       setLoading(false)
     } catch (error) {
-      console.error("Error loading notifications:", error)
       setNotifications([])
       setLoading(false)
     }
@@ -87,7 +86,7 @@ export function NotificationsView() {
       await db.deleteNotification(notificationId)
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
     } catch (error) {
-      console.error("Error marking notification as read:", error)
+      // Silently handle error
     }
   }
 
@@ -99,7 +98,7 @@ export function NotificationsView() {
       }
       setNotifications([])
     } catch (error) {
-      console.error("Error marking all as read:", error)
+      // Silently handle error
     }
   }
 
@@ -110,7 +109,7 @@ export function NotificationsView() {
       await db.deleteNotification(notificationId)
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
     } catch (error) {
-      console.error("Error deleting notification:", error)
+      // Silently handle error
     }
   }
 

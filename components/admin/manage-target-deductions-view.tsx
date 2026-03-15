@@ -60,7 +60,7 @@ export function ManageTargetDeductionsView() {
         setSelectedRep(salesReps[0])
       }
     } catch (error) {
-      console.error("[v0] Error loading reps:", error)
+      // Silently handle error
     }
   }
 
@@ -80,7 +80,6 @@ export function ManageTargetDeductionsView() {
       const deductionsData = await db.getDeductions(selectedRep.id, year)
       setDeductions(Array.isArray(deductionsData) ? deductionsData : [])
     } catch (error) {
-      console.error("[v0] Error loading target data:", error)
       setDeductions([])
     } finally {
       setLoading(false)
@@ -98,10 +97,6 @@ export function ManageTargetDeductionsView() {
         return
       }
 
-      console.log(
-        `[v0] Setting target for ${selectedRep.full_name} (ID: ${selectedRep.id}): $${amount} for year ${year}`,
-      )
-
       const success = await db.setYearlyTarget(selectedRep.id, year, amount)
       if (success) {
         setIsTargetDialogOpen(false)
@@ -118,7 +113,6 @@ export function ManageTargetDeductionsView() {
         toast.error("حدث خطأ في تحديد الهدف")
       }
     } catch (error) {
-      console.error("[v0] Error setting target:", error)
       toast.error("حدث خطأ في تحديد الهدف")
     }
   }
@@ -153,7 +147,6 @@ export function ManageTargetDeductionsView() {
         toast.error("حدث خطأ في إضافة الخصم - تحقق من الاتصال بقاعدة البيانات")
       }
     } catch (error) {
-      console.error("[v0] Error adding deduction:", error)
       toast.error("حدث خطأ في إضافة الخصم")
     }
   }
@@ -174,7 +167,6 @@ export function ManageTargetDeductionsView() {
       await loadTargetData()
       toast.success("تم إعادة تعيين الخصومات بنجاح - Salim Alghoul System")
     } catch (error) {
-      console.error("[v0] Error resetting deductions:", error)
       toast.error("حدث خطأ في إعادة التعيين")
     }
   }
@@ -187,7 +179,6 @@ export function ManageTargetDeductionsView() {
       await loadTargetData()
       toast.success("تم حذف الخصم بنجاح - Salim Alghoul System")
     } catch (error) {
-      console.error("[v0] Error deleting deduction:", error)
       toast.error("حدث خطأ في حذف الخصم")
     }
   }

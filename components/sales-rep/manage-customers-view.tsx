@@ -65,7 +65,7 @@ export function ManageCustomersView() {
       const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user?.id)
       setCustomers(myCustomers)
     } catch (error) {
-      console.error("[v0] ❌ Error loading customers:", error)
+      // Silently handle error
     } finally {
       setLoading(false)
     }
@@ -110,7 +110,6 @@ export function ManageCustomersView() {
         setIsDialogOpen(false)
         await loadCustomers()
       } catch (error) {
-        console.error("[v0] ❌ Error saving customer:", error)
         alert(t("message.error"))
       }
     })
@@ -124,7 +123,6 @@ export function ManageCustomersView() {
         setDeletingCustomerId(null)
         await loadCustomers()
       } catch (error) {
-        console.error("[v0] ❌ Error deleting customer:", error)
         alert(t("message.error"))
       }
     })

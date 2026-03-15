@@ -30,10 +30,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [disabledError, setDisabledError] = useState<string | null>(null)
-  const isInitialized = useRef(false)
+  const isInitializedRef = useRef(false)
   const userRef = useRef<User | null>(null)
 
-  // Keep userRef in sync with user state
+  // Keep userRef in sync with user state - prevent duplicate renders
   useEffect(() => {
     userRef.current = user
   }, [user])
@@ -70,10 +70,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [logout])
 
   useEffect(() => {
-    if (isInitialized.current) {
+    if (isInitializedRef.current) {
       return
     }
-    isInitialized.current = true
+    isInitializedRef.current = true
 
     const initializeApp = async () => {
       try {
@@ -99,9 +99,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           const parsedUser = JSON.parse(storedUser)
           
-          // Try to verify user from DB, but don't block on failure
+          // Try to verify user from DB with timeout
           try {
-            const currentUser = await db.getUserById(parsedUser.id)
+            const timeoutPromise = new Promise((_, reject) => 
+              setTimeout(() => reject(new Error('Timeout')), 5000)
+            )
+            
+            const currentUser = await Promise.race([
+              db.getUserById(parsedUser.id),
+              timeoutPromise
+            ]) as User | null
 
             if (currentUser && currentUser.is_active) {
               setUser(currentUser)
@@ -113,12 +120,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.removeItem(SESSION_EXPIRY_KEY)
               setDisabledError("حسابك معطل. يرجى التواصل مع المدير")
             } else {
-              // User might have been deleted, use cached data as fallback
+              // Use cached data as fallback
               setUser(parsedUser)
               userRef.current = parsedUser
             }
           } catch (dbError) {
-            // Database error - use cached user data to allow offline access
+            // Database error or timeout - use cached user data
             setUser(parsedUser)
             userRef.current = parsedUser
           }

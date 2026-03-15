@@ -48,7 +48,6 @@ export function TargetSummaryView({ userId }: TargetSummaryProps) {
           }
         }
       } catch (error) {
-        console.error("[v0] Error loading target data:", error)
         if (isMounted) {
           setError("Failed to load target data")
           setDeductions([])

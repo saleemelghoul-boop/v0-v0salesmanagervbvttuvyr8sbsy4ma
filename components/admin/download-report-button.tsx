@@ -41,7 +41,6 @@ export function DownloadReportButton() {
 
       await generateMonthlyReport(reportData, year, "/logo.png")
     } catch (error) {
-      console.error("[v0] Error generating report:", error)
       alert("Error generating report. Please try again.")
     } finally {
       setLoading(false)

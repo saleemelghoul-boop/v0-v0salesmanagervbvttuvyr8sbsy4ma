@@ -212,7 +212,6 @@ export function OrdersManagementView() {
       await refreshOrders()
       showBrandedToast.success("تمت الطباعة بنجاح - تم إرسال إشعار للمندوب")
     } catch (error) {
-      console.error("Error marking order as printed:", error)
       showBrandedToast.error("حدث خطأ أثناء تحديث الطلب")
     } finally {
       setActionInProgress(null)
@@ -236,7 +235,6 @@ export function OrdersManagementView() {
           })
         })
         .catch((error) => {
-          console.error("Error deleting order:", error)
           showBrandedToast.error("حدث خطأ أثناء حذف الطلبية")
           setActionInProgress(null)
         })
@@ -263,7 +261,6 @@ export function OrdersManagementView() {
           })
         })
         .catch((error) => {
-          console.error("Error bulk deleting orders:", error)
           showBrandedToast.error("حدث خطأ أثناء حذف الطلبيات")
         })
     })
@@ -292,7 +289,6 @@ export function OrdersManagementView() {
           setOrderDetailsLoading(false)
         })
       }).catch((error) => {
-        console.error("Error loading order items:", error)
         setOrderDetailsLoading(false)
       })
     })

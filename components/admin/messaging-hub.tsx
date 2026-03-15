@@ -41,7 +41,7 @@ export function MessagingHub() {
       const reps = users.filter((u) => u.role === "sales_rep" && u.is_active)
       setSalesReps(reps as SalesRep[])
     } catch (error) {
-      console.error("Error loading sales reps:", error)
+      // Silently handle error
     }
   }
 
@@ -155,7 +155,6 @@ export function MessagingHub() {
         setMessage("")
         setIsOpen(false)
       } catch (error) {
-        console.error("Error sending message:", error)
         toast.error("حدث خطأ أثناء إرسال الرسالة")
       }
     })

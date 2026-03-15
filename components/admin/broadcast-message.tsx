@@ -48,7 +48,7 @@ export function BroadcastMessage() {
       })
       setMessages(recentMessages)
     } catch (error) {
-      console.error("Error loading messages:", error)
+      // Silently handle error
     }
   }
 

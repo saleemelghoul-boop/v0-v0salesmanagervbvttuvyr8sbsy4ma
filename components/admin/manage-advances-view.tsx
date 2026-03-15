@@ -75,7 +75,6 @@ export function ManageAdvancesView() {
       setUsers(allUsers.filter((u) => u.role === "sales_rep" && u.is_active))
       await loadAllAdvances()
     } catch (error) {
-      console.error("Error loading data:", error)
       toast.error("حدث خطأ في تحميل البيانات")
     } finally {
       setLoading(false)
@@ -232,7 +231,7 @@ export function ManageAdvancesView() {
             <Wallet className="h-6 w-6 text-primary" />
             إدارة السلف
           </h2>
-          <p className="text-muted-foreground text-sm mt-1">إدارة سلف المندوبين وأقساطهم الشهرية</p>
+          <p className="text-muted-foreground text-sm mt-1">إدارة سلف ا��مندوبين وأقساطهم الشهرية</p>
         </div>
         <Button onClick={() => setShowAddDialog(true)} className="gap-2">
           <Plus className="h-4 w-4" />

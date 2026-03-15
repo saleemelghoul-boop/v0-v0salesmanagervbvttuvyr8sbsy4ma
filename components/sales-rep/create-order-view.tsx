@@ -41,7 +41,7 @@ export function CreateOrderView() {
       const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user?.id)
       setCustomers(myCustomers)
     } catch (error) {
-      console.error("Error loading data:", error)
+      // Silently handle error
     } finally {
       setLoading(false)
     }
@@ -67,7 +67,6 @@ export function CreateOrderView() {
           setAttachedImages((prev) => [...prev, compressed])
           setCompressionProgress({ completed: 1, total: 1 })
         } catch (error) {
-          console.error("Compression error:", error)
           alert("فشل ضغط الصورة")
         } finally {
           setCompressing(false)
@@ -104,7 +103,6 @@ export function CreateOrderView() {
         )
         setAttachedImages((prev) => [...prev, ...compressedImages])
       } catch (error) {
-        console.error("Compression error:", error)
         alert("فشل ضغط بعض الصور")
       } finally {
         setCompressing(false)
@@ -142,7 +140,6 @@ export function CreateOrderView() {
 
       alert("تم حفظ الطلبية كمسودة ✅")
     } catch (error) {
-      console.error("Error saving draft:", error)
       alert("حدث خطأ أثناء حفظ المسودة")
     }
   }
@@ -191,7 +188,6 @@ export function CreateOrderView() {
 
       alert('✅ تم إرسال الطلبية بنجاح\n\n📋 يمكنك متابعة حالتها من صفحة "طلبياتي"')
     } catch (error) {
-      console.error("Error sending order:", error)
       alert("❌ حدث خطأ أثناء إرسال الطلبية")
     } finally {
       setSubmitting(false)

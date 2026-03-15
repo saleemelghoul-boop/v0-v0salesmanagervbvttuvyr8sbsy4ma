@@ -232,7 +232,6 @@ export function MyOrdersView() {
         mutate() // Revalidate
       } catch (error) {
         mutate() // Revert by revalidating
-        console.error("Error bulk deleting orders:", error)
         toast({ title: "خطأ في الحذف", description: "حدث خطأ أثناء حذف الطلبيات", variant: "destructive" })
       }
     }
@@ -254,7 +253,6 @@ export function MyOrdersView() {
           })
         })
         .catch((error) => {
-          console.error("Error loading order items:", error)
           setOrderDetailsLoading(false)
         })
     })
@@ -289,7 +287,6 @@ export function MyOrdersView() {
       }
     } catch (error) {
       mutate() // Revert
-      console.error("Error sending draft:", error)
       alert("حدث خطأ أثناء إرسال الطلبية")
     } finally {
       setActionInProgress(null)
@@ -307,7 +304,6 @@ export function MyOrdersView() {
         toast({ title: "تم الحذف بنجاح", description: "تم حذف الطلبية بنجاح" })
       } catch (error) {
         mutate() // Revert on error
-        console.error("Error deleting order:", error)
         toast({ title: "خطأ في الحذف", description: error instanceof Error ? error.message : "حدث خطأ أثناء حذف الطلبية", variant: "destructive" })
       } finally {
         setActionInProgress(null)

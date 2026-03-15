@@ -150,8 +150,6 @@ export function ManageAdminsView() {
     }
 
     try {
-      console.log("[v0] مسح جميع البيانات من localStorage...")
-
       const keys = [
         "sales_app_users",
         "sales_app_product_groups",
@@ -164,7 +162,6 @@ export function ManageAdminsView() {
 
       keys.forEach((key) => {
         localStorage.removeItem(key)
-        console.log(`[v0] تم مسح: ${key}`)
       })
 
       localStorage.clear()
@@ -175,7 +172,6 @@ export function ManageAdminsView() {
         window.location.reload()
       }, 1000)
     } catch (err) {
-      console.error("[v0] خطأ أثناء مسح البيانات:", err)
       setDeleteError("حدث خطأ أثناء مسح البيانات")
     }
   }

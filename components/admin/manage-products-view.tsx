@@ -35,27 +35,21 @@ export function ManageProductsView() {
 
   const loadData = async () => {
     try {
-      console.log("[v0] 📦 Loading product groups and products")
       const loadedGroups = await db.getProductGroups()
       const loadedProducts = await db.getProducts()
 
       if (!Array.isArray(loadedGroups)) {
-        console.error("[v0] ❌ Groups is not an array:", loadedGroups)
         setGroups([])
       } else {
-        console.log("[v0] ✅ Loaded groups:", loadedGroups.length)
         setGroups(loadedGroups)
       }
 
       if (!Array.isArray(loadedProducts)) {
-        console.error("[v0] ❌ Products is not an array:", loadedProducts)
         setProducts([])
       } else {
-        console.log("[v0] ✅ Loaded products:", loadedProducts.length)
         setProducts(loadedProducts)
       }
     } catch (error) {
-      console.error("[v0] ❌ Error loading data:", error)
       setGroups([])
       setProducts([])
     } finally {
@@ -82,7 +76,6 @@ export function ManageProductsView() {
     reader.onloadend = () => {
       const base64String = reader.result as string
       setGroupForm({ ...groupForm, image: base64String })
-      console.log("[v0] 📸 Image uploaded successfully")
     }
     reader.readAsDataURL(file)
   }
@@ -122,15 +115,12 @@ export function ManageProductsView() {
       setIsGroupDialogOpen(false)
       await loadData()
     } catch (error) {
-      console.error("[v0] ❌ Error saving group:", error)
       alert("حدث خطأ أثناء حفظ المجموعة")
     }
   }
 
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    console.log("[v0] 📦 Saving product:", productForm)
 
     if (!productForm.group_id) {
       alert("الرجاء اختيار المجموعة أولاً")
@@ -139,7 +129,6 @@ export function ManageProductsView() {
 
     try {
       if (editingProduct) {
-        console.log("[v0] ✏️ Updating product:", editingProduct.id)
         await db.updateProduct(editingProduct.id, {
           group_id: productForm.group_id,
           name: productForm.name,
@@ -149,7 +138,6 @@ export function ManageProductsView() {
         })
         alert("تم تعديل الصنف بنجاح!")
       } else {
-        console.log("[v0] ➕ Adding new product")
         const newProduct = await db.addProduct({
           group_id: productForm.group_id,
           name: productForm.name,
@@ -157,7 +145,6 @@ export function ManageProductsView() {
           price: productForm.price ? Number.parseFloat(productForm.price) : 0,
           unit: productForm.unit,
         })
-        console.log("[v0] ✅ Product added:", newProduct)
         alert("تم إضافة الصنف بنجاح!")
       }
       setProductForm({ name: "", code: "", price: "", unit: "", group_id: "" })
@@ -165,7 +152,6 @@ export function ManageProductsView() {
       setIsProductDialogOpen(false)
       await loadData()
     } catch (error) {
-      console.error("[v0] ❌ Error saving product:", error)
       alert("حدث خطأ أثناء حفظ الصنف: " + (error as Error).message)
     }
   }

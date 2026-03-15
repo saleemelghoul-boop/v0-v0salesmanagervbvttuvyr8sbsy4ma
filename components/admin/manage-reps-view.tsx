@@ -90,7 +90,6 @@ export function ManageRepsView() {
       await mutate()
       alert("تم إضافة المندوب بنجاح!")
     } catch (error) {
-      console.error("[v0] Error adding rep:", error)
       alert("حدث خطأ أثناء إضافة المندوب")
     }
   }
@@ -112,7 +111,6 @@ export function ManageRepsView() {
       await mutate()
       alert("تم تحديث بيانات المندوب بنجاح!")
     } catch (error) {
-      console.error("[v0] Error updating rep:", error)
       alert("حدث خطأ أثناء تحديث البيانات")
     }
   }
@@ -141,7 +139,6 @@ export function ManageRepsView() {
       mutate() // Revalidate
     } catch (error) {
       mutate() // Revert by revalidating
-      console.error("Error updating rep status:", error)
     }
   }
 
