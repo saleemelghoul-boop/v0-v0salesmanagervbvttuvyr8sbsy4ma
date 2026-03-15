@@ -9,19 +9,8 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  webpack: (config, { isServer }) => {
-    config.cache = {
-      type: 'filesystem',
-      buildDependencies: {
-        config: [__filename],
-      },
-      cacheDirectory: '.next/cache/webpack',
-      hashAlgorithm: 'sha512',
-      name: isServer ? 'server' : 'client',
-      maxAge: 1000 * 60 * 60 * 24 * 30, // 30 days
-      managedPaths: ['node_modules'],
-      version: '1.0.0',
-    }
+  webpack: (config) => {
+    config.cache = false
     return config
   },
   async headers() {
