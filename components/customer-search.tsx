@@ -40,13 +40,13 @@ export function CustomerSearch({
 
   // Advanced search algorithm with better relevance scoring
   const filteredCustomers = useMemo(() => {
-    if (!searchQuery.trim()) {
-      return []
+    const query = searchQuery.trim().toLowerCase()
+
+    if (!query) {
+      // Show all customers if no search query
+      return customers.slice(0, maxResults)
     }
 
-    const query = searchQuery.trim().toLowerCase()
-    const queryLength = query.length
-    
     // Score and filter customers based on relevance
     const scoredResults: ScoredCustomer[] = customers
       .map((customer) => {
@@ -60,10 +60,10 @@ export function CustomerSearch({
         // Name matching (highest priority)
         if (nameLC.includes(query)) {
           if (nameLC.startsWith(query)) {
-            score += 100 // Exact start match
+            score += 100
           } else {
             const index = nameLC.indexOf(query)
-            score += Math.max(0, 50 - index) // Higher score for earlier matches
+            score += Math.max(0, 50 - index)
           }
           matchType = "name"
         }
@@ -140,9 +140,7 @@ export function CustomerSearch({
             setIsOpen(true)
           }}
           onFocus={() => {
-            if (searchQuery.trim()) {
-              setIsOpen(true)
-            }
+            setIsOpen(true)
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -166,8 +164,8 @@ export function CustomerSearch({
         )}
       </div>
 
-      {/* Search Results Dropdown */}
-      {isOpen && searchQuery.trim() && (
+      {/* Search Results Dropdown - Always visible when focused */}
+      {isOpen && (
         <Card
           ref={dropdownRef}
           className="absolute top-full left-0 right-0 z-50 mt-1 max-h-96 overflow-y-auto rounded-lg border shadow-lg"
