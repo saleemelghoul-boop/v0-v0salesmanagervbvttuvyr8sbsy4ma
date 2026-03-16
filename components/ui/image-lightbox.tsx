@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
-import { X, ZoomIn, ZoomOut, RotateCw } from "lucide-react"
+import { X, ZoomIn, ZoomOut, RotateCw, Maximize2, Minimize2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface ImageLightboxProps {
@@ -22,6 +22,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const [panY, setPanY] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -32,6 +33,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       setRotation(0)
       setPanX(0)
       setPanY(0)
+      setIsFullscreen(false)
     }
   }, [isOpen, imageUrl])
 
@@ -39,7 +41,11 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose()
+        if (isFullscreen) {
+          setIsFullscreen(false)
+        } else {
+          onClose()
+        }
       }
       // Zoom with + and - keys
       if (e.key === "+") {
@@ -47,6 +53,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       }
       if (e.key === "-") {
         handleZoomOut()
+      }
+      // F for fullscreen toggle
+      if (e.key === "f" || e.key === "F") {
+        setIsFullscreen(!isFullscreen)
       }
     }
 
@@ -59,7 +69,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       window.removeEventListener("keydown", handleKeyDown)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, isFullscreen])
 
   const handleZoomIn = useCallback(() => {
     const newZoom = Math.min(zoom + 0.2, 4)
@@ -179,6 +189,58 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
   if (!isOpen || !imageUrl) return null
 
+  // Fullscreen-only mode
+  if (isFullscreen) {
+    return (
+      <div
+        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black w-screen h-screen flex items-center justify-center"
+        onClick={() => setIsFullscreen(false)}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+      >
+        {/* Only the image, no UI */}
+        <div
+          ref={containerRef}
+          className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
+          onClick={(e) => e.stopPropagation()}
+          onWheel={handleWheel}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <img
+            ref={imageRef}
+            src={imageUrl}
+            alt={alt}
+            className="object-contain cursor-move"
+            style={{
+              transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
+              touchAction: "none",
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              maxHeight: "100%",
+              maxWidth: "100%",
+            }}
+            crossOrigin="anonymous"
+          />
+        </div>
+
+        {/* Subtle close button on corner */}
+        <button
+          onClick={() => setIsFullscreen(false)}
+          className="fixed top-4 right-4 p-3 hover:bg-white/20 rounded-lg transition-colors z-10"
+          aria-label="إغلاق"
+        >
+          <X className="h-8 w-8 text-white" />
+        </button>
+      </div>
+    )
+  }
+
+  // Normal lightbox mode with controls
   return (
     <div
       className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black/95 flex flex-col w-screen h-screen"
@@ -263,9 +325,19 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           onClick={handleRotate}
           className="p-2 hover:bg-white/20 rounded-lg transition-colors"
           aria-label="تدوير"
-          title="تدوير 90 درجة"
+          title="تدوير (90°)"
         >
           <RotateCw className="h-5 w-5 text-white" />
+        </button>
+
+        {/* Fullscreen toggle */}
+        <button
+          onClick={() => setIsFullscreen(true)}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="شاشة كاملة"
+          title="شاشة كاملة (F)"
+        >
+          <Maximize2 className="h-5 w-5 text-white" />
         </button>
 
         {/* Reset button */}
