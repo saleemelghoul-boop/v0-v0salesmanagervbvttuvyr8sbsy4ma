@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useRef } from "react"
 import { X, ZoomIn, ZoomOut, RotateCw } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -40,25 +40,25 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     }
   }, [])
 
-  // Define zoom functions with useCallback
-  const handleZoomIn = useCallback(() => {
-    setZoom((prev) => Math.min(prev + 0.2, 4))
-  }, [])
-
-  const handleZoomOut = useCallback(() => {
+  // Handlers for button clicks - using inline state setters to avoid infinite loop
+  const handleZoomOut = () => {
     setZoom((prev) => Math.max(prev - 0.2, 1))
-  }, [])
+  }
 
-  const handleResetZoom = useCallback(() => {
+  const handleZoomIn = () => {
+    setZoom((prev) => Math.min(prev + 0.2, 4))
+  }
+
+  const handleResetZoom = () => {
     setZoom(1)
     setPanX(0)
     setPanY(0)
     setRotation(0)
-  }, [])
+  }
 
-  const handleRotate = useCallback(() => {
+  const handleRotate = () => {
     setRotation((prev) => (prev + 90) % 360)
-  }, [])
+  }
 
   // Reset state when lightbox opens or image changes
   useEffect(() => {
@@ -80,10 +80,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       }
       if (!isMobile) {
         if (e.key === "+") {
-          handleZoomIn()
+          setZoom((prev) => Math.min(prev + 0.2, 4))
         }
         if (e.key === "-") {
-          handleZoomOut()
+          setZoom((prev) => Math.max(prev - 0.2, 1))
         }
       }
     }
@@ -92,9 +92,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       if (!isOpen) return
       e.preventDefault()
       if (e.deltaY < 0) {
-        handleZoomIn()
+        setZoom((prev) => Math.min(prev + 0.2, 4))
       } else {
-        handleZoomOut()
+        setZoom((prev) => Math.max(prev - 0.2, 1))
       }
     }
 
@@ -118,10 +118,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       containerRef.current?.removeEventListener("touchmove", handleTouchMoveEvent)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile, mounted, zoom, handleZoomIn, handleZoomOut])
+  }, [isOpen, onClose, isMobile, mounted, zoom])
 
   // Touch pinch zoom
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+  const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 2) {
       const touch1 = e.touches[0]
       const touch2 = e.touches[1]
@@ -134,63 +134,57 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
       setIsDragging(true)
     }
-  }, [])
+  }
 
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent) => {
-      if (e.touches.length === 2) {
-        const touch1 = e.touches[0]
-        const touch2 = e.touches[1]
-        const distance = Math.hypot(
-          touch2.clientX - touch1.clientX,
-          touch2.clientY - touch1.clientY
-        )
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const touch1 = e.touches[0]
+      const touch2 = e.touches[1]
+      const distance = Math.hypot(
+        touch2.clientX - touch1.clientX,
+        touch2.clientY - touch1.clientY
+      )
 
-        if (dragStart.x > 0) {
-          const scaleFactor = distance / dragStart.x
-          setZoom((prev) => Math.min(Math.max(prev * scaleFactor, 1), 4))
-          setDragStart({ x: distance, y: 0 })
-        }
-      } else if (e.touches.length === 1 && isDragging && zoom > 1) {
-        e.preventDefault()
-        const deltaX = e.touches[0].clientX - dragStart.x
-        const deltaY = e.touches[0].clientY - dragStart.y
-        setPanX((prev) => prev + deltaX)
-        setPanY((prev) => prev + deltaY)
-        setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
+      if (dragStart.x > 0) {
+        const scaleFactor = distance / dragStart.x
+        setZoom((prev) => Math.min(Math.max(prev * scaleFactor, 1), 4))
+        setDragStart({ x: distance, y: 0 })
       }
-    },
-    [isDragging, zoom, dragStart]
-  )
+    } else if (e.touches.length === 1 && isDragging && zoom > 1) {
+      e.preventDefault()
+      const deltaX = e.touches[0].clientX - dragStart.x
+      const deltaY = e.touches[0].clientY - dragStart.y
+      setPanX((prev) => prev + deltaX)
+      setPanY((prev) => prev + deltaY)
+      setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
+    }
+  }
 
-  const handleTouchEnd = useCallback(() => {
+  const handleTouchEnd = () => {
     setIsDragging(false)
-  }, [])
+  }
 
   // Mouse drag for panning
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+  const handleMouseDown = (e: React.MouseEvent) => {
     if (zoom > 1) {
       setIsDragging(true)
       setDragStart({ x: e.clientX, y: e.clientY })
     }
-  }, [zoom])
+  }
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (isDragging && zoom > 1) {
-        const deltaX = e.clientX - dragStart.x
-        const deltaY = e.clientY - dragStart.y
-        setPanX((prev) => prev + deltaX)
-        setPanY((prev) => prev + deltaY)
-        setDragStart({ x: e.clientX, y: e.clientY })
-      }
-    },
-    [isDragging, zoom, dragStart]
-  )
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDragging && zoom > 1) {
+      const deltaX = e.clientX - dragStart.x
+      const deltaY = e.clientY - dragStart.y
+      setPanX((prev) => prev + deltaX)
+      setPanY((prev) => prev + deltaY)
+      setDragStart({ x: e.clientX, y: e.clientY })
+    }
+  }
 
-  const handleMouseUp = useCallback(() => {
+  const handleMouseUp = () => {
     setIsDragging(false)
-  }, [])
+  }
 
   if (!mounted || !isOpen || !imageUrl) return null
 
