@@ -221,8 +221,8 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
               position: "absolute",
               top: "50%",
               left: "50%",
-              maxHeight: "100%",
-              maxWidth: "100%",
+              height: "100%",
+              width: "100%",
             }}
             crossOrigin="anonymous"
           />
@@ -286,8 +286,8 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             position: "absolute",
             top: "50%",
             left: "50%",
-            maxHeight: "90vh",
-            maxWidth: "90vw",
+            height: "100%",
+            width: "100%",
           }}
           crossOrigin="anonymous"
         />
