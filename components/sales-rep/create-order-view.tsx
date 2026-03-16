@@ -150,6 +150,8 @@ export function CreateOrderView() {
     } catch (error) {
       console.error("Error saving draft:", error)
       alert("حدث خطأ أثناء حفظ المسودة")
+    } finally {
+      // Draft saved
     }
   }
 
