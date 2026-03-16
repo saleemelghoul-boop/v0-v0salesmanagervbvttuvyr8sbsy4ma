@@ -5,13 +5,12 @@ import { useAuth } from "@/lib/auth-context"
 import { db, type Customer } from "@/lib/database"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check, Phone, MapPin } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { useLanguage } from "@/lib/language-context"
 import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
-import { CustomerSearch } from "@/components/customer-search"
+import { CustomerSelectDropdown } from "@/components/customer-select-dropdown"
 import { CustomerQuickStats } from "@/components/sales-rep/customer-quick-stats"
 
 export function CreateOrderView() {
@@ -228,22 +227,20 @@ export function CreateOrderView() {
             {customers.length === 0 ? (
               <p className="text-sm text-destructive">{t("createOrderView.noCustomers")}</p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-4">
                 <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground mb-2">
-                    {customers.length} {customers.length === 1 ? "عميل متاح" : "عملاء متاحين"}
-                  </p>
-                  <CustomerSearch
+                  <Label>{t("createOrderView.selectCustomer") || "اختر العميل"}</Label>
+                  <CustomerSelectDropdown
                     customers={customers}
                     onSelectCustomer={(customer) => setSelectedCustomerId(customer.id)}
                     placeholder={t("createOrderView.selectCustomerPlaceholder")}
-                    autoFocus={true}
-                    showHighlights={true}
+                    value={selectedCustomerId}
+                    disabled={customers.length === 0}
                   />
                 </div>
 
                 {selectedCustomerId && (
-                  <>
+                  <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-2 p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-l-4 border-green-600 rounded-lg shadow-sm">
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
@@ -267,12 +264,30 @@ export function CreateOrderView() {
                           تغيير
                         </Button>
                       </div>
+
+                      {/* Customer Details */}
+                      <div className="mt-2 ml-7 space-y-1 text-xs text-green-700">
+                        {customers.find((c) => c.id === selectedCustomerId)?.phone && (
+                          <p className="flex items-center gap-1">
+                            <Phone className="h-3 w-3" />
+                            {customers.find((c) => c.id === selectedCustomerId)?.phone}
+                          </p>
+                        )}
+                        {customers.find((c) => c.id === selectedCustomerId)?.address && (
+                          <p className="flex items-start gap-1">
+                            <MapPin className="h-3 w-3 mt-0.5 flex-shrink-0" />
+                            <span>{customers.find((c) => c.id === selectedCustomerId)?.address}</span>
+                          </p>
+                        )}
+                      </div>
                     </div>
+
+                    {/* Customer Quick Stats */}
                     <CustomerQuickStats
                       customer={customers.find((c) => c.id === selectedCustomerId)!}
                       orders={orders}
                     />
-                  </>
+                  </div>
                 )}
               </div>
             )}

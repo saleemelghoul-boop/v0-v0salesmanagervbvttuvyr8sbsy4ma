@@ -169,7 +169,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/95 flex flex-col"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black/95 flex flex-col w-screen h-screen"
       onClick={onClose}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
@@ -189,7 +189,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       {/* Image container */}
       <div
         ref={containerRef}
-        className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none"
+        className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
         onClick={(e) => e.stopPropagation()}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
@@ -203,12 +203,15 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           src={imageUrl}
           alt={alt}
           className={cn(
-            "max-w-full max-h-full object-contain transition-transform duration-200",
-            isDragging && "cursor-grabbing"
+            "object-contain transition-transform duration-200",
+            isDragging && "cursor-grabbing",
+            "w-auto h-auto"
           )}
           style={{
             transform: `scale(${zoom}) rotate(${rotation}deg) translate(${panX}px, ${panY}px)`,
             touchAction: "none",
+            maxHeight: "100%",
+            maxWidth: "100%",
           }}
           crossOrigin="anonymous"
         />
