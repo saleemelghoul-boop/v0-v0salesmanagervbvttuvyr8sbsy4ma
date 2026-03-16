@@ -1,5 +1,3 @@
-"use client"
-
 import { useState, useCallback, useMemo, memo, startTransition } from "react"
 import useSWR from "swr"
 import { db, type Order, type User as SalesRep, type OrderItem } from "@/lib/database"
@@ -30,6 +28,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { toast } from "sonner"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
+import { ImageLightbox } from "@/components/ui/image-lightbox"
 
 type OrderWithRep = Order & {
   sales_rep?: SalesRep
@@ -739,24 +738,12 @@ export function OrdersManagementView() {
       </Dialog>
 
       {/* Full Screen Image Dialog */}
-      <Dialog open={!!fullScreenImage} onOpenChange={() => setFullScreenImage(null)}>
-        <DialogContent className="max-w-4xl p-0">
-          <DialogHeader className="sr-only">
-            <DialogTitle>عرض الصورة</DialogTitle>
-          </DialogHeader>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute top-2 right-2 z-10 bg-black/50 text-white hover:bg-black/70"
-            onClick={() => setFullScreenImage(null)}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-          {fullScreenImage && (
-            <img src={fullScreenImage || "/placeholder.svg"} alt="صورة مكبرة" className="w-full h-auto rounded-lg" />
-          )}
-        </DialogContent>
-      </Dialog>
+      <ImageLightbox
+        isOpen={!!fullScreenImage}
+        imageUrl={fullScreenImage}
+        onClose={() => setFullScreenImage(null)}
+        alt="صورة الطلبية"
+      />
     </div>
   )
 }

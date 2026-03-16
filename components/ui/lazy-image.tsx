@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useRef, useEffect, memo } from "react"
+import { useState, useRef, useEffect, memo, useCallback } from "react"
 import { cn } from "@/lib/utils"
+import { ImageLightbox } from "./image-lightbox"
 
 interface LazyImageProps {
   src: string
@@ -9,6 +10,7 @@ interface LazyImageProps {
   className?: string
   onClick?: () => void
   placeholder?: string
+  enableLightbox?: boolean
 }
 
 /**
@@ -21,10 +23,12 @@ export const LazyImage = memo(function LazyImage({
   className,
   onClick,
   placeholder = "/placeholder.svg",
+  enableLightbox = true,
 }: LazyImageProps) {
   const [isLoaded, setIsLoaded] = useState(false)
   const [isInView, setIsInView] = useState(false)
   const [hasError, setHasError] = useState(false)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   const imgRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -57,36 +61,58 @@ export const LazyImage = memo(function LazyImage({
     setIsLoaded(true)
   }
 
+  const handleImageClick = useCallback(() => {
+    if (enableLightbox && !hasError) {
+      setLightboxOpen(true)
+    }
+    onClick?.()
+  }, [enableLightbox, hasError, onClick])
+
   return (
-    <div
-      ref={imgRef}
-      className={cn(
-        "relative overflow-hidden bg-muted",
-        className
-      )}
-      onClick={onClick}
-    >
-      {/* Placeholder/skeleton while loading */}
-      {!isLoaded && (
-        <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-muted via-muted-foreground/10 to-muted" />
-      )}
+    <>
+      <div
+        ref={imgRef}
+        className={cn(
+          "relative overflow-hidden bg-muted",
+          className,
+          enableLightbox && !hasError && "cursor-pointer"
+        )}
+        onClick={handleImageClick}
+      >
+        {/* Placeholder/skeleton while loading */}
+        {!isLoaded && (
+          <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-muted via-muted-foreground/10 to-muted" />
+        )}
+        
+        {/* Actual image - only rendered when in view */}
+        {isInView && (
+          <img
+            src={hasError ? placeholder : src}
+            alt={alt}
+            className={cn(
+              "h-full w-full object-cover transition-opacity duration-300",
+              isLoaded ? "opacity-100" : "opacity-0",
+              enableLightbox && !hasError && "hover:opacity-80 transition-opacity"
+            )}
+            onLoad={handleLoad}
+            onError={handleError}
+            loading="lazy"
+            decoding="async"
+            crossOrigin="anonymous"
+          />
+        )}
+      </div>
       
-      {/* Actual image - only rendered when in view */}
-      {isInView && (
-        <img
-          src={hasError ? placeholder : src}
+      {/* Lightbox modal */}
+      {enableLightbox && (
+        <ImageLightbox
+          isOpen={lightboxOpen}
+          imageUrl={lightboxOpen && !hasError ? src : null}
+          onClose={() => setLightboxOpen(false)}
           alt={alt}
-          className={cn(
-            "h-full w-full object-cover transition-opacity duration-300",
-            isLoaded ? "opacity-100" : "opacity-0"
-          )}
-          onLoad={handleLoad}
-          onError={handleError}
-          loading="lazy"
-          decoding="async"
         />
       )}
-    </div>
+    </>
   )
 })
 
@@ -99,6 +125,7 @@ interface LazyImageGridProps {
   className?: string
   imageClassName?: string
   maxVisible?: number
+  enableLightbox?: boolean
 }
 
 export const LazyImageGrid = memo(function LazyImageGrid({
@@ -107,6 +134,7 @@ export const LazyImageGrid = memo(function LazyImageGrid({
   className,
   imageClassName,
   maxVisible = 4,
+  enableLightbox = true,
 }: LazyImageGridProps) {
   const [showAll, setShowAll] = useState(false)
   
@@ -126,6 +154,7 @@ export const LazyImageGrid = memo(function LazyImageGrid({
               imageClassName
             )}
             onClick={() => onImageClick?.(img)}
+            enableLightbox={enableLightbox}
           />
         ))}
       </div>
