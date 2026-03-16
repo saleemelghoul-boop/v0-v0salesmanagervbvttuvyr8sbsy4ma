@@ -22,9 +22,19 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const [panY, setPanY] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+
+  // Detect mobile device
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768)
+    }
+    checkMobile()
+    window.addEventListener("resize", checkMobile)
+    return () => window.removeEventListener("resize", checkMobile)
+  }, [])
 
   // Reset state when lightbox opens or image changes
   useEffect(() => {
@@ -33,7 +43,6 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       setRotation(0)
       setPanX(0)
       setPanY(0)
-      setIsFullscreen(false)
     }
   }, [isOpen, imageUrl])
 
@@ -41,22 +50,16 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (isFullscreen) {
-          setIsFullscreen(false)
-        } else {
-          onClose()
+        onClose()
+      }
+      // Zoom with + and - keys on desktop
+      if (!isMobile) {
+        if (e.key === "+") {
+          handleZoomIn()
         }
-      }
-      // Zoom with + and - keys
-      if (e.key === "+") {
-        handleZoomIn()
-      }
-      if (e.key === "-") {
-        handleZoomOut()
-      }
-      // F for fullscreen toggle
-      if (e.key === "f" || e.key === "F") {
-        setIsFullscreen(!isFullscreen)
+        if (e.key === "-") {
+          handleZoomOut()
+        }
       }
     }
 
@@ -69,7 +72,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       window.removeEventListener("keydown", handleKeyDown)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isFullscreen])
+  }, [isOpen, onClose, isMobile])
 
   const handleZoomIn = useCallback(() => {
     const newZoom = Math.min(zoom + 0.2, 4)
@@ -189,16 +192,15 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
   if (!isOpen || !imageUrl) return null
 
-  // Fullscreen-only mode
-  if (isFullscreen) {
+  // Mobile: fullscreen image only - no UI elements
+  if (isMobile) {
     return (
       <div
         className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black w-screen h-screen flex items-center justify-center"
-        onClick={() => setIsFullscreen(false)}
+        onClick={onClose}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
-        {/* Only the image, no UI */}
         <div
           ref={containerRef}
           className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
@@ -214,33 +216,31 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             ref={imageRef}
             src={imageUrl}
             alt={alt}
-            className="object-contain cursor-move"
+            className="object-contain cursor-move w-full h-full"
             style={{
               transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
               touchAction: "none",
               position: "absolute",
               top: "50%",
               left: "50%",
-              height: "100%",
-              width: "100%",
             }}
             crossOrigin="anonymous"
           />
         </div>
 
-        {/* Subtle close button on corner */}
+        {/* Close button - subtle on mobile */}
         <button
-          onClick={() => setIsFullscreen(false)}
-          className="fixed top-4 right-4 p-3 hover:bg-white/20 rounded-lg transition-colors z-10"
+          onClick={onClose}
+          className="fixed top-4 left-4 p-2 z-10 active:scale-90 transition-transform"
           aria-label="إغلاق"
         >
-          <X className="h-8 w-8 text-white" />
+          <X className="h-6 w-6 text-white drop-shadow-lg" />
         </button>
       </div>
     )
   }
 
-  // Normal lightbox mode with controls
+  // Desktop: lightbox with controls
   return (
     <div
       className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black/95 flex flex-col w-screen h-screen"
@@ -248,7 +248,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
     >
-      {/* Header with close button */}
+      {/* Header with close button - desktop only */}
       <div className="flex items-center justify-between p-4 bg-black/50 backdrop-blur-sm border-b border-white/10">
         <h3 className="text-white text-sm font-medium">{alt}</h3>
         <button
@@ -293,32 +293,32 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         />
       </div>
 
-      {/* Controls footer */}
-      <div className="flex items-center justify-center gap-3 p-4 bg-black/50 backdrop-blur-sm border-t border-white/10 flex-wrap">
-        {/* Zoom controls */}
-        <div className="flex items-center gap-2 bg-white/10 rounded-lg p-2">
-          <button
-            onClick={handleZoomOut}
-            disabled={zoom === 1}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="تصغير"
-            title="تصغير (-))"
-          >
-            <ZoomOut className="h-5 w-5 text-white" />
-          </button>
-          <span className="text-white text-sm font-medium min-w-[50px] text-center">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            onClick={handleZoomIn}
-            disabled={zoom >= 4}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="تكبير"
-            title="تكبير (+)"
-          >
-            <ZoomIn className="h-5 w-5 text-white" />
-          </button>
-        </div>
+      {/* Footer with controls - desktop only */}
+      <div className="flex items-center justify-center gap-2 p-4 bg-black/50 backdrop-blur-sm border-t border-white/10">
+        {/* Zoom out button */}
+        <button
+          onClick={handleZoomOut}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="تصغير"
+          title="تصغير (-)"
+        >
+          <ZoomOut className="h-5 w-5 text-white" />
+        </button>
+
+        {/* Zoom percentage */}
+        <span className="text-white text-sm font-medium min-w-12 text-center">
+          {Math.round(zoom * 100)}%
+        </span>
+
+        {/* Zoom in button */}
+        <button
+          onClick={handleZoomIn}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="تكبير"
+          title="تكبير (+)"
+        >
+          <ZoomIn className="h-5 w-5 text-white" />
+        </button>
 
         {/* Rotate button */}
         <button
@@ -330,31 +330,19 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           <RotateCw className="h-5 w-5 text-white" />
         </button>
 
-        {/* Fullscreen toggle */}
-        <button
-          onClick={() => setIsFullscreen(true)}
-          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          aria-label="شاشة كاملة"
-          title="شاشة كاملة (F)"
-        >
-          <Maximize2 className="h-5 w-5 text-white" />
-        </button>
-
         {/* Reset button */}
-        {(zoom !== 1 || rotation !== 0 || panX !== 0 || panY !== 0) && (
-          <button
-            onClick={handleResetZoom}
-            className="px-3 py-2 text-sm text-white hover:bg-white/20 rounded-lg transition-colors"
-          >
-            إعادة تعيين
-          </button>
-        )}
-
-        {/* Info */}
-        <div className="text-white/60 text-xs ml-auto">
-          {zoom > 1 && <span>اسحب للتحرك • </span>}
-          <span>استخدم عجلة الماوس أو الإصبعين للتكبير</span>
-        </div>
+        <button
+          onClick={() => {
+            setZoom(1)
+            setRotation(0)
+            setPanX(0)
+            setPanY(0)
+          }}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="إعادة تعيين"
+        >
+          <RotateCw className="h-5 w-5 text-white opacity-50" />
+        </button>
       </div>
     </div>
   )
