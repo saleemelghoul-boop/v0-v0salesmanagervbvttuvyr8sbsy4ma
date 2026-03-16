@@ -23,11 +23,13 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [isMobile, setIsMobile] = useState(false)
+  const [isClient, setIsClient] = useState(false)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  // Detect mobile device
+  // Detect mobile device and client-side rendering (prevents hydration errors)
   useEffect(() => {
+    setIsClient(true)
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 768)
     }
@@ -46,8 +48,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     }
   }, [isOpen, imageUrl])
 
-  // Close on escape key and setup wheel listener
+  // Close on escape key and setup wheel/touch listeners with passive: false
   useEffect(() => {
+    if (!isClient || !isOpen) return
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose()
@@ -73,19 +77,30 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       }
     }
 
+    const handleTouchMoveEvent = (e: TouchEvent) => {
+      if (!isOpen) return
+      // Only prevent default for multi-touch or when zoomed
+      if (e.touches.length > 1 || zoom > 1) {
+        e.preventDefault()
+      }
+    }
+
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown)
-      // Use passive: false to allow preventDefault
+      // Wheel event with passive: false to allow preventDefault
       containerRef.current?.addEventListener("wheel", handleWheelEvent, { passive: false })
+      // Touch move event with passive: false for zoom/pan control
+      containerRef.current?.addEventListener("touchmove", handleTouchMoveEvent, { passive: false })
       document.body.style.overflow = "hidden"
     }
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
       containerRef.current?.removeEventListener("wheel", handleWheelEvent)
+      containerRef.current?.removeEventListener("touchmove", handleTouchMoveEvent)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile, handleZoomIn, handleZoomOut])
+  }, [isOpen, onClose, isMobile, isClient, zoom, handleZoomIn, handleZoomOut])
 
   const handleZoomIn = useCallback(() => {
     const newZoom = Math.min(zoom + 0.2, 4)
@@ -190,7 +205,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     setIsDragging(false)
   }, [])
 
-  if (!isOpen || !imageUrl) return null
+  if (!isClient || !isOpen || !imageUrl) return null
 
   // Mobile: fullscreen image only - no UI elements
   if (isMobile) {
