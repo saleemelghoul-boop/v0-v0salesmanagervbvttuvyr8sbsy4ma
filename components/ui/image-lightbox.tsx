@@ -46,7 +46,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     }
   }, [isOpen, imageUrl])
 
-  // Close on escape key
+  // Close on escape key and setup wheel listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -63,16 +63,29 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       }
     }
 
+    const handleWheelEvent = (e: WheelEvent) => {
+      if (!isOpen) return
+      e.preventDefault()
+      if (e.deltaY < 0) {
+        handleZoomIn()
+      } else {
+        handleZoomOut()
+      }
+    }
+
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown)
+      // Use passive: false to allow preventDefault
+      containerRef.current?.addEventListener("wheel", handleWheelEvent, { passive: false })
       document.body.style.overflow = "hidden"
     }
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
+      containerRef.current?.removeEventListener("wheel", handleWheelEvent)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile])
+  }, [isOpen, onClose, isMobile, handleZoomIn, handleZoomOut])
 
   const handleZoomIn = useCallback(() => {
     const newZoom = Math.min(zoom + 0.2, 4)
@@ -104,19 +117,6 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const handleRotate = useCallback(() => {
     setRotation((prev) => (prev + 90) % 360)
   }, [])
-
-  // Mouse wheel zoom
-  const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
-      e.preventDefault()
-      if (e.deltaY < 0) {
-        handleZoomIn()
-      } else {
-        handleZoomOut()
-      }
-    },
-    [handleZoomIn, handleZoomOut]
-  )
 
   // Touch pinch zoom
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
@@ -213,9 +213,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             alignItems: "center",
             justifyContent: "center",
             pointerEvents: "auto",
+            touchAction: "none",
           }}
           onClick={(e) => e.stopPropagation()}
-          onWheel={handleWheel}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onTouchStart={handleTouchStart}
@@ -322,9 +322,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           alignItems: "center",
           justifyContent: "center",
           pointerEvents: "auto",
+          touchAction: "none",
         }}
         onClick={(e) => e.stopPropagation()}
-        onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onTouchStart={handleTouchStart}
