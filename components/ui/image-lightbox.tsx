@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
-import { X, ZoomIn, ZoomOut, RotateCw, Maximize2, Minimize2 } from "lucide-react"
+import { useState, useEffect, useRef, useCallback, useId } from "react"
+import { X, ZoomIn, ZoomOut, RotateCw } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface ImageLightboxProps {
@@ -13,9 +13,10 @@ interface ImageLightboxProps {
 
 /**
  * Full-screen image lightbox with zoom, pan, and rotation capabilities
- * Optimized for mobile and desktop viewing
+ * Optimized for mobile and desktop viewing with SSR safety
  */
 export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: ImageLightboxProps) {
+  const [mounted, setMounted] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
   const [panX, setPanX] = useState(0)
@@ -23,30 +24,29 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [isMobile, setIsMobile] = useState(false)
-  const [isClient, setIsClient] = useState(false)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const id = useId()
 
-  // Define zoom functions first (before useEffect that uses them)
-  const handleZoomIn = useCallback(() => {
-    const newZoom = Math.min(zoom + 0.2, 4)
-    setZoom(newZoom)
-    // Adjust pan to keep image centered when zooming
-    if (zoom === 1) {
-      setPanX(0)
-      setPanY(0)
+  // Set mounted on client-side only (prevents hydration mismatch)
+  useEffect(() => {
+    setMounted(true)
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768)
     }
-  }, [zoom])
+    checkMobile()
+    window.addEventListener("resize", checkMobile)
+    return () => window.removeEventListener("resize", checkMobile)
+  }, [])
+
+  // Define zoom functions with useCallback
+  const handleZoomIn = useCallback(() => {
+    setZoom((prev) => Math.min(prev + 0.2, 4))
+  }, [])
 
   const handleZoomOut = useCallback(() => {
-    const newZoom = Math.max(zoom - 0.2, 1)
-    setZoom(newZoom)
-    // Reset pan when returning to normal zoom
-    if (newZoom === 1) {
-      setPanX(0)
-      setPanY(0)
-    }
-  }, [zoom])
+    setZoom((prev) => Math.max(prev - 0.2, 1))
+  }, [])
 
   const handleResetZoom = useCallback(() => {
     setZoom(1)
@@ -57,17 +57,6 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
   const handleRotate = useCallback(() => {
     setRotation((prev) => (prev + 90) % 360)
-  }, [])
-
-  // Detect mobile device and client-side rendering (prevents hydration errors)
-  useEffect(() => {
-    setIsClient(true)
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768)
-    }
-    checkMobile()
-    window.addEventListener("resize", checkMobile)
-    return () => window.removeEventListener("resize", checkMobile)
   }, [])
 
   // Reset state when lightbox opens or image changes
@@ -82,7 +71,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
   // Close on escape key and setup wheel/touch listeners with passive: false
   useEffect(() => {
-    if (!isClient || !isOpen) return
+    if (!mounted || !isOpen) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -132,7 +121,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       containerRef.current?.removeEventListener("touchmove", handleTouchMoveEvent)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile, isClient, zoom, handleZoomIn, handleZoomOut])
+  }, [isOpen, onClose, isMobile, mounted, zoom, handleZoomIn, handleZoomOut])
 
   // Touch pinch zoom
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
@@ -206,7 +195,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     setIsDragging(false)
   }, [])
 
-  if (!isClient || !isOpen || !imageUrl) return null
+  if (!mounted || !isOpen || !imageUrl) return null
 
   // Mobile: fullscreen image only - no UI elements
   if (isMobile) {
