@@ -204,6 +204,15 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         <div
           ref={containerRef}
           className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
+          style={{
+            width: "100vw",
+            height: "100vh",
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
           onClick={(e) => e.stopPropagation()}
           onWheel={handleWheel}
           onMouseDown={handleMouseDown}
@@ -216,14 +225,16 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             ref={imageRef}
             src={imageUrl}
             alt={alt}
-            className="cursor-move w-full h-full"
+            className="cursor-move"
             style={{
               transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
               touchAction: "none",
               position: "absolute",
               top: "50%",
               left: "50%",
-              objectFit: "contain",
+              objectFit: "contain !important" as any,
+              width: "100%",
+              height: "100%",
               maxHeight: "100%",
               maxWidth: "100%",
             }}
@@ -300,6 +311,15 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       <div
         ref={containerRef}
         className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
+        style={{
+          width: "100vw",
+          height: "100vh",
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
         onClick={(e) => e.stopPropagation()}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
@@ -312,17 +332,16 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           ref={imageRef}
           src={imageUrl}
           alt={alt}
-          className={cn(
-            "cursor-move w-full h-full",
-            isDragging && "cursor-grabbing"
-          )}
+          className="cursor-move"
           style={{
             transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
             touchAction: "none",
             position: "absolute",
             top: "50%",
             left: "50%",
-            objectFit: "contain",
+            objectFit: "contain !important" as any,
+            width: "100%",
+            height: "100%",
             maxHeight: "100%",
             maxWidth: "100%",
           }}
