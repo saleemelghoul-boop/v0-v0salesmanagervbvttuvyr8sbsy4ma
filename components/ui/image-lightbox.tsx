@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback, useId } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { X, ZoomIn, ZoomOut, RotateCw } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -26,17 +26,18 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const [isMobile, setIsMobile] = useState(false)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const id = useId()
 
   // Set mounted on client-side only (prevents hydration mismatch)
   useEffect(() => {
     setMounted(true)
     const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768)
+      setIsMobile(typeof window !== "undefined" && window.innerWidth < 768)
     }
     checkMobile()
-    window.addEventListener("resize", checkMobile)
-    return () => window.removeEventListener("resize", checkMobile)
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", checkMobile)
+      return () => window.removeEventListener("resize", checkMobile)
+    }
   }, [])
 
   // Define zoom functions with useCallback
@@ -71,13 +72,12 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
   // Close on escape key and setup wheel/touch listeners with passive: false
   useEffect(() => {
-    if (!mounted || !isOpen) return
+    if (!mounted || !isOpen || typeof window === "undefined") return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose()
       }
-      // Zoom with + and - keys on desktop
       if (!isMobile) {
         if (e.key === "+") {
           handleZoomIn()
@@ -100,7 +100,6 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
     const handleTouchMoveEvent = (e: TouchEvent) => {
       if (!isOpen) return
-      // Only prevent default for multi-touch or when zoomed
       if (e.touches.length > 1 || zoom > 1) {
         e.preventDefault()
       }
@@ -108,9 +107,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown)
-      // Wheel event with passive: false to allow preventDefault
       containerRef.current?.addEventListener("wheel", handleWheelEvent, { passive: false })
-      // Touch move event with passive: false for zoom/pan control
       containerRef.current?.addEventListener("touchmove", handleTouchMoveEvent, { passive: false })
       document.body.style.overflow = "hidden"
     }
