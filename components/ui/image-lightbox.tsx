@@ -1,0 +1,349 @@
+"use client"
+
+import { useState, useEffect, useRef, useCallback } from "react"
+import { X, ZoomIn, ZoomOut, RotateCw, Maximize2, Minimize2 } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+interface ImageLightboxProps {
+  isOpen: boolean
+  imageUrl: string | null
+  onClose: () => void
+  alt?: string
+}
+
+/**
+ * Full-screen image lightbox with zoom, pan, and rotation capabilities
+ * Optimized for mobile and desktop viewing
+ */
+export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: ImageLightboxProps) {
+  const [zoom, setZoom] = useState(1)
+  const [rotation, setRotation] = useState(0)
+  const [panX, setPanX] = useState(0)
+  const [panY, setPanY] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+  const [isMobile, setIsMobile] = useState(false)
+  const imageRef = useRef<HTMLImageElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  // Detect mobile device
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768)
+    }
+    checkMobile()
+    window.addEventListener("resize", checkMobile)
+    return () => window.removeEventListener("resize", checkMobile)
+  }, [])
+
+  // Reset state when lightbox opens or image changes
+  useEffect(() => {
+    if (isOpen && imageUrl) {
+      setZoom(1)
+      setRotation(0)
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [isOpen, imageUrl])
+
+  // Close on escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose()
+      }
+      // Zoom with + and - keys on desktop
+      if (!isMobile) {
+        if (e.key === "+") {
+          handleZoomIn()
+        }
+        if (e.key === "-") {
+          handleZoomOut()
+        }
+      }
+    }
+
+    if (isOpen) {
+      window.addEventListener("keydown", handleKeyDown)
+      document.body.style.overflow = "hidden"
+    }
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+      document.body.style.overflow = ""
+    }
+  }, [isOpen, onClose, isMobile])
+
+  const handleZoomIn = useCallback(() => {
+    const newZoom = Math.min(zoom + 0.2, 4)
+    setZoom(newZoom)
+    // Adjust pan to keep image centered when zooming
+    if (zoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
+
+  const handleZoomOut = useCallback(() => {
+    const newZoom = Math.max(zoom - 0.2, 1)
+    setZoom(newZoom)
+    // Reset pan when returning to normal zoom
+    if (newZoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
+
+  const handleResetZoom = useCallback(() => {
+    setZoom(1)
+    setPanX(0)
+    setPanY(0)
+    setRotation(0)
+  }, [])
+
+  const handleRotate = useCallback(() => {
+    setRotation((prev) => (prev + 90) % 360)
+  }, [])
+
+  // Mouse wheel zoom
+  const handleWheel = useCallback(
+    (e: React.WheelEvent) => {
+      e.preventDefault()
+      if (e.deltaY < 0) {
+        handleZoomIn()
+      } else {
+        handleZoomOut()
+      }
+    },
+    [handleZoomIn, handleZoomOut]
+  )
+
+  // Touch pinch zoom
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const touch1 = e.touches[0]
+      const touch2 = e.touches[1]
+      const distance = Math.hypot(
+        touch2.clientX - touch1.clientX,
+        touch2.clientY - touch1.clientY
+      )
+      setDragStart({ x: distance, y: 0 })
+    } else if (e.touches.length === 1) {
+      setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
+      setIsDragging(true)
+    }
+  }, [])
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        const touch1 = e.touches[0]
+        const touch2 = e.touches[1]
+        const distance = Math.hypot(
+          touch2.clientX - touch1.clientX,
+          touch2.clientY - touch1.clientY
+        )
+
+        if (dragStart.x > 0) {
+          const scaleFactor = distance / dragStart.x
+          setZoom((prev) => Math.min(Math.max(prev * scaleFactor, 1), 4))
+          setDragStart({ x: distance, y: 0 })
+        }
+      } else if (e.touches.length === 1 && isDragging && zoom > 1) {
+        e.preventDefault()
+        const deltaX = e.touches[0].clientX - dragStart.x
+        const deltaY = e.touches[0].clientY - dragStart.y
+        setPanX((prev) => prev + deltaX)
+        setPanY((prev) => prev + deltaY)
+        setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
+      }
+    },
+    [isDragging, zoom, dragStart]
+  )
+
+  const handleTouchEnd = useCallback(() => {
+    setIsDragging(false)
+  }, [])
+
+  // Mouse drag for panning
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (zoom > 1) {
+      setIsDragging(true)
+      setDragStart({ x: e.clientX, y: e.clientY })
+    }
+  }, [zoom])
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (isDragging && zoom > 1) {
+        const deltaX = e.clientX - dragStart.x
+        const deltaY = e.clientY - dragStart.y
+        setPanX((prev) => prev + deltaX)
+        setPanY((prev) => prev + deltaY)
+        setDragStart({ x: e.clientX, y: e.clientY })
+      }
+    },
+    [isDragging, zoom, dragStart]
+  )
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false)
+  }, [])
+
+  if (!isOpen || !imageUrl) return null
+
+  // Mobile: fullscreen image only - no UI elements
+  if (isMobile) {
+    return (
+      <div
+        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black w-screen h-screen flex items-center justify-center"
+        onClick={onClose}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+      >
+        <div
+          ref={containerRef}
+          className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
+          onClick={(e) => e.stopPropagation()}
+          onWheel={handleWheel}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <img
+            ref={imageRef}
+            src={imageUrl}
+            alt={alt}
+            className="object-contain cursor-move w-full h-full"
+            style={{
+              transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
+              touchAction: "none",
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+            }}
+            crossOrigin="anonymous"
+          />
+        </div>
+
+        {/* Close button - subtle on mobile */}
+        <button
+          onClick={onClose}
+          className="fixed top-4 left-4 p-2 z-10 active:scale-90 transition-transform"
+          aria-label="إغلاق"
+        >
+          <X className="h-6 w-6 text-white drop-shadow-lg" />
+        </button>
+      </div>
+    )
+  }
+
+  // Desktop: lightbox with controls
+  return (
+    <div
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black/95 flex flex-col w-screen h-screen"
+      onClick={onClose}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+    >
+      {/* Header with close button - desktop only */}
+      <div className="flex items-center justify-between p-4 bg-black/50 backdrop-blur-sm border-b border-white/10">
+        <h3 className="text-white text-sm font-medium">{alt}</h3>
+        <button
+          onClick={onClose}
+          className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+          aria-label="إغلاق"
+        >
+          <X className="h-6 w-6 text-white" />
+        </button>
+      </div>
+
+      {/* Image container */}
+      <div
+        ref={containerRef}
+        className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
+        onClick={(e) => e.stopPropagation()}
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        <img
+          ref={imageRef}
+          src={imageUrl}
+          alt={alt}
+          className={cn(
+            "object-contain transition-transform duration-150",
+            isDragging && "cursor-grabbing"
+          )}
+          style={{
+            transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
+            touchAction: "none",
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            height: "100%",
+            width: "100%",
+          }}
+          crossOrigin="anonymous"
+        />
+      </div>
+
+      {/* Footer with controls - desktop only */}
+      <div className="flex items-center justify-center gap-2 p-4 bg-black/50 backdrop-blur-sm border-t border-white/10">
+        {/* Zoom out button */}
+        <button
+          onClick={handleZoomOut}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="تصغير"
+          title="تصغير (-)"
+        >
+          <ZoomOut className="h-5 w-5 text-white" />
+        </button>
+
+        {/* Zoom percentage */}
+        <span className="text-white text-sm font-medium min-w-12 text-center">
+          {Math.round(zoom * 100)}%
+        </span>
+
+        {/* Zoom in button */}
+        <button
+          onClick={handleZoomIn}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="تكبير"
+          title="تكبير (+)"
+        >
+          <ZoomIn className="h-5 w-5 text-white" />
+        </button>
+
+        {/* Rotate button */}
+        <button
+          onClick={handleRotate}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="تدوير"
+          title="تدوير (90°)"
+        >
+          <RotateCw className="h-5 w-5 text-white" />
+        </button>
+
+        {/* Reset button */}
+        <button
+          onClick={() => {
+            setZoom(1)
+            setRotation(0)
+            setPanX(0)
+            setPanY(0)
+          }}
+          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          aria-label="إعادة تعيين"
+        >
+          <RotateCw className="h-5 w-5 text-white opacity-50" />
+        </button>
+      </div>
+    </div>
+  )
+}

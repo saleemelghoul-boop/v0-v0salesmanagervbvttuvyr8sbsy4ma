@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useMemo } from "react"
+import { useState, useMemo, useRef, useEffect } from "react"
 import { useLanguage } from "@/lib/language-context"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,6 +14,13 @@ interface CustomerSearchProps {
   onSelectCustomer: (customer: Customer) => void
   placeholder?: string
   maxResults?: number
+  autoFocus?: boolean
+}
+
+interface ScoredCustomer {
+  customer: Customer
+  score: number
+  matchType: "name" | "phone" | "address"
 }
 
 export function CustomerSearch({
@@ -21,41 +28,57 @@ export function CustomerSearch({
   onSelectCustomer,
   placeholder,
   maxResults = 10,
+  autoFocus = false,
 }: CustomerSearchProps) {
   const { t, language } = useLanguage()
   const [searchQuery, setSearchQuery] = useState("")
   const [isOpen, setIsOpen] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
-  // Optimized search using useMemo to prevent unnecessary recalculations
+  // Advanced search algorithm with better relevance scoring
   const filteredCustomers = useMemo(() => {
-    if (!searchQuery.trim()) {
-      return []
-    }
-
     const query = searchQuery.trim().toLowerCase()
-    
-    return customers
-      .filter((customer) => {
-        // Search in name, phone, and address
-        const matchesName = customer.name.toLowerCase().includes(query)
-        const matchesPhone = customer.phone?.toLowerCase().includes(query)
-        const matchesAddress = customer.address?.toLowerCase().includes(query)
+
+    // Score and filter customers based on relevance
+    const scoredResults: ScoredCustomer[] = customers
+      .map((customer) => {
+        const nameLC = customer.name.toLowerCase()
+        const phoneLC = customer.phone?.toLowerCase() || ""
         
-        return matchesName || matchesPhone || matchesAddress
+        let score = 0
+        let matchType: "name" | "phone" | "address" = "name"
+
+        // If no query, all customers have a base score
+        if (!query) {
+          score = 1
+        } else {
+          // Name matching (highest priority)
+          if (nameLC.includes(query)) {
+            if (nameLC.startsWith(query)) {
+              score += 100
+            } else {
+              const index = nameLC.indexOf(query)
+              score += Math.max(0, 50 - index)
+            }
+            matchType = "name"
+          }
+
+          // Phone matching
+          if (phoneLC.includes(query)) {
+            score += 40
+            matchType = "phone"
+          }
+        }
+
+        return { customer, score, matchType }
       })
-      .sort((a, b) => {
-        // Prioritize name matches at the start
-        const aNameStart = a.name.toLowerCase().startsWith(query)
-        const bNameStart = b.name.toLowerCase().startsWith(query)
-        
-        if (aNameStart && !bNameStart) return -1
-        if (!aNameStart && bNameStart) return 1
-        
-        // Then sort alphabetically
-        return a.name.localeCompare(b.name, language === "ar" ? "ar" : "en")
-      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
       .slice(0, maxResults)
-  }, [searchQuery, customers, language, maxResults])
+
+    return scoredResults
+  }, [searchQuery, customers, maxResults])
 
   const handleSelectCustomer = (customer: Customer) => {
     onSelectCustomer(customer)
@@ -68,11 +91,38 @@ export function CustomerSearch({
     setIsOpen(false)
   }
 
+  // Handle click outside to close dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node) &&
+        inputRef.current &&
+        !inputRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false)
+      }
+    }
+
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside)
+      return () => document.removeEventListener("mousedown", handleClickOutside)
+    }
+  }, [isOpen])
+
+  // Auto-focus if requested
+  useEffect(() => {
+    if (autoFocus && inputRef.current) {
+      inputRef.current.focus()
+    }
+  }, [autoFocus])
+
   return (
     <div className="relative w-full">
       <div className="relative">
         <Search className={`absolute top-3 h-4 w-4 text-muted-foreground ${language === "ar" ? "right-3" : "left-3"}`} />
         <Input
+          ref={inputRef}
           type="text"
           placeholder={placeholder || t("customers.searchPlaceholder") || "ابحث عن العميل..."}
           value={searchQuery}
@@ -81,11 +131,15 @@ export function CustomerSearch({
             setIsOpen(true)
           }}
           onFocus={() => {
-            if (searchQuery.trim()) {
-              setIsOpen(true)
+            setIsOpen(true)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setIsOpen(false)
             }
           }}
-          className={`${language === "ar" ? "pr-10 pl-4 text-right" : "pl-10 pr-4 text-left"}`}
+          className={`${language === "ar" ? "pr-10 pl-4 text-right" : "pl-10 pr-4 text-left"} transition-all`}
+          autoComplete="off"
         />
         {searchQuery && (
           <Button
@@ -94,37 +148,41 @@ export function CustomerSearch({
             size="sm"
             className={`absolute top-2 h-8 w-8 p-0 ${language === "ar" ? "left-1" : "right-1"}`}
             onClick={handleClearSearch}
+            aria-label="Clear search"
           >
             <X className="h-4 w-4" />
           </Button>
         )}
       </div>
 
-      {/* Search Results Dropdown */}
-      {isOpen && searchQuery.trim() && (
-        <Card className="absolute top-full left-0 right-0 z-50 mt-1 max-h-96 overflow-y-auto rounded-lg border shadow-lg">
+      {/* Search Results Dropdown - Always visible when focused */}
+      {isOpen && (
+        <Card
+          ref={dropdownRef}
+          className="absolute top-full left-0 right-0 z-50 mt-1 max-h-96 overflow-y-auto rounded-lg border shadow-lg"
+        >
           {filteredCustomers.length > 0 ? (
             <CardContent className="p-0">
               <div className="divide-y">
-                {filteredCustomers.map((customer) => (
+                {filteredCustomers.map((result) => (
                   <button
-                    key={customer.id}
-                    onClick={() => handleSelectCustomer(customer)}
-                    className={`w-full p-3 text-left hover:bg-accent transition-colors ${language === "ar" ? "text-right" : "text-left"}`}
+                    key={result.customer.id}
+                    onClick={() => handleSelectCustomer(result.customer)}
+                    className={`w-full p-3 text-left hover:bg-accent transition-colors focus:outline-none focus:bg-accent ${language === "ar" ? "text-right" : "text-left"}`}
                   >
                     <div className="space-y-1">
-                      <h3 className="font-semibold text-sm">{customer.name}</h3>
+                      <h3 className="font-semibold text-sm">{result.customer.name}</h3>
                       <div className="flex flex-wrap gap-3">
-                        {customer.phone && (
+                        {result.customer.phone && (
                           <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Phone className="h-3 w-3" />
-                            {customer.phone}
+                            <Phone className="h-3 w-3 flex-shrink-0" />
+                            {result.customer.phone}
                           </p>
                         )}
-                        {customer.address && (
+                        {result.customer.address && (
                           <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <MapPin className="h-3 w-3" />
-                            <span className="line-clamp-1">{customer.address}</span>
+                            <MapPin className="h-3 w-3 flex-shrink-0" />
+                            <span className="line-clamp-1">{result.customer.address}</span>
                           </p>
                         )}
                       </div>
@@ -135,13 +193,16 @@ export function CustomerSearch({
             </CardContent>
           ) : (
             <CardContent className="p-4 text-center text-sm text-muted-foreground">
-              {t("customers.noResults") || "لم يتم العثور على عملاء"}
+              <div className="space-y-2">
+                <Search className="mx-auto h-8 w-8 text-muted-foreground/50" />
+                <p>{t("customers.noResults") || "لم يتم العثور على عملاء"}</p>
+              </div>
             </CardContent>
           )}
         </Card>
       )}
 
-      {/* Click outside handler */}
+      {/* Click outside handler overlay */}
       {isOpen && (
         <div
           className="fixed inset-0 z-40"
