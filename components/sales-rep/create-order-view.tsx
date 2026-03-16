@@ -302,22 +302,6 @@ export function CreateOrderView() {
                     orders={orders}
                   />
                 )}
-
-                {/* Fallback to Select for backward compatibility */}
-                {!selectedCustomerId && (
-                  <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("createOrderView.selectCustomerPlaceholder")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
               </div>
             )}
           </div>
