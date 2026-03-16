@@ -216,13 +216,16 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             ref={imageRef}
             src={imageUrl}
             alt={alt}
-            className="object-contain cursor-move w-full h-full"
+            className="cursor-move w-full h-full"
             style={{
               transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
               touchAction: "none",
               position: "absolute",
               top: "50%",
               left: "50%",
+              objectFit: "contain",
+              maxHeight: "100%",
+              maxWidth: "100%",
             }}
             crossOrigin="anonymous"
           />
@@ -264,7 +267,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           src={imageUrl}
           alt={alt}
           className={cn(
-            "object-contain cursor-move w-full h-full",
+            "cursor-move w-full h-full",
             isDragging && "cursor-grabbing"
           )}
           style={{
@@ -273,6 +276,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             position: "absolute",
             top: "50%",
             left: "50%",
+            objectFit: "contain",
+            maxHeight: "100%",
+            maxWidth: "100%",
           }}
           crossOrigin="anonymous"
         />
