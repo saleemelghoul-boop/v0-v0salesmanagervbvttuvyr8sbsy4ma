@@ -20,9 +20,5 @@ export default function HomePage() {
     return <LoginScreen />
   }
 
-  if (user.role === "admin") {
-    return <AdminDashboard />
-  }
-
-  return <SalesRepDashboard />
+  return user.role === "admin" ? <AdminDashboard /> : <SalesRepDashboard />
 }
