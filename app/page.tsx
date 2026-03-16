@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth-context"
 import { LoginScreen } from "@/components/login-screen"
 import { AdminDashboard } from "@/components/admin-dashboard"
 import { SalesRepDashboard } from "@/components/sales-rep-dashboard"
+import { ExitConfirmation } from "@/components/exit-confirmation"
 
 export default function HomePage() {
   const { user, loading } = useAuth()
@@ -20,9 +21,10 @@ export default function HomePage() {
     return <LoginScreen />
   }
 
-  if (user.role === "admin") {
-    return <AdminDashboard />
-  }
-
-  return <SalesRepDashboard />
+  return (
+    <>
+      <ExitConfirmation />
+      {user.role === "admin" ? <AdminDashboard /> : <SalesRepDashboard />}
+    </>
+  )
 }

@@ -240,27 +240,14 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     )
   }
 
-  // Desktop: lightbox with controls
+  // Desktop: fullscreen image only - same as mobile
   return (
     <div
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black/95 flex flex-col w-screen h-screen"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black w-screen h-screen flex items-center justify-center"
       onClick={onClose}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
     >
-      {/* Header with close button - desktop only */}
-      <div className="flex items-center justify-between p-4 bg-black/50 backdrop-blur-sm border-b border-white/10">
-        <h3 className="text-white text-sm font-medium">{alt}</h3>
-        <button
-          onClick={onClose}
-          className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-          aria-label="إغلاق"
-        >
-          <X className="h-6 w-6 text-white" />
-        </button>
-      </div>
-
-      {/* Image container */}
       <div
         ref={containerRef}
         className="flex-1 flex items-center justify-center overflow-hidden relative cursor-move select-none w-full h-full"
@@ -277,7 +264,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           src={imageUrl}
           alt={alt}
           className={cn(
-            "object-contain transition-transform duration-150",
+            "object-contain cursor-move w-full h-full",
             isDragging && "cursor-grabbing"
           )}
           style={{
@@ -286,62 +273,38 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             position: "absolute",
             top: "50%",
             left: "50%",
-            height: "100%",
-            width: "100%",
           }}
           crossOrigin="anonymous"
         />
       </div>
 
-      {/* Footer with controls - desktop only */}
-      <div className="flex items-center justify-center gap-2 p-4 bg-black/50 backdrop-blur-sm border-t border-white/10">
-        {/* Zoom out button */}
+      {/* Close button - top left corner */}
+      <button
+        onClick={onClose}
+        className="fixed top-4 left-4 p-2 z-10 active:scale-90 transition-transform"
+        aria-label="إغلاق"
+      >
+        <X className="h-6 w-6 text-white drop-shadow-lg" />
+      </button>
+
+      {/* Zoom controls - bottom center (subtle on image) */}
+      <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-10 backdrop-blur-sm">
         <button
           onClick={handleZoomOut}
-          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="تصغير"
-          title="تصغير (-)"
         >
-          <ZoomOut className="h-5 w-5 text-white" />
+          <ZoomOut className="h-4 w-4 text-white" />
         </button>
-
-        {/* Zoom percentage */}
-        <span className="text-white text-sm font-medium min-w-12 text-center">
+        <span className="text-white text-xs font-medium min-w-10 text-center">
           {Math.round(zoom * 100)}%
         </span>
-
-        {/* Zoom in button */}
         <button
           onClick={handleZoomIn}
-          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="تكبير"
-          title="تكبير (+)"
         >
-          <ZoomIn className="h-5 w-5 text-white" />
-        </button>
-
-        {/* Rotate button */}
-        <button
-          onClick={handleRotate}
-          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          aria-label="تدوير"
-          title="تدوير (90°)"
-        >
-          <RotateCw className="h-5 w-5 text-white" />
-        </button>
-
-        {/* Reset button */}
-        <button
-          onClick={() => {
-            setZoom(1)
-            setRotation(0)
-            setPanX(0)
-            setPanY(0)
-          }}
-          className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          aria-label="إعادة تعيين"
-        >
-          <RotateCw className="h-5 w-5 text-white opacity-50" />
+          <ZoomIn className="h-4 w-4 text-white" />
         </button>
       </div>
     </div>
