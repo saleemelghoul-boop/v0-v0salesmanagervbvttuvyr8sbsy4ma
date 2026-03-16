@@ -15,7 +15,6 @@ interface CustomerSearchProps {
   placeholder?: string
   maxResults?: number
   autoFocus?: boolean
-  showHighlights?: boolean
 }
 
 interface ScoredCustomer {
@@ -173,16 +172,7 @@ export function CustomerSearch({
                     className={`w-full p-3 text-left hover:bg-accent transition-colors focus:outline-none focus:bg-accent ${language === "ar" ? "text-right" : "text-left"}`}
                   >
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-semibold text-sm">{result.customer.name}</h3>
-                        {showHighlights && (
-                          <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded">
-                            {result.matchType === "name" && "الاسم"}
-                            {result.matchType === "phone" && "الهاتف"}
-                            {result.matchType === "address" && "العنوان"}
-                          </span>
-                        )}
-                      </div>
+                      <h3 className="font-semibold text-sm">{result.customer.name}</h3>
                       <div className="flex flex-wrap gap-3">
                         {result.customer.phone && (
                           <p className="flex items-center gap-1 text-xs text-muted-foreground">

@@ -140,10 +140,12 @@ export function CreateOrderView() {
       setSelectedCustomerId("")
       setAttachedImages([])
       setTextOrder("")
-      alert("تم حفظ الطلبية كمسودة ✅")
+      alert("تم حفظ الطلبية كمسودة")
     } catch (error) {
       console.error("Error saving draft:", error)
       alert("حدث خطأ أثناء حفظ المسودة")
+    } finally {
+      // Draft saved
     }
   }
 
@@ -234,8 +236,6 @@ export function CreateOrderView() {
                     customers={customers}
                     onSelectCustomer={(customer) => setSelectedCustomerId(customer.id)}
                     placeholder={t("createOrderView.selectCustomerPlaceholder")}
-                    autoFocus={true}
-                    showHighlights={true}
                   />
                 </div>
 
