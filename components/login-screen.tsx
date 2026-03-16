@@ -3,7 +3,6 @@
 import type React from "react"
 import { useState, useEffect } from "react"
 import { useAuth } from "@/lib/auth-context"
-import { db } from "@/lib/database"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -28,12 +27,8 @@ export function LoginScreen() {
   const { login, disabledError } = useAuth()
 
   useEffect(() => {
-    const init = async () => {
-      try {
-        await db.ensureDefaultAdmin()
-      } catch (err) {}
-    }
-    init()
+    // Clear any previous errors on mount
+    setError("")
   }, [])
 
   useEffect(() => {
