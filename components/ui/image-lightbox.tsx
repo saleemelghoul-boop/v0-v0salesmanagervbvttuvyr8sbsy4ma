@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
-import { X, ZoomIn, ZoomOut, RotateCw } from "lucide-react"
+import { useState, useEffect, useRef, useCallback } from "react"
+import { X, ZoomIn, ZoomOut, RotateCw, Maximize2, Minimize2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface ImageLightboxProps {
@@ -13,10 +13,9 @@ interface ImageLightboxProps {
 
 /**
  * Full-screen image lightbox with zoom, pan, and rotation capabilities
- * Optimized for mobile and desktop viewing with SSR safety
+ * Optimized for mobile and desktop viewing
  */
 export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: ImageLightboxProps) {
-  const [mounted, setMounted] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
   const [panX, setPanX] = useState(0)
@@ -27,38 +26,15 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  // Set mounted on client-side only (prevents hydration mismatch)
+  // Detect mobile device
   useEffect(() => {
-    setMounted(true)
     const checkMobile = () => {
-      setIsMobile(typeof window !== "undefined" && window.innerWidth < 768)
+      setIsMobile(window.innerWidth < 768)
     }
     checkMobile()
-    if (typeof window !== "undefined") {
-      window.addEventListener("resize", checkMobile)
-      return () => window.removeEventListener("resize", checkMobile)
-    }
+    window.addEventListener("resize", checkMobile)
+    return () => window.removeEventListener("resize", checkMobile)
   }, [])
-
-  // Handlers for button clicks - using inline state setters to avoid infinite loop
-  const handleZoomOut = () => {
-    setZoom((prev) => Math.max(prev - 0.2, 1))
-  }
-
-  const handleZoomIn = () => {
-    setZoom((prev) => Math.min(prev + 0.2, 4))
-  }
-
-  const handleResetZoom = () => {
-    setZoom(1)
-    setPanX(0)
-    setPanY(0)
-    setRotation(0)
-  }
-
-  const handleRotate = () => {
-    setRotation((prev) => (prev + 90) % 360)
-  }
 
   // Reset state when lightbox opens or image changes
   useEffect(() => {
@@ -70,58 +46,80 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     }
   }, [isOpen, imageUrl])
 
-  // Close on escape key and setup wheel/touch listeners with passive: false
+  // Close on escape key
   useEffect(() => {
-    if (!mounted || !isOpen || typeof window === "undefined") return
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose()
       }
+      // Zoom with + and - keys on desktop
       if (!isMobile) {
         if (e.key === "+") {
-          setZoom((prev) => Math.min(prev + 0.2, 4))
+          handleZoomIn()
         }
         if (e.key === "-") {
-          setZoom((prev) => Math.max(prev - 0.2, 1))
+          handleZoomOut()
         }
-      }
-    }
-
-    const handleWheelEvent = (e: WheelEvent) => {
-      if (!isOpen) return
-      e.preventDefault()
-      if (e.deltaY < 0) {
-        setZoom((prev) => Math.min(prev + 0.2, 4))
-      } else {
-        setZoom((prev) => Math.max(prev - 0.2, 1))
-      }
-    }
-
-    const handleTouchMoveEvent = (e: TouchEvent) => {
-      if (!isOpen) return
-      if (e.touches.length > 1 || zoom > 1) {
-        e.preventDefault()
       }
     }
 
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown)
-      containerRef.current?.addEventListener("wheel", handleWheelEvent, { passive: false })
-      containerRef.current?.addEventListener("touchmove", handleTouchMoveEvent, { passive: false })
       document.body.style.overflow = "hidden"
     }
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
-      containerRef.current?.removeEventListener("wheel", handleWheelEvent)
-      containerRef.current?.removeEventListener("touchmove", handleTouchMoveEvent)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile, mounted])
+  }, [isOpen, onClose, isMobile])
+
+  const handleZoomIn = useCallback(() => {
+    const newZoom = Math.min(zoom + 0.2, 4)
+    setZoom(newZoom)
+    // Adjust pan to keep image centered when zooming
+    if (zoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
+
+  const handleZoomOut = useCallback(() => {
+    const newZoom = Math.max(zoom - 0.2, 1)
+    setZoom(newZoom)
+    // Reset pan when returning to normal zoom
+    if (newZoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
+
+  const handleResetZoom = useCallback(() => {
+    setZoom(1)
+    setPanX(0)
+    setPanY(0)
+    setRotation(0)
+  }, [])
+
+  const handleRotate = useCallback(() => {
+    setRotation((prev) => (prev + 90) % 360)
+  }, [])
+
+  // Mouse wheel zoom
+  const handleWheel = useCallback(
+    (e: React.WheelEvent) => {
+      e.preventDefault()
+      if (e.deltaY < 0) {
+        handleZoomIn()
+      } else {
+        handleZoomOut()
+      }
+    },
+    [handleZoomIn, handleZoomOut]
+  )
 
   // Touch pinch zoom
-  const handleTouchStart = (e: React.TouchEvent) => {
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (e.touches.length === 2) {
       const touch1 = e.touches[0]
       const touch2 = e.touches[1]
@@ -134,68 +132,74 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
       setIsDragging(true)
     }
-  }
+  }, [])
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      const touch1 = e.touches[0]
-      const touch2 = e.touches[1]
-      const distance = Math.hypot(
-        touch2.clientX - touch1.clientX,
-        touch2.clientY - touch1.clientY
-      )
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        const touch1 = e.touches[0]
+        const touch2 = e.touches[1]
+        const distance = Math.hypot(
+          touch2.clientX - touch1.clientX,
+          touch2.clientY - touch1.clientY
+        )
 
-      if (dragStart.x > 0) {
-        const scaleFactor = distance / dragStart.x
-        setZoom((prev) => Math.min(Math.max(prev * scaleFactor, 1), 4))
-        setDragStart({ x: distance, y: 0 })
+        if (dragStart.x > 0) {
+          const scaleFactor = distance / dragStart.x
+          setZoom((prev) => Math.min(Math.max(prev * scaleFactor, 1), 4))
+          setDragStart({ x: distance, y: 0 })
+        }
+      } else if (e.touches.length === 1 && isDragging && zoom > 1) {
+        e.preventDefault()
+        const deltaX = e.touches[0].clientX - dragStart.x
+        const deltaY = e.touches[0].clientY - dragStart.y
+        setPanX((prev) => prev + deltaX)
+        setPanY((prev) => prev + deltaY)
+        setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
       }
-    } else if (e.touches.length === 1 && isDragging && zoom > 1) {
-      e.preventDefault()
-      const deltaX = e.touches[0].clientX - dragStart.x
-      const deltaY = e.touches[0].clientY - dragStart.y
-      setPanX((prev) => prev + deltaX)
-      setPanY((prev) => prev + deltaY)
-      setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY })
-    }
-  }
+    },
+    [isDragging, zoom, dragStart]
+  )
 
-  const handleTouchEnd = () => {
+  const handleTouchEnd = useCallback(() => {
     setIsDragging(false)
-  }
+  }, [])
 
   // Mouse drag for panning
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (zoom > 1) {
       setIsDragging(true)
       setDragStart({ x: e.clientX, y: e.clientY })
     }
-  }
+  }, [zoom])
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (isDragging && zoom > 1) {
-      const deltaX = e.clientX - dragStart.x
-      const deltaY = e.clientY - dragStart.y
-      setPanX((prev) => prev + deltaX)
-      setPanY((prev) => prev + deltaY)
-      setDragStart({ x: e.clientX, y: e.clientY })
-    }
-  }
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (isDragging && zoom > 1) {
+        const deltaX = e.clientX - dragStart.x
+        const deltaY = e.clientY - dragStart.y
+        setPanX((prev) => prev + deltaX)
+        setPanY((prev) => prev + deltaY)
+        setDragStart({ x: e.clientX, y: e.clientY })
+      }
+    },
+    [isDragging, zoom, dragStart]
+  )
 
-  const handleMouseUp = () => {
+  const handleMouseUp = useCallback(() => {
     setIsDragging(false)
-  }
+  }, [])
 
-  if (!mounted || !isOpen || !imageUrl) return null
+  if (!isOpen || !imageUrl) return null
 
   // Mobile: fullscreen image only - no UI elements
   if (isMobile) {
     return (
       <div
-        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-none"
+        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center"
+        onClick={onClose}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        style={{ pointerEvents: "none" }}
       >
         <div
           ref={containerRef}
@@ -208,10 +212,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            pointerEvents: "auto",
-            touchAction: "none",
           }}
           onClick={(e) => e.stopPropagation()}
+          onWheel={handleWheel}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onTouchStart={handleTouchStart}
@@ -242,18 +245,17 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         {/* Close button - subtle on mobile */}
         <button
           onClick={onClose}
-          className="fixed top-4 left-4 p-2 z-[10001] active:scale-90 transition-transform pointer-events-auto"
+          className="fixed top-4 left-4 p-2 z-10 active:scale-90 transition-transform"
           aria-label="إغلاق"
-          style={{ pointerEvents: "auto" }}
         >
           <X className="h-6 w-6 text-white drop-shadow-lg" />
         </button>
 
         {/* Mobile controls - bottom center */}
-        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-[10001] backdrop-blur-sm pointer-events-auto" style={{ pointerEvents: "auto" }}>
+        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-10 backdrop-blur-sm">
           <button
             onClick={handleZoomOut}
-            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+            className="p-2 hover:bg-white/20 rounded transition-colors"
             aria-label="تصغير"
             title="تصغير"
           >
@@ -264,7 +266,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           </span>
           <button
             onClick={handleZoomIn}
-            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+            className="p-2 hover:bg-white/20 rounded transition-colors"
             aria-label="تكبير"
             title="تكبير"
           >
@@ -277,7 +279,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           {/* Rotate button */}
           <button
             onClick={handleRotate}
-            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+            className="p-2 hover:bg-white/20 rounded transition-colors"
             aria-label="تدوير"
             title="تدوير"
           >
@@ -287,7 +289,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           {/* Reset button */}
           <button
             onClick={handleResetZoom}
-            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+            className="p-2 hover:bg-white/20 rounded transition-colors"
             aria-label="إعادة تعيين"
             title="إعادة"
           >
@@ -301,10 +303,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   // Desktop: fullscreen image only - same as mobile
   return (
     <div
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-none"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center"
+      onClick={onClose}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      style={{ pointerEvents: "none" }}
     >
       <div
         ref={containerRef}
@@ -317,10 +319,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          pointerEvents: "auto",
-          touchAction: "none",
         }}
         onClick={(e) => e.stopPropagation()}
+        onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onTouchStart={handleTouchStart}
@@ -351,18 +352,17 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       {/* Close button - top left corner */}
       <button
         onClick={onClose}
-        className="fixed top-4 left-4 p-2 z-[10001] active:scale-90 transition-transform pointer-events-auto"
+        className="fixed top-4 left-4 p-2 z-10 active:scale-90 transition-transform"
         aria-label="إغلاق"
-        style={{ pointerEvents: "auto" }}
       >
         <X className="h-6 w-6 text-white drop-shadow-lg" />
       </button>
 
       {/* Zoom controls - bottom center (subtle on image) */}
-      <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-[10001] backdrop-blur-sm pointer-events-auto" style={{ pointerEvents: "auto" }}>
+      <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-10 backdrop-blur-sm">
         <button
           onClick={handleZoomOut}
-          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+          className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="تصغير"
           title="تصغير (-)"
         >
@@ -373,7 +373,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         </span>
         <button
           onClick={handleZoomIn}
-          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+          className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="تكبير"
           title="تكبير (+)"
         >
@@ -386,7 +386,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         {/* Rotate button */}
         <button
           onClick={handleRotate}
-          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+          className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="تدوير"
           title="تدوير (90°)"
         >
@@ -396,7 +396,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         {/* Reset button */}
         <button
           onClick={handleResetZoom}
-          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
+          className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="إعادة تعيين"
           title="إعادة تعيين"
         >
