@@ -75,9 +75,12 @@ export function CreateOrderView() {
         } catch (error) {
           console.error("Compression error:", error)
           alert("فشل ضغط الصورة")
-        } finally {
-          setCompressing(false)
-        }
+      } finally {
+        setCompressing(false)
+      }
+    }
+    input.click()
+  }
       }
     }
     input.click()
