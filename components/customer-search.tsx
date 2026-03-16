@@ -6,7 +6,7 @@ import { useLanguage } from "@/lib/language-context"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import type { Customer } from "@/lib/database"
-import { Phone, MapPin, Search, X, TrendingUp } from "lucide-react"
+import { Phone, MapPin, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 interface CustomerSearchProps {
@@ -29,7 +29,6 @@ export function CustomerSearch({
   placeholder,
   maxResults = 10,
   autoFocus = false,
-  showHighlights = true,
 }: CustomerSearchProps) {
   const { t, language } = useLanguage()
   const [searchQuery, setSearchQuery] = useState("")
