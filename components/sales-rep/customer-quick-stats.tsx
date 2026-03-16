@@ -1,14 +1,20 @@
 "use client"
 
 import { useMemo } from "react"
-import type { Customer, Order } from "@/lib/database"
+import type { Customer } from "@/lib/database"
 import { Card, CardContent } from "@/components/ui/card"
 import { ShoppingCart, Calendar, AlertCircle } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
 
+interface OrderData {
+  customer_name: string
+  status: string
+  created_at: string
+}
+
 interface CustomerQuickStatsProps {
   customer: Customer
-  orders: Order[]
+  orders: OrderData[]
 }
 
 export function CustomerQuickStats({ customer, orders }: CustomerQuickStatsProps) {
