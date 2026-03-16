@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check } from "lucide-react"
+import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check, Phone, MapPin } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { useLanguage } from "@/lib/language-context"
 import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
 import { CustomerSearch } from "@/components/customer-search"
+import { CustomerQuickStats } from "@/components/sales-rep/customer-quick-stats"
 
 export function CreateOrderView() {
   const { user } = useAuth()
@@ -24,6 +25,7 @@ export function CreateOrderView() {
   const [textOrder, setTextOrder] = useState("")
   const [compressing, setCompressing] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState({ completed: 0, total: 0 })
+  const [orders, setOrders] = useState<any[]>([])
 
   useEffect(() => {
     const preSelectedId = sessionStorage.getItem("selectedCustomerId")
@@ -40,6 +42,10 @@ export function CreateOrderView() {
       const allCustomers = await db.getCustomers()
       const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user?.id)
       setCustomers(myCustomers)
+      
+      // Load orders for stats
+      const allOrders = await db.getOrders()
+      setOrders(allOrders)
     } catch (error) {
       console.error("Error loading data:", error)
     } finally {
@@ -230,31 +236,71 @@ export function CreateOrderView() {
               <p className="text-sm text-destructive">{t("createOrderView.noCustomers")}</p>
             ) : (
               <div className="space-y-2">
-                {/* Search Bar */}
-                <CustomerSearch
-                  customers={customers}
-                  onSelectCustomer={(customer) => setSelectedCustomerId(customer.id)}
-                  placeholder={t("createOrderView.selectCustomerPlaceholder")}
-                />
+                {/* Search Bar - Now with better prominence */}
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground mb-2">
+                    {customers.length} {customers.length === 1 ? "عميل متاح" : "عملاء متاحين"}
+                  </p>
+                  <CustomerSearch
+                    customers={customers}
+                    onSelectCustomer={(customer) => setSelectedCustomerId(customer.id)}
+                    placeholder={t("createOrderView.selectCustomerPlaceholder")}
+                    autoFocus={true}
+                    showHighlights={true}
+                  />
+                </div>
 
-                {/* Selected Customer Display */}
+                {/* Selected Customer Display - Enhanced */}
                 {selectedCustomerId && (
-                  <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                    <Check className="h-4 w-4 text-green-600" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">
-                        {customers.find((c) => c.id === selectedCustomerId)?.name}
-                      </p>
+                  <div className="flex flex-col gap-2 p-4 bg-gradient-to-r from-green-50 to-emerald-50 border-l-4 border-green-600 rounded-lg shadow-sm">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <Check className="h-5 w-5 text-green-600 flex-shrink-0" />
+                          <div>
+                            <p className="text-sm font-bold text-green-900">
+                              {customers.find((c) => c.id === selectedCustomerId)?.name}
+                            </p>
+                            <p className="text-xs text-green-700 mt-1">
+                              ✓ تم اختيار العميل بنجاح
+                            </p>
+                          </div>
+                        </div>
+                        
+                        {/* Customer Details */}
+                        <div className="mt-2 ml-7 space-y-1 text-xs text-green-700">
+                          {customers.find((c) => c.id === selectedCustomerId)?.phone && (
+                            <p className="flex items-center gap-1">
+                              <Phone className="h-3 w-3" />
+                              {customers.find((c) => c.id === selectedCustomerId)?.phone}
+                            </p>
+                          )}
+                          {customers.find((c) => c.id === selectedCustomerId)?.address && (
+                            <p className="flex items-start gap-1">
+                              <MapPin className="h-3 w-3 mt-0.5 flex-shrink-0" />
+                              <span>{customers.find((c) => c.id === selectedCustomerId)?.address}</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedCustomerId("")}
+                        className="text-green-700 hover:text-green-900 hover:bg-green-200"
+                      >
+                        تغيير
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setSelectedCustomerId("")}
-                    >
-                      تغيير
-                    </Button>
                   </div>
+                  
+                  {/* Customer Quick Stats */}
+                  <CustomerQuickStats 
+                    customer={customers.find((c) => c.id === selectedCustomerId)!} 
+                    orders={orders}
+                  />
                 )}
 
                 {/* Fallback to Select for backward compatibility */}
