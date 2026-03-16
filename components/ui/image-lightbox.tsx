@@ -239,6 +239,52 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         >
           <X className="h-6 w-6 text-white drop-shadow-lg" />
         </button>
+
+        {/* Mobile controls - bottom center */}
+        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-10 backdrop-blur-sm">
+          <button
+            onClick={handleZoomOut}
+            className="p-2 hover:bg-white/20 rounded transition-colors"
+            aria-label="تصغير"
+            title="تصغير"
+          >
+            <ZoomOut className="h-4 w-4 text-white" />
+          </button>
+          <span className="text-white text-xs font-medium min-w-10 text-center">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            onClick={handleZoomIn}
+            className="p-2 hover:bg-white/20 rounded transition-colors"
+            aria-label="تكبير"
+            title="تكبير"
+          >
+            <ZoomIn className="h-4 w-4 text-white" />
+          </button>
+          
+          {/* Separator */}
+          <div className="w-px h-6 bg-white/20 mx-1" />
+          
+          {/* Rotate button */}
+          <button
+            onClick={handleRotate}
+            className="p-2 hover:bg-white/20 rounded transition-colors"
+            aria-label="تدوير"
+            title="تدوير"
+          >
+            <RotateCw className="h-4 w-4 text-white" />
+          </button>
+          
+          {/* Reset button */}
+          <button
+            onClick={handleResetZoom}
+            className="p-2 hover:bg-white/20 rounded transition-colors"
+            aria-label="إعادة تعيين"
+            title="إعادة"
+          >
+            <RotateCw className="h-4 w-4 text-white opacity-50" />
+          </button>
+        </div>
       </div>
     )
   }
@@ -299,6 +345,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           onClick={handleZoomOut}
           className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="تصغير"
+          title="تصغير (-)"
         >
           <ZoomOut className="h-4 w-4 text-white" />
         </button>
@@ -309,8 +356,32 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           onClick={handleZoomIn}
           className="p-2 hover:bg-white/20 rounded transition-colors"
           aria-label="تكبير"
+          title="تكبير (+)"
         >
           <ZoomIn className="h-4 w-4 text-white" />
+        </button>
+        
+        {/* Separator */}
+        <div className="w-px h-6 bg-white/20 mx-1" />
+        
+        {/* Rotate button */}
+        <button
+          onClick={handleRotate}
+          className="p-2 hover:bg-white/20 rounded transition-colors"
+          aria-label="تدوير"
+          title="تدوير (90°)"
+        >
+          <RotateCw className="h-4 w-4 text-white" />
+        </button>
+        
+        {/* Reset button */}
+        <button
+          onClick={handleResetZoom}
+          className="p-2 hover:bg-white/20 rounded transition-colors"
+          aria-label="إعادة تعيين"
+          title="إعادة تعيين"
+        >
+          <RotateCw className="h-4 w-4 text-white opacity-50" />
         </button>
       </div>
     </div>
