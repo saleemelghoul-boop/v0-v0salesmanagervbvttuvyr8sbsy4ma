@@ -196,10 +196,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   if (isMobile) {
     return (
       <div
-        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center"
-        onClick={onClose}
+        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-none"
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
+        style={{ pointerEvents: "none" }}
       >
         <div
           ref={containerRef}
@@ -212,6 +212,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
+            pointerEvents: "auto",
           }}
           onClick={(e) => e.stopPropagation()}
           onWheel={handleWheel}
@@ -245,17 +246,18 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         {/* Close button - subtle on mobile */}
         <button
           onClick={onClose}
-          className="fixed top-4 left-4 p-2 z-10 active:scale-90 transition-transform"
+          className="fixed top-4 left-4 p-2 z-[10001] active:scale-90 transition-transform pointer-events-auto"
           aria-label="إغلاق"
+          style={{ pointerEvents: "auto" }}
         >
           <X className="h-6 w-6 text-white drop-shadow-lg" />
         </button>
 
         {/* Mobile controls - bottom center */}
-        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-10 backdrop-blur-sm">
+        <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-[10001] backdrop-blur-sm pointer-events-auto" style={{ pointerEvents: "auto" }}>
           <button
             onClick={handleZoomOut}
-            className="p-2 hover:bg-white/20 rounded transition-colors"
+            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
             aria-label="تصغير"
             title="تصغير"
           >
@@ -266,7 +268,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           </span>
           <button
             onClick={handleZoomIn}
-            className="p-2 hover:bg-white/20 rounded transition-colors"
+            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
             aria-label="تكبير"
             title="تكبير"
           >
@@ -279,7 +281,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           {/* Rotate button */}
           <button
             onClick={handleRotate}
-            className="p-2 hover:bg-white/20 rounded transition-colors"
+            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
             aria-label="تدوير"
             title="تدوير"
           >
@@ -289,7 +291,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           {/* Reset button */}
           <button
             onClick={handleResetZoom}
-            className="p-2 hover:bg-white/20 rounded transition-colors"
+            className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
             aria-label="إعادة تعيين"
             title="إعادة"
           >
@@ -303,10 +305,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   // Desktop: fullscreen image only - same as mobile
   return (
     <div
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center"
-      onClick={onClose}
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-none"
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
+      style={{ pointerEvents: "none" }}
     >
       <div
         ref={containerRef}
@@ -319,6 +321,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          pointerEvents: "auto",
         }}
         onClick={(e) => e.stopPropagation()}
         onWheel={handleWheel}
@@ -352,17 +355,18 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       {/* Close button - top left corner */}
       <button
         onClick={onClose}
-        className="fixed top-4 left-4 p-2 z-10 active:scale-90 transition-transform"
+        className="fixed top-4 left-4 p-2 z-[10001] active:scale-90 transition-transform pointer-events-auto"
         aria-label="إغلاق"
+        style={{ pointerEvents: "auto" }}
       >
         <X className="h-6 w-6 text-white drop-shadow-lg" />
       </button>
 
       {/* Zoom controls - bottom center (subtle on image) */}
-      <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-10 backdrop-blur-sm">
+      <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 bg-black/50 rounded-lg p-2 z-[10001] backdrop-blur-sm pointer-events-auto" style={{ pointerEvents: "auto" }}>
         <button
           onClick={handleZoomOut}
-          className="p-2 hover:bg-white/20 rounded transition-colors"
+          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
           aria-label="تصغير"
           title="تصغير (-)"
         >
@@ -373,7 +377,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         </span>
         <button
           onClick={handleZoomIn}
-          className="p-2 hover:bg-white/20 rounded transition-colors"
+          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
           aria-label="تكبير"
           title="تكبير (+)"
         >
@@ -386,7 +390,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         {/* Rotate button */}
         <button
           onClick={handleRotate}
-          className="p-2 hover:bg-white/20 rounded transition-colors"
+          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
           aria-label="تدوير"
           title="تدوير (90°)"
         >
@@ -396,7 +400,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
         {/* Reset button */}
         <button
           onClick={handleResetZoom}
-          className="p-2 hover:bg-white/20 rounded transition-colors"
+          className="p-2 hover:bg-white/20 rounded transition-colors pointer-events-auto"
           aria-label="إعادة تعيين"
           title="إعادة تعيين"
         >
