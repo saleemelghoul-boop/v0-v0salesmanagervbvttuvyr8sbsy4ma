@@ -27,6 +27,38 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
+  // Define zoom functions first (before useEffect that uses them)
+  const handleZoomIn = useCallback(() => {
+    const newZoom = Math.min(zoom + 0.2, 4)
+    setZoom(newZoom)
+    // Adjust pan to keep image centered when zooming
+    if (zoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
+
+  const handleZoomOut = useCallback(() => {
+    const newZoom = Math.max(zoom - 0.2, 1)
+    setZoom(newZoom)
+    // Reset pan when returning to normal zoom
+    if (newZoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
+
+  const handleResetZoom = useCallback(() => {
+    setZoom(1)
+    setPanX(0)
+    setPanY(0)
+    setRotation(0)
+  }, [])
+
+  const handleRotate = useCallback(() => {
+    setRotation((prev) => (prev + 90) % 360)
+  }, [])
+
   // Detect mobile device and client-side rendering (prevents hydration errors)
   useEffect(() => {
     setIsClient(true)
@@ -101,37 +133,6 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       document.body.style.overflow = ""
     }
   }, [isOpen, onClose, isMobile, isClient, zoom, handleZoomIn, handleZoomOut])
-
-  const handleZoomIn = useCallback(() => {
-    const newZoom = Math.min(zoom + 0.2, 4)
-    setZoom(newZoom)
-    // Adjust pan to keep image centered when zooming
-    if (zoom === 1) {
-      setPanX(0)
-      setPanY(0)
-    }
-  }, [zoom])
-
-  const handleZoomOut = useCallback(() => {
-    const newZoom = Math.max(zoom - 0.2, 1)
-    setZoom(newZoom)
-    // Reset pan when returning to normal zoom
-    if (newZoom === 1) {
-      setPanX(0)
-      setPanY(0)
-    }
-  }, [zoom])
-
-  const handleResetZoom = useCallback(() => {
-    setZoom(1)
-    setPanX(0)
-    setPanY(0)
-    setRotation(0)
-  }, [])
-
-  const handleRotate = useCallback(() => {
-    setRotation((prev) => (prev + 90) % 360)
-  }, [])
 
   // Touch pinch zoom
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
