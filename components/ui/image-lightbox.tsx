@@ -196,7 +196,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   if (isMobile) {
     return (
       <div
-        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black w-screen h-screen flex items-center justify-center"
+        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center"
         onClick={onClose}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
@@ -303,7 +303,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   // Desktop: fullscreen image only - same as mobile
   return (
     <div
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-50 bg-black w-screen h-screen flex items-center justify-center"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center"
       onClick={onClose}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
