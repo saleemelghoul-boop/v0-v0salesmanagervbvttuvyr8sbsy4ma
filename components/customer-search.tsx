@@ -42,42 +42,35 @@ export function CustomerSearch({
   const filteredCustomers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
 
-    if (!query) {
-      // Show all customers if no search query
-      return customers.slice(0, maxResults)
-    }
-
     // Score and filter customers based on relevance
     const scoredResults: ScoredCustomer[] = customers
       .map((customer) => {
         const nameLC = customer.name.toLowerCase()
         const phoneLC = customer.phone?.toLowerCase() || ""
-        const addressLC = customer.address?.toLowerCase() || ""
         
         let score = 0
         let matchType: "name" | "phone" | "address" = "name"
 
-        // Name matching (highest priority)
-        if (nameLC.includes(query)) {
-          if (nameLC.startsWith(query)) {
-            score += 100
-          } else {
-            const index = nameLC.indexOf(query)
-            score += Math.max(0, 50 - index)
+        // If no query, all customers have a base score
+        if (!query) {
+          score = 1
+        } else {
+          // Name matching (highest priority)
+          if (nameLC.includes(query)) {
+            if (nameLC.startsWith(query)) {
+              score += 100
+            } else {
+              const index = nameLC.indexOf(query)
+              score += Math.max(0, 50 - index)
+            }
+            matchType = "name"
           }
-          matchType = "name"
-        }
 
-        // Phone matching
-        if (phoneLC.includes(query)) {
-          score += 40
-          matchType = "phone"
-        }
-
-        // Address matching
-        if (addressLC.includes(query)) {
-          score += 20
-          matchType = "address"
+          // Phone matching
+          if (phoneLC.includes(query)) {
+            score += 40
+            matchType = "phone"
+          }
         }
 
         return { customer, score, matchType }
