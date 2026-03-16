@@ -62,12 +62,24 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   }, [isOpen, onClose])
 
   const handleZoomIn = useCallback(() => {
-    setZoom((prev) => Math.min(prev + 0.2, 4))
-  }, [])
+    const newZoom = Math.min(zoom + 0.2, 4)
+    setZoom(newZoom)
+    // Adjust pan to keep image centered when zooming
+    if (zoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
 
   const handleZoomOut = useCallback(() => {
-    setZoom((prev) => Math.max(prev - 0.2, 1))
-  }, [])
+    const newZoom = Math.max(zoom - 0.2, 1)
+    setZoom(newZoom)
+    // Reset pan when returning to normal zoom
+    if (newZoom === 1) {
+      setPanX(0)
+      setPanY(0)
+    }
+  }, [zoom])
 
   const handleResetZoom = useCallback(() => {
     setZoom(1)
@@ -203,15 +215,17 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           src={imageUrl}
           alt={alt}
           className={cn(
-            "object-contain transition-transform duration-200",
-            isDragging && "cursor-grabbing",
-            "w-auto h-auto"
+            "object-contain transition-transform duration-150",
+            isDragging && "cursor-grabbing"
           )}
           style={{
-            transform: `scale(${zoom}) rotate(${rotation}deg) translate(${panX}px, ${panY}px)`,
+            transform: `translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px)) scale(${zoom}) rotate(${rotation}deg)`,
             touchAction: "none",
-            maxHeight: "100%",
-            maxWidth: "100%",
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            maxHeight: "90vh",
+            maxWidth: "90vw",
           }}
           crossOrigin="anonymous"
         />

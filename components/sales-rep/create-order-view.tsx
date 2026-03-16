@@ -10,7 +10,7 @@ import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check, Phone, M
 import { Textarea } from "@/components/ui/textarea"
 import { useLanguage } from "@/lib/language-context"
 import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
-import { CustomerSelectDropdown } from "@/components/customer-select-dropdown"
+import { CustomerSearch } from "@/components/customer-search"
 import { CustomerQuickStats } from "@/components/sales-rep/customer-quick-stats"
 
 export function CreateOrderView() {
@@ -229,13 +229,13 @@ export function CreateOrderView() {
             ) : (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>{t("createOrderView.selectCustomer") || "اختر العميل"}</Label>
-                  <CustomerSelectDropdown
+                  <Label>{t("createOrderView.selectCustomer") || "ابحث واختر العميل"}</Label>
+                  <CustomerSearch
                     customers={customers}
                     onSelectCustomer={(customer) => setSelectedCustomerId(customer.id)}
                     placeholder={t("createOrderView.selectCustomerPlaceholder")}
-                    value={selectedCustomerId}
-                    disabled={customers.length === 0}
+                    autoFocus={true}
+                    showHighlights={true}
                   />
                 </div>
 
@@ -250,7 +250,7 @@ export function CreateOrderView() {
                               <p className="text-sm font-bold text-green-900">
                                 {customers.find((c) => c.id === selectedCustomerId)?.name}
                               </p>
-                              <p className="text-xs text-green-700 mt-1">✓ تم اختيار العميل بنجاح</p>
+                              <p className="text-xs text-green-700 mt-1">تم اختيار العميل</p>
                             </div>
                           </div>
                         </div>
