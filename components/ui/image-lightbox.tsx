@@ -118,7 +118,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       containerRef.current?.removeEventListener("touchmove", handleTouchMoveEvent)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile, mounted, zoom])
+  }, [isOpen, onClose, isMobile, mounted])
 
   // Touch pinch zoom
   const handleTouchStart = (e: React.TouchEvent) => {
