@@ -1,21 +1,33 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense, lazy } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { Button } from "@/components/ui/button"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
 import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun } from "lucide-react"
-import { ManageCustomersView } from "@/components/sales-rep/manage-customers-view"
-import { CreateOrderView } from "@/components/sales-rep/create-order-view"
-import { MyOrdersView } from "@/components/sales-rep/my-orders-view"
-import { NotificationsView } from "@/components/sales-rep/notifications-view"
 import { useNotifications } from "@/hooks/use-notifications"
 import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
-import { TargetSummaryView } from "@/components/sales-rep/target-summary-view"
 import { BottomNav } from "@/components/bottom-nav"
 import Image from "next/image"
+
+// Lazy load heavy components
+const ManageCustomersView = lazy(() => import("@/components/sales-rep/manage-customers-view").then(mod => ({ default: mod.ManageCustomersView })))
+const CreateOrderView = lazy(() => import("@/components/sales-rep/create-order-view").then(mod => ({ default: mod.CreateOrderView })))
+const MyOrdersView = lazy(() => import("@/components/sales-rep/my-orders-view").then(mod => ({ default: mod.MyOrdersView })))
+const NotificationsView = lazy(() => import("@/components/sales-rep/notifications-view").then(mod => ({ default: mod.NotificationsView })))
+const TargetSummaryView = lazy(() => import("@/components/sales-rep/target-summary-view").then(mod => ({ default: mod.TargetSummaryView })))
+
+// Loading skeleton component
+function LoadingSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="h-20 bg-muted rounded-lg animate-pulse" />
+      <div className="h-32 bg-muted rounded-lg animate-pulse" />
+    </div>
+  )
+}
 
 type SalesRepTab = "orders" | "create-order" | "customers" | "notifications"
 
@@ -145,13 +157,35 @@ export function SalesRepDashboard() {
       <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">
         <BroadcastMessageDisplay userId={user?.id || ""} />
 
-        {user?.id && <TargetSummaryView userId={user.id} />}
+        {user?.id && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <TargetSummaryView userId={user.id} />
+          </Suspense>
+        )}
 
-        {activeTab === "create-order" && <CreateOrderView />}
+        {activeTab === "create-order" && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <CreateOrderView />
+          </Suspense>
+        )}
 
-        {activeTab === "orders" && <MyOrdersView />}
-        {activeTab === "customers" && <ManageCustomersView />}
-        {activeTab === "notifications" && <NotificationsView />}
+        {activeTab === "orders" && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <MyOrdersView />
+          </Suspense>
+        )}
+
+        {activeTab === "customers" && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <ManageCustomersView />
+          </Suspense>
+        )}
+
+        {activeTab === "notifications" && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <NotificationsView />
+          </Suspense>
+        )}
       </main>
 
       <BrandedFooter />

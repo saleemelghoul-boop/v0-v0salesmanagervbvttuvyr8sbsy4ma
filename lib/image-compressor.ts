@@ -134,30 +134,58 @@ function getBase64SizeKB(base64: string): number {
 }
 
 /**
- * Compresses multiple files in parallel
+ * Compresses multiple files in parallel with optimized batching
  */
 export async function compressImages(
   files: File[],
   options: CompressionOptions = {},
   onProgress?: (completed: number, total: number) => void
 ): Promise<string[]> {
-  const results: string[] = []
+  const results: Array<string | null> = new Array(files.length).fill(null)
   const total = files.length
   let completed = 0
   
-  // Process in batches of 3 to avoid memory issues
-  const batchSize = 3
+  // Determine optimal batch size based on available memory
+  // Use larger batches (6-8) for faster processing on devices with enough memory
+  const availableMemory = (navigator as any).deviceMemory || 4
+  const batchSize = Math.min(8, Math.max(4, Math.ceil(availableMemory / 2)))
+  
+  // Create promise array for all files to process in parallel batches
+  const promises: Promise<void>[] = []
+  
   for (let i = 0; i < files.length; i += batchSize) {
-    const batch = files.slice(i, i + batchSize)
-    const batchResults = await Promise.all(
-      batch.map(file => compressImage(file, options))
-    )
-    results.push(...batchResults)
-    completed += batch.length
-    onProgress?.(completed, total)
+    const batchPromise = (async () => {
+      const batch = files.slice(i, Math.min(i + batchSize, files.length))
+      const batchStartIndex = i
+      
+      try {
+        const batchResults = await Promise.all(
+          batch.map(file => compressImage(file, options))
+        )
+        
+        batchResults.forEach((result, idx) => {
+          results[batchStartIndex + idx] = result
+          completed++
+          onProgress?.(completed, total)
+        })
+      } catch (error) {
+        console.error("[v0] Batch compression error:", error)
+        // Mark failed images as null and continue
+        batch.forEach((_, idx) => {
+          completed++
+          onProgress?.(completed, total)
+        })
+      }
+    })()
+    
+    promises.push(batchPromise)
   }
   
-  return results
+  // Wait for all batches to complete
+  await Promise.all(promises)
+  
+  // Filter out any null results (failed compressions)
+  return results.filter((r): r is string => r !== null)
 }
 
 /**

@@ -20,6 +20,8 @@ const STABLE_DATA_CONFIG = {
   errorRetryCount: 1, // Only retry once on error
   errorRetryInterval: 5000,
   keepPreviousData: true,
+  focusThrottleInterval: 300000, // 5 minutes - don't check on tab focus
+  compare: (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b), // Custom comparison
 }
 
 // Fetchers with error handling
