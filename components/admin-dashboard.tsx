@@ -8,6 +8,7 @@ import {
   LogOut,
   Users,
   Package,
+  Star,
   Bell,
   Shield,
   BarChart,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
 import { ManageProductsView } from "@/components/admin/manage-products-view"
+import { ManageFeaturedProductView } from "@/components/admin/manage-featured-product-view"
 import { OrdersManagementView } from "@/components/admin/orders-management-view"
 import { ManageAdminsView } from "@/components/admin/manage-admins-view"
 import { SalesRepsStats } from "@/components/admin/sales-reps-stats"
@@ -43,6 +45,7 @@ import {
 type AdminTab =
   | "reps"
   | "products"
+  | "featured"
   | "orders"
   | "admins"
   | "stats"
@@ -211,6 +214,13 @@ export function AdminDashboard() {
                     {t("admin.products")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    onClick={() => setActiveTab("featured")}
+                    className={activeTab === "featured" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <Star className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    المنتج المميز
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
                     onClick={() => setActiveTab("admins")}
                     className={activeTab === "admins" ? "bg-primary/10 text-primary" : ""}
                   >
@@ -232,6 +242,7 @@ export function AdminDashboard() {
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
+        {activeTab === "featured" && hasFullPermission && <ManageFeaturedProductView />}
         {activeTab === "admins" && hasFullPermission && <ManageAdminsView />}
       </main>
 
