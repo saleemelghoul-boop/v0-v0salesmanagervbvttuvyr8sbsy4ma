@@ -1,7 +1,8 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useState, useTransition, useMemo } from "react"
+import { useEffect, useState, useTransition, useMemo, useCallback } from "react"
+import useSWR from "swr"
 import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { db, type Customer } from "@/lib/database"
@@ -21,16 +22,17 @@ import {
 import { Plus, Store, Phone, MapPin, FileText, Trash2, ShoppingCart, Search, X } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 
+const CUSTOMERS_PER_PAGE = 20
+
 export function ManageCustomersView() {
   const { user } = useAuth()
   const { t, language } = useLanguage()
   const [isPending, startTransition] = useTransition()
-  const [customers, setCustomers] = useState<Customer[]>([])
-  const [loading, setLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
   const [deletingCustomerId, setDeletingCustomerId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
+  const [currentPage, setCurrentPage] = useState(1)
 
   const [formData, setFormData] = useState({
     name: "",
@@ -40,36 +42,51 @@ export function ManageCustomersView() {
     notes: "",
   })
 
+  // Use SWR with caching for customers
+  const { 
+    data: allCustomers = [], 
+    isLoading,
+    mutate: refreshCustomers
+  } = useSWR(
+    user?.id ? `customers-${user.id}` : null,
+    async () => {
+      const all = await db.getCustomers()
+      return all.filter((c) => c.sales_rep_id === user?.id) || []
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      dedupingInterval: 30000,
+      keepPreviousData: true,
+    }
+  )
+
   // Optimized search with useMemo to prevent unnecessary recalculations
   const filteredCustomers = useMemo(() => {
     if (!searchQuery.trim()) {
-      return customers
+      return allCustomers
     }
 
     const query = searchQuery.trim().toLowerCase()
-    return customers.filter((customer) => {
+    return allCustomers.filter((customer) => {
       const matchesName = customer.name.toLowerCase().includes(query)
       const matchesPhone = customer.phone?.toLowerCase().includes(query)
       const matchesAddress = customer.address?.toLowerCase().includes(query)
       return matchesName || matchesPhone || matchesAddress
     })
-  }, [searchQuery, customers])
+  }, [searchQuery, allCustomers])
 
+  // Pagination for filtered results
+  const totalPages = Math.ceil(filteredCustomers.length / CUSTOMERS_PER_PAGE)
+  const paginatedCustomers = useMemo(() => {
+    const start = (currentPage - 1) * CUSTOMERS_PER_PAGE
+    return filteredCustomers.slice(start, start + CUSTOMERS_PER_PAGE)
+  }, [filteredCustomers, currentPage])
+
+  // Reset to page 1 when search query changes
   useEffect(() => {
-    loadCustomers()
-  }, [user?.id])
-
-  const loadCustomers = async () => {
-    try {
-      const allCustomers = await db.getCustomers()
-      const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user?.id)
-      setCustomers(myCustomers)
-    } catch (error) {
-      console.error("[v0] ❌ Error loading customers:", error)
-    } finally {
-      setLoading(false)
-    }
-  }
+    setCurrentPage(1)
+  }, [searchQuery])
 
   const startEditCustomer = (customer: Customer) => {
     setEditingCustomer(customer)
@@ -108,29 +125,29 @@ export function ManageCustomersView() {
         setFormData({ name: "", phone: "", address: "", area: "", notes: "" })
         setEditingCustomer(null)
         setIsDialogOpen(false)
-        await loadCustomers()
+        await refreshCustomers()
       } catch (error) {
-        console.error("[v0] ❌ Error saving customer:", error)
+        console.error("[v0] Error saving customer:", error)
         alert(t("message.error"))
       }
     })
   }
 
-  const handleDeleteCustomer = (customerId: string) => {
+  const handleDeleteCustomer = useCallback((customerId: string) => {
     startTransition(async () => {
       try {
         await db.deleteCustomer(customerId)
         alert(t("message.deleteCustomerSuccess"))
         setDeletingCustomerId(null)
-        await loadCustomers()
+        await refreshCustomers()
       } catch (error) {
-        console.error("[v0] ❌ Error deleting customer:", error)
+        console.error("[v0] Error deleting customer:", error)
         alert(t("message.error"))
       }
     })
-  }
+  }, [refreshCustomers, t])
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
         <div className="text-center">
@@ -230,7 +247,7 @@ export function ManageCustomersView() {
         </Dialog>
       </div>
 
-      {customers.length === 0 ? (
+      {allCustomers.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <Store className="mb-4 h-12 w-12 text-muted-foreground" />
@@ -281,7 +298,7 @@ export function ManageCustomersView() {
             </Card>
           ) : (
             <div className="space-y-3">
-              {filteredCustomers.map((customer) => (
+              {paginatedCustomers.map((customer) => (
             <Card key={customer.id}>
               <CardContent className="p-4">
                 <div className="space-y-2">
@@ -337,6 +354,33 @@ export function ManageCustomersView() {
               </CardContent>
             </Card>
               ))}
+            </div>
+          )}
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-4 border-t">
+              <span className="text-sm text-muted-foreground">
+                صفحة {currentPage} من {totalPages} ({filteredCustomers.length} عميل)
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                >
+                  السابق
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                >
+                  التالي
+                </Button>
+              </div>
             </div>
           )}
         </div>

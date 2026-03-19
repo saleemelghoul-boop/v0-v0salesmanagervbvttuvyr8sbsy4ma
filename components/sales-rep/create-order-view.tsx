@@ -2,6 +2,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import useSWR from "swr"
 import { useAuth } from "@/lib/auth-context"
 import { db, type Customer } from "@/lib/database"
 import { Button } from "@/components/ui/button"
@@ -17,40 +18,53 @@ import { CustomerQuickStats } from "@/components/sales-rep/customer-quick-stats"
 export function CreateOrderView() {
   const { user } = useAuth()
   const { t, language } = useLanguage()
-  const [customers, setCustomers] = useState<Customer[]>([])
   const [selectedCustomerId, setSelectedCustomerId] = useState("")
-  const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [attachedImages, setAttachedImages] = useState<string[]>([])
   const [textOrder, setTextOrder] = useState("")
   const [compressing, setCompressing] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState({ completed: 0, total: 0 })
-  const [orders, setOrders] = useState<any[]>([])
 
+  // Use SWR for caching customers data efficiently
+  const { 
+    data: customers = [], 
+    isLoading: customersLoading,
+    mutate: refreshCustomers
+  } = useSWR(
+    user?.id ? `customers-${user.id}` : null,
+    async () => {
+      const allCustomers = await db.getCustomers()
+      return allCustomers.filter((c) => c.sales_rep_id === user?.id) || []
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      dedupingInterval: 30000, // Cache for 30 seconds
+      keepPreviousData: true,
+    }
+  )
+
+  // Fetch all orders once (cached)
+  const { data: orders = [] } = useSWR(
+    user?.id ? "all-orders" : null,
+    async () => {
+      return await db.getOrders() || []
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      dedupingInterval: 60000, // Cache for 60 seconds
+    }
+  )
+
+  // Pre-select customer from sessionStorage on mount
   useEffect(() => {
     const preSelectedId = sessionStorage.getItem("selectedCustomerId")
     if (preSelectedId) {
       setSelectedCustomerId(preSelectedId)
       sessionStorage.removeItem("selectedCustomerId")
     }
-    loadData()
-  }, [user?.id])
-
-  const loadData = async () => {
-    setLoading(true)
-    try {
-      const allCustomers = await db.getCustomers()
-      const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user?.id)
-      setCustomers(myCustomers)
-
-      const allOrders = await db.getOrders()
-      setOrders(allOrders)
-    } catch (error) {
-      console.error("Error loading data:", error)
-    } finally {
-      setLoading(false)
-    }
-  }
+  }, [])
 
   const handleCameraCapture = () => {
     const input = document.createElement("input")
@@ -105,7 +119,15 @@ export function CreateOrderView() {
             setCompressionProgress({ completed, total })
           }
         )
-        setAttachedImages((prev) => [...prev, ...compressedImages])
+        
+        // Only update state once with all compressed images
+        if (compressedImages.length > 0) {
+          setAttachedImages((prev) => [...prev, ...compressedImages])
+        }
+        
+        if (compressedImages.length < files.length) {
+          alert(`تم ضغط ${compressedImages.length} من ${files.length} صور فقط. بعض الصور قد تكون غير صحيحة`)
+        }
       } catch (error) {
         console.error("Compression error:", error)
         alert("فشل ضغط بعض الصور")
@@ -197,7 +219,7 @@ export function CreateOrderView() {
     }
   }
 
-  if (loading) {
+  if (customersLoading) {
     return (
       <div className="flex items-center justify-center py-8">
         <div className="text-center">
@@ -215,8 +237,8 @@ export function CreateOrderView() {
           <h2 className="text-xl font-semibold">{t("createOrderView.title")}</h2>
           <p className="text-sm text-muted-foreground">{t("createOrderView.description")}</p>
         </div>
-        <Button size="sm" variant="outline" onClick={loadData} disabled={loading}>
-          <RefreshCw className={`ml-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+        <Button size="sm" variant="outline" onClick={() => refreshCustomers()} disabled={customersLoading}>
+          <RefreshCw className={`ml-2 h-4 w-4 ${customersLoading ? "animate-spin" : ""}`} />
           {t("createOrderView.refresh")}
         </Button>
       </div>

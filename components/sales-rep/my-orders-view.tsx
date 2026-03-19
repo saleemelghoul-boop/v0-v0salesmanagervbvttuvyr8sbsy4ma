@@ -70,6 +70,7 @@ const OrderCard = memo(function OrderCard({
                   checked={isSelected}
                   onCheckedChange={() => onToggleSelect(order.id)}
                   className="mt-1"
+                  aria-label="Select order"
                 />
               )}
               <div className="flex-1">
