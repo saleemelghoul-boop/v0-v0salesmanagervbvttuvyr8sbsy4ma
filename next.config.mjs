@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+// Force rebuild: 2026-03-20 06:58
 const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
