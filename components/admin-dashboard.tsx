@@ -175,19 +175,6 @@ export function AdminDashboard() {
                 <Wallet className="h-5 w-5" strokeWidth={1.5} />
                 <span className="hidden sm:inline">{t("admin.advances")}</span>
               </button>
-              {hasFullPermission && (
-                <button
-                  onClick={() => setActiveTab("featured")}
-                  className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
-                    activeTab === "featured"
-                      ? "border-primary text-primary bg-primary/5"
-                      : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
-                  }`}
-                >
-                  <Star className="h-5 w-5" strokeWidth={1.5} />
-                  <span className="hidden sm:inline">المنتج المميز</span>
-                </button>
-              )}
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -232,6 +219,14 @@ export function AdminDashboard() {
                   >
                     <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.admins")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setActiveTab("featured")}
+                    className={activeTab === "featured" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <Star className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    المنتج المميز
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
