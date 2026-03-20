@@ -26,6 +26,7 @@ export function ManageFeaturedProductView() {
 
   const loadData = async () => {
     try {
+      setLoading(true)
       const [productsData, featuredData] = await Promise.all([
         db.getProducts(),
         db.getFeaturedProduct(),
@@ -86,13 +87,17 @@ export function ManageFeaturedProductView() {
       if (success) {
         alert("تم تحديث المنتج المميز بنجاح")
         setIsDialogOpen(false)
+        // Reset form
+        setNotes("")
+        setImage(null)
+        setSelectedProduct(null)
         await loadData()
       } else {
-        alert("حدث خطأ في تحديث المنتج المميز")
+        alert("حدث خطأ في تحديث المنتج المميز. يرجى التأكد من إنشاء جدول featured_product في قاعدة البيانات")
       }
     } catch (error) {
       console.error("[v0] Error saving featured product:", error)
-      alert("حدث خطأ")
+      alert("حدث خطأ: " + (error instanceof Error ? error.message : "خطأ غير معروف"))
     } finally {
       setIsSaving(false)
     }
@@ -160,20 +165,20 @@ export function ManageFeaturedProductView() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <h3 className="font-semibold mb-2">{featuredProduct.product_name}</h3>
+            <div className="flex flex-col md:flex-row gap-4 md:gap-6">
+              <div className="w-full md:w-40 flex-shrink-0">
+                <h3 className="font-semibold mb-2 text-sm">{featuredProduct.product_name}</h3>
                 {featuredProduct.image && (
                   <img
                     src={featuredProduct.image}
                     alt={featuredProduct.product_name}
-                    className="rounded-lg max-h-64 w-full object-cover"
+                    className="rounded-lg w-full h-auto object-cover"
                   />
                 )}
               </div>
-              <div>
+              <div className="flex-1">
                 <h4 className="font-medium mb-2 text-sm text-muted-foreground">الملاحظات</h4>
-                <p className="text-sm whitespace-pre-wrap bg-white p-3 rounded border">
+                <p className="text-sm whitespace-pre-wrap bg-white p-3 rounded border max-h-32 overflow-y-auto">
                   {featuredProduct.notes || "لا توجد ملاحظات"}
                 </p>
               </div>
@@ -185,7 +190,7 @@ export function ManageFeaturedProductView() {
                   تحديث المنتج المميز
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-md">
+              <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>تحديث المنتج المميز</DialogTitle>
                 </DialogHeader>
