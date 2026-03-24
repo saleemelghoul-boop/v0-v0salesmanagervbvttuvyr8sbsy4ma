@@ -20,7 +20,6 @@ export function BankTransfersView() {
   const { t, language } = useLanguage()
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [formData, setFormData] = useState({
-    customer_id: "",
     customer_name: "",
     bank_name: "",
     amount: "",
@@ -78,7 +77,7 @@ export function BankTransfersView() {
     e.preventDefault()
 
     if (!user?.id) return
-    if (!formData.customer_id || !formData.bank_name || !formData.amount || !imagePreview) {
+    if (!formData.customer_name || !formData.bank_name || !formData.amount || !imagePreview) {
       alert("يرجى ملء جميع الحقول المطلوبة ورفع صورة الحوالة")
       return
     }
@@ -87,7 +86,7 @@ export function BankTransfersView() {
     try {
       const transfer = await db.addBankTransfer({
         sales_rep_id: user.id,
-        customer_id: formData.customer_id,
+        customer_id: `customer-${Date.now()}`,
         customer_name: formData.customer_name,
         bank_name: formData.bank_name,
         transfer_number: `${formData.bank_name}-${Date.now()}`,
@@ -102,7 +101,6 @@ export function BankTransfersView() {
       if (transfer) {
         alert("تم رفع الحوالة بنجاح")
         setFormData({
-          customer_id: "",
           customer_name: "",
           bank_name: "",
           amount: "",
