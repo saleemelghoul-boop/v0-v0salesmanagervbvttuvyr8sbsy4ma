@@ -103,6 +103,7 @@ export function BankTransfersView() {
         transfer_image_size: imageFile?.size || 0,
         status: "pending",
         notes: formData.notes || undefined,
+        sales_rep_name: user.full_name || user.username || "Unknown",
       })
 
       console.log("[v0] Transfer upload result:", transfer)

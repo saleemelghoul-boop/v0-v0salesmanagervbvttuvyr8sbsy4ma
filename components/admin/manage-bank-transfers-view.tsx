@@ -14,6 +14,7 @@ import Image from "next/image"
 export function ManageBankTransfersView() {
   const { t, language } = useLanguage()
   const [selectedFilter, setSelectedFilter] = useState<"all" | "pending" | "approved" | "rejected">("pending")
+  const [sortBy, setSortBy] = useState<"date" | "amount" | "sales_rep" | "bank">("date")
   const [selectedTransfer, setSelectedTransfer] = useState<BankTransfer | null>(null)
   const [viewImageDialog, setViewImageDialog] = useState(false)
   const [rejectNotes, setRejectNotes] = useState("")
@@ -42,6 +43,18 @@ export function ManageBankTransfersView() {
   const transfers = allTransfers.filter((t) => {
     if (selectedFilter === "all") return true
     return t.status === selectedFilter
+  }).sort((a, b) => {
+    switch (sortBy) {
+      case "sales_rep":
+        return (a.sales_rep_name || "").localeCompare(b.sales_rep_name || "", "ar")
+      case "bank":
+        return a.bank_name.localeCompare(b.bank_name, "ar")
+      case "amount":
+        return b.amount - a.amount
+      case "date":
+      default:
+        return new Date(b.transfer_date).getTime() - new Date(a.transfer_date).getTime()
+    }
   })
 
   const handleApprove = async (transfer: BankTransfer) => {
@@ -172,6 +185,39 @@ export function ManageBankTransfersView() {
         </Card>
       </div>
 
+      {/* Sort Options */}
+      <div className="flex flex-wrap gap-2 p-4 bg-card border border-border rounded-lg">
+        <span className="text-sm font-semibold text-foreground py-2">فرز حسب:</span>
+        <Button
+          variant={sortBy === "date" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setSortBy("date")}
+        >
+          التاريخ
+        </Button>
+        <Button
+          variant={sortBy === "sales_rep" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setSortBy("sales_rep")}
+        >
+          اسم المندوب
+        </Button>
+        <Button
+          variant={sortBy === "bank" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setSortBy("bank")}
+        >
+          المصرف
+        </Button>
+        <Button
+          variant={sortBy === "amount" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setSortBy("amount")}
+        >
+          المبلغ
+        </Button>
+      </div>
+
       {/* Transfers List */}
       {transfers.length === 0 ? (
         <Card>
@@ -192,14 +238,19 @@ export function ManageBankTransfersView() {
                       <div className="flex items-start gap-4">
                         {/* Sales Rep and Customer Info */}
                         <div className="flex-1">
-                          <h3 className="font-bold text-lg text-foreground">{transfer.customer_name}</h3>
+                          <div className="flex items-baseline gap-2 mb-1">
+                            <h3 className="font-bold text-lg text-foreground">{transfer.customer_name}</h3>
+                            <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                              {transfer.sales_rep_name || "مندوب غير معروف"}
+                            </span>
+                          </div>
                           <div className="space-y-2 mt-3 text-sm bg-secondary/40 p-3 rounded-lg">
                             <p className="font-medium text-foreground">
-                              البنك: <span className="text-primary">{transfer.bank_name}</span>
+                              المصرف: <span className="text-primary">{transfer.bank_name}</span>
                             </p>
                             <p className="text-muted-foreground">المبلغ: <span className="font-semibold text-foreground">{transfer.amount.toLocaleString()}</span> د.ع</p>
-                            <p className="text-muted-foreground">رقم الحوالة: {transfer.transfer_number}</p>
-                            <p className="text-muted-foreground">التاريخ: {new Date(transfer.transfer_date).toLocaleDateString("ar-IQ")}</p>
+                            <p className="text-muted-foreground text-xs">رقم: {transfer.transfer_number}</p>
+                            <p className="text-muted-foreground text-xs">{new Date(transfer.transfer_date).toLocaleDateString("ar-IQ")}</p>
                           </div>
                         </div>
                       </div>

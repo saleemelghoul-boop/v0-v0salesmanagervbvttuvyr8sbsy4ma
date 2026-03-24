@@ -123,6 +123,7 @@ export interface AdvancePayment {
 export interface BankTransfer {
   id: string
   sales_rep_id: string
+  sales_rep_name?: string
   customer_id: string
   customer_name: string
   bank_name: string
