@@ -343,16 +343,31 @@ export function BankTransfersView() {
                         </DialogTrigger>
                         <DialogContent>
                           <DialogHeader>
-                            <DialogTitle>صورة الحوالة</DialogTitle>
+                            <DialogTitle>صورة الحوالة - {selectedTransfer?.customer_name}</DialogTitle>
                           </DialogHeader>
                           {selectedTransfer?.transfer_image_url && (
-                            <Image
-                              src={selectedTransfer.transfer_image_url}
-                              alt="Transfer"
-                              width={400}
-                              height={300}
-                              className="w-full rounded-lg object-contain"
-                            />
+                            <div className="space-y-3">
+                              <div className="relative w-full min-h-80 bg-muted flex items-center justify-center rounded-lg overflow-auto">
+                                {selectedTransfer.transfer_image_url.startsWith('data:') ? (
+                                  <img
+                                    src={selectedTransfer.transfer_image_url}
+                                    alt="Transfer"
+                                    className="max-w-full max-h-80 object-contain rounded-lg"
+                                  />
+                                ) : (
+                                  <Image
+                                    src={selectedTransfer.transfer_image_url}
+                                    alt="Transfer"
+                                    width={500}
+                                    height={400}
+                                    className="max-w-full h-auto rounded-lg object-contain"
+                                  />
+                                )}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                الحجم: {((selectedTransfer.transfer_image_size || 0) / 1024).toFixed(1)} KB
+                              </div>
+                            </div>
                           )}
                         </DialogContent>
                       </Dialog>

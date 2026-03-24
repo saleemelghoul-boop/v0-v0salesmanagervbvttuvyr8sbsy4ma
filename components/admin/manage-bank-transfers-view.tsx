@@ -192,24 +192,23 @@ export function ManageBankTransfersView() {
                       <div className="flex items-start gap-4">
                         {/* Sales Rep and Customer Info */}
                         <div className="flex-1">
-                          <h3 className="font-semibold text-base">{transfer.customer_name}</h3>
-                          <div className="space-y-1 mt-2 text-sm text-muted-foreground">
-                            <p>{transfer.bank_name}</p>
-                            <p>رقم الحوالة: {transfer.transfer_number}</p>
-                            <p>التاريخ: {new Date(transfer.transfer_date).toLocaleDateString("ar-IQ")}</p>
+                          <h3 className="font-bold text-lg text-foreground">{transfer.customer_name}</h3>
+                          <div className="space-y-2 mt-3 text-sm bg-secondary/40 p-3 rounded-lg">
+                            <p className="font-medium text-foreground">
+                              البنك: <span className="text-primary">{transfer.bank_name}</span>
+                            </p>
+                            <p className="text-muted-foreground">المبلغ: <span className="font-semibold text-foreground">{transfer.amount.toLocaleString()}</span> د.ع</p>
+                            <p className="text-muted-foreground">رقم الحوالة: {transfer.transfer_number}</p>
+                            <p className="text-muted-foreground">التاريخ: {new Date(transfer.transfer_date).toLocaleDateString("ar-IQ")}</p>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Amount and Status */}
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <p className="text-xl font-bold">{transfer.amount.toLocaleString()}</p>
-                        <p className="text-xs text-muted-foreground">د.ع</p>
-                      </div>
+                    {/* Status Badge */}
+                    <div className="flex flex-col items-end gap-3">
                       <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
+                        className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ${
                           transfer.status === "pending"
                             ? "bg-yellow-100 text-yellow-800"
                             : transfer.status === "approved"
@@ -243,27 +242,41 @@ export function ManageBankTransfersView() {
                             variant="outline"
                             size="sm"
                             onClick={() => setSelectedTransfer(transfer)}
+                            className="gap-2"
                           >
-                            <Eye className="h-4 w-4 mr-1" />
-                            عرض الصورة
+                            <Eye className="h-4 w-4" />
+                            عرض الصورة ({((transfer.transfer_image_size || 0) / 1024).toFixed(1)} KB)
                           </Button>
                         </DialogTrigger>
-                        <DialogContent className="max-w-2xl">
+                        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                           <DialogHeader>
-                            <DialogTitle>صورة الحوالة</DialogTitle>
+                            <DialogTitle>صورة الحوالة - {transfer.customer_name}</DialogTitle>
                           </DialogHeader>
                           {selectedTransfer?.transfer_image_url && (
-                            <div className="relative w-full">
-                              <Image
-                                src={selectedTransfer.transfer_image_url}
-                                alt="Transfer"
-                                width={600}
-                                height={400}
-                                className="w-full rounded-lg object-contain"
-                              />
-                              <p className="text-xs text-muted-foreground mt-2">
-                                الحجم: {((selectedTransfer.transfer_image_size || 0) / 1024).toFixed(1)} KB
-                              </p>
+                            <div className="space-y-3">
+                              <div className="relative w-full min-h-96 bg-muted flex items-center justify-center rounded-lg overflow-auto">
+                                {selectedTransfer.transfer_image_url.startsWith('data:') ? (
+                                  <img
+                                    src={selectedTransfer.transfer_image_url}
+                                    alt="Transfer"
+                                    className="max-w-full max-h-96 object-contain rounded-lg"
+                                  />
+                                ) : (
+                                  <Image
+                                    src={selectedTransfer.transfer_image_url}
+                                    alt="Transfer"
+                                    width={800}
+                                    height={600}
+                                    className="max-w-full h-auto rounded-lg object-contain"
+                                  />
+                                )}
+                              </div>
+                              <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground bg-secondary/50 p-3 rounded">
+                                <p>الحجم: {((selectedTransfer.transfer_image_size || 0) / 1024).toFixed(1)} KB</p>
+                                <p>العميل: {selectedTransfer.customer_name}</p>
+                                <p>المصرف: {selectedTransfer.bank_name}</p>
+                                <p>المبلغ: {selectedTransfer.amount.toLocaleString()} د.ع</p>
+                              </div>
                             </div>
                           )}
                         </DialogContent>
