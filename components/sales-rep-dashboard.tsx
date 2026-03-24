@@ -154,6 +154,35 @@ export function SalesRepDashboard() {
             ))}
           </div>
         </div>
+
+        {/* Mobile Navigation */}
+        <div className="md:hidden flex items-center gap-1 px-2 py-2 border-t border-border bg-card/50 overflow-x-auto">
+          {[
+            { id: "create-order", label: t("nav.create"), icon: ShoppingCart },
+            { id: "orders", label: t("nav.orders"), icon: Package },
+            { id: "customers", label: t("nav.customers"), icon: Users },
+            { id: "bank-transfers", label: "الحوالات", icon: CreditCard },
+            { id: "notifications", label: t("nav.notifications"), icon: Bell },
+          ].map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setActiveTab(id as SalesRepTab)}
+              className={`flex flex-col items-center gap-1 px-3 py-2 text-xs font-semibold border-b-2 transition-all whitespace-nowrap ${
+                activeTab === id
+                  ? "border-primary text-primary bg-primary/5"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <div className="relative">
+                <Icon className="h-4 w-4" strokeWidth={activeTab === id ? 2.5 : 1.5} />
+                {id === "notifications" && unreadCount > 0 && (
+                  <span className="absolute -top-2 -right-2 flex h-4 w-4 rounded-full bg-red-500 text-[9px] font-bold text-white items-center justify-center shadow-lg border border-white dark:border-slate-900" />
+                )}
+              </div>
+              <span className="text-[10px]">{label}</span>
+            </button>
+          ))}
+        </div>
       </header>
 
       <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">

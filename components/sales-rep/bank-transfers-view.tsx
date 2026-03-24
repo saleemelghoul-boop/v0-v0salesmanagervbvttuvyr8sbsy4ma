@@ -16,13 +16,16 @@ import { Upload, Trash2, Check, Clock, X as XIcon, Plus, Eye } from "lucide-reac
 import Image from "next/image"
 
 const BANKS = [
-  "بنك الرافدين",
-  "بنك الكويت",
-  "بنك بغداد",
-  "بنك الأهلي",
-  "المصرف الزراعي",
-  "بنك الاستثمار",
-  "بنك الإمارات",
+  "البنك الليبي للتجارة والاستثمار",
+  "مصرف ليبيا المركزي",
+  "البنك الوطني الليبي",
+  "بنك ليبيا الخارجي",
+  "البنك العربي الليبي",
+  "البنك الإسلامي الليبي",
+  "البنك التجاري الليبي",
+  "بنك الأمان",
+  "البنك الشرقي الليبي",
+  "بنك سوميد",
 ]
 
 export function BankTransfersView() {
@@ -33,7 +36,6 @@ export function BankTransfersView() {
     customer_id: "",
     customer_name: "",
     bank_name: "",
-    transfer_number: "",
     amount: "",
     transfer_date: new Date().toISOString().split("T")[0],
     notes: "",
@@ -106,7 +108,7 @@ export function BankTransfersView() {
         customer_id: formData.customer_id,
         customer_name: formData.customer_name,
         bank_name: formData.bank_name,
-        transfer_number: formData.transfer_number,
+        transfer_number: `${formData.bank_name}-${Date.now()}`,
         amount: parseFloat(formData.amount),
         transfer_date: formData.transfer_date,
         transfer_image_url: imagePreview,
@@ -121,7 +123,6 @@ export function BankTransfersView() {
           customer_id: "",
           customer_name: "",
           bank_name: "",
-          transfer_number: "",
           amount: "",
           transfer_date: new Date().toISOString().split("T")[0],
           notes: "",
@@ -204,15 +205,6 @@ export function BankTransfersView() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>{t("admin.transferNumber") || "رقم الحوالة"}</Label>
-                  <Input
-                    placeholder="رقم الحوالة"
-                    value={formData.transfer_number}
-                    onChange={(e) => setFormData({ ...formData, transfer_number: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
                   <Label>{t("admin.amount") || "المبلغ"}</Label>
                   <Input
                     type="number"
@@ -222,16 +214,15 @@ export function BankTransfersView() {
                     required
                   />
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t("admin.transferDate") || "تاريخ الحوالة"}</Label>
-                <Input
-                  type="date"
-                  value={formData.transfer_date}
-                  onChange={(e) => setFormData({ ...formData, transfer_date: e.target.value })}
-                  required
-                />
+                <div className="space-y-2">
+                  <Label>{t("admin.transferDate") || "تاريخ الحوالة"}</Label>
+                  <Input
+                    type="date"
+                    value={formData.transfer_date}
+                    onChange={(e) => setFormData({ ...formData, transfer_date: e.target.value })}
+                    required
+                  />
+                </div>
               </div>
 
               <div className="space-y-2">

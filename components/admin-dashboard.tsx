@@ -30,6 +30,7 @@ import { BroadcastMessage } from "@/components/admin/broadcast-message"
 import { ManageTargetDeductionsView } from "@/components/admin/manage-target-deductions-view"
 import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
 import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
+import { ManageFeaturedProductView } from "@/components/admin/manage-featured-product-view"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
@@ -52,6 +53,8 @@ type AdminTab =
   | "broadcast"
   | "targets"
   | "advances"
+  | "bank_transfers"
+  | "featured"
   | "management"
 
 function BrandedFooter() {
@@ -234,6 +237,7 @@ export function AdminDashboard() {
         {activeTab === "targets" && hasFullPermission && <ManageTargetDeductionsView />}
         {activeTab === "advances" && hasFullPermission && <ManageAdvancesView />}
         {activeTab === "bank_transfers" && hasFullPermission && <ManageBankTransfersView />}
+        {activeTab === "featured" && hasFullPermission && <ManageFeaturedProductView />}
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
