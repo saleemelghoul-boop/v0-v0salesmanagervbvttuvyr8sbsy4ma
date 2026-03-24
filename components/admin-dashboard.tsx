@@ -1,4 +1,6 @@
-"use client"
+""use client"
+
+// Force rebuild - v0 cache clear"
 
 import { useState, useEffect } from "react"
 import { useAuth } from "@/lib/auth-context"
