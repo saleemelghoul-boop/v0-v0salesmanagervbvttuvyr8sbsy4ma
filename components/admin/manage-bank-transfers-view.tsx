@@ -40,7 +40,7 @@ export function ManageBankTransfersView() {
       revalidateOnReconnect: false,
       dedupingInterval: 30000,
       keepPreviousData: true,
-    }
+    },
   )
 
   const transfers = allTransfers.filter((t) => {
