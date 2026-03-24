@@ -20,6 +20,8 @@ export function ManageBankTransfersView() {
   const [rejectNotes, setRejectNotes] = useState("")
   const [isProcessing, setIsProcessing] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [isSelectAll, setIsSelectAll] = useState(false)
 
   // Fetch all transfers
   const {
@@ -94,6 +96,63 @@ export function ManageBankTransfersView() {
     } catch (error) {
       console.error("[v0] Error rejecting transfer:", error)
       alert("فشل رفض الحوالة")
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleSelectAll = () => {
+    if (isSelectAll) {
+      setSelectedIds(new Set())
+      setIsSelectAll(false)
+    } else {
+      setSelectedIds(new Set(transfers.map(t => t.id)))
+      setIsSelectAll(true)
+    }
+  }
+
+  const handleSelectTransfer = (id: string) => {
+    const newSet = new Set(selectedIds)
+    if (newSet.has(id)) {
+      newSet.delete(id)
+    } else {
+      newSet.add(id)
+    }
+    setSelectedIds(newSet)
+    setIsSelectAll(newSet.size === transfers.length)
+  }
+
+  const handleDeleteSingle = async (id: string) => {
+    if (!confirm("هل تريد حذف هذه الحوالة؟")) return
+    try {
+      await db.deleteBankTransfer(id)
+      refreshTransfers()
+      setSuccessMessage("تم حذف الحوالة بنجاح")
+      setTimeout(() => setSuccessMessage(""), 3000)
+    } catch (error) {
+      alert("فشل حذف الحوالة")
+    }
+  }
+
+  const handleDeleteSelected = async () => {
+    if (selectedIds.size === 0) {
+      alert("اختر حوالات للحذف")
+      return
+    }
+    if (!confirm(`حذف ${selectedIds.size} حوالة؟`)) return
+    
+    setIsProcessing(true)
+    try {
+      for (const id of Array.from(selectedIds)) {
+        await db.deleteBankTransfer(id)
+      }
+      refreshTransfers()
+      setSelectedIds(new Set())
+      setIsSelectAll(false)
+      setSuccessMessage(`تم حذف ${selectedIds.size} حوالة بنجاح`)
+      setTimeout(() => setSuccessMessage(""), 3000)
+    } catch (error) {
+      alert("فشل حذف الحوالات")
     } finally {
       setIsProcessing(false)
     }
