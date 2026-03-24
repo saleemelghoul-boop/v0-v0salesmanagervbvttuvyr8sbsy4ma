@@ -15,19 +15,6 @@ import { compressImage } from "@/lib/image-compressor"
 import { Upload, Trash2, Check, Clock, X as XIcon, Plus, Eye } from "lucide-react"
 import Image from "next/image"
 
-const BANKS = [
-  "البنك الليبي للتجارة والاستثمار",
-  "مصرف ليبيا المركزي",
-  "البنك الوطني الليبي",
-  "بنك ليبيا الخارجي",
-  "البنك العربي الليبي",
-  "البنك الإسلامي الليبي",
-  "البنك التجاري الليبي",
-  "بنك الأمان",
-  "البنك الشرقي الليبي",
-  "بنك سوميد",
-]
-
 export function BankTransfersView() {
   const { user } = useAuth()
   const { t, language } = useLanguage()
@@ -91,7 +78,7 @@ export function BankTransfersView() {
     e.preventDefault()
 
     if (!user?.id) return
-    if (!formData.customer_id || !formData.bank_name || !formData.transfer_number || !formData.amount) {
+    if (!formData.customer_id || !formData.bank_name || !formData.amount) {
       alert("يرجى ملء جميع الحقول المطلوبة")
       return
     }
@@ -188,19 +175,12 @@ export function BankTransfersView() {
 
               <div className="space-y-2">
                 <Label>{t("admin.bankName") || "اسم المصرف"}</Label>
-                <select
-                  className="w-full rounded-md border border-input bg-background px-3 py-2"
+                <Input
+                  placeholder="أدخل اسم المصرف"
                   value={formData.bank_name}
                   onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
                   required
-                >
-                  <option value="">اختر المصرف</option>
-                  {BANKS.map((bank) => (
-                    <option key={bank} value={bank}>
-                      {bank}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
