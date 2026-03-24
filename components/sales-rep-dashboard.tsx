@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { Button } from "@/components/ui/button"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
-import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun } from "lucide-react"
+import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun, CreditCard } from "lucide-react"
 import { useNotifications } from "@/hooks/use-notifications"
 import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
@@ -18,6 +18,7 @@ const CreateOrderView = lazy(() => import("@/components/sales-rep/create-order-v
 const MyOrdersView = lazy(() => import("@/components/sales-rep/my-orders-view").then(mod => ({ default: mod.MyOrdersView })))
 const NotificationsView = lazy(() => import("@/components/sales-rep/notifications-view").then(mod => ({ default: mod.NotificationsView })))
 const TargetSummaryView = lazy(() => import("@/components/sales-rep/target-summary-view").then(mod => ({ default: mod.TargetSummaryView })))
+const BankTransfersView = lazy(() => import("@/components/sales-rep/bank-transfers-view").then(mod => ({ default: mod.BankTransfersView })))
 
 // Loading skeleton component
 function LoadingSkeleton() {
@@ -29,7 +30,7 @@ function LoadingSkeleton() {
   )
 }
 
-type SalesRepTab = "orders" | "create-order" | "customers" | "notifications"
+type SalesRepTab = "orders" | "create-order" | "customers" | "notifications" | "bank-transfers"
 
 function BrandedFooter() {
   return (
@@ -130,6 +131,7 @@ export function SalesRepDashboard() {
               { id: "create-order", label: t("nav.create"), icon: ShoppingCart },
               { id: "orders", label: t("nav.orders"), icon: Package },
               { id: "customers", label: t("nav.customers"), icon: Users },
+              { id: "bank-transfers", label: "الحوالات", icon: CreditCard },
               { id: "notifications", label: t("nav.notifications"), icon: Bell },
             ].map(({ id, label, icon: Icon }) => (
               <button
@@ -184,6 +186,12 @@ export function SalesRepDashboard() {
         {activeTab === "notifications" && (
           <Suspense fallback={<LoadingSkeleton />}>
             <NotificationsView />
+          </Suspense>
+        )}
+
+        {activeTab === "bank-transfers" && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <BankTransfersView />
           </Suspense>
         )}
       </main>

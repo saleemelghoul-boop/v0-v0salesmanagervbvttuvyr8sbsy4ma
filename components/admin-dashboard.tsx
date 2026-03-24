@@ -18,6 +18,8 @@ import {
   Wallet,
   Settings,
   ChevronDown,
+  Star,
+  CreditCard,
 } from "lucide-react"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
 import { ManageProductsView } from "@/components/admin/manage-products-view"
@@ -27,6 +29,7 @@ import { SalesRepsStats } from "@/components/admin/sales-reps-stats"
 import { BroadcastMessage } from "@/components/admin/broadcast-message"
 import { ManageTargetDeductionsView } from "@/components/admin/manage-target-deductions-view"
 import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
+import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
@@ -197,31 +200,27 @@ export function AdminDashboard() {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("reps")}
-                    className={activeTab === "reps" ? "bg-primary/10 text-primary" : ""}
+                    onClick={() => setActiveTab("featured")}
+                    className={activeTab === "featured" ? "bg-primary/10 text-primary" : ""}
                   >
-                    <Users className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.reps")}
+                    <Star className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    المنتج المميز
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setActiveTab("advances")}
+                    className={activeTab === "advances" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <Wallet className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    السلف
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("products")}
-                    className={activeTab === "products" ? "bg-primary/10 text-primary" : ""}
+                    onClick={() => setActiveTab("bank_transfers")}
+                    className={activeTab === "bank_transfers" ? "bg-primary/10 text-primary" : ""}
                   >
-                    <Package className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.products")}
+                    <CreditCard className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    الحوالات المصرفية
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setActiveTab("admins")}
-                    className={activeTab === "admins" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.admins")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
-        </div>
       </div>
 
       <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">
@@ -229,6 +228,7 @@ export function AdminDashboard() {
         {activeTab === "broadcast" && hasFullPermission && <BroadcastMessage />}
         {activeTab === "targets" && hasFullPermission && <ManageTargetDeductionsView />}
         {activeTab === "advances" && hasFullPermission && <ManageAdvancesView />}
+        {activeTab === "bank_transfers" && hasFullPermission && <ManageBankTransfersView />}
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}

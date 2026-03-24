@@ -6,6 +6,7 @@ import { db } from "@/lib/database"
 interface NotificationContextType {
   unreadCount: number
   unreadMessages: number
+  pendingTransfers: number
   refreshNotifications: () => Promise<void>
   requestPushPermission: () => Promise<boolean>
   isPushEnabled: boolean
@@ -16,13 +17,18 @@ const NotificationContext = createContext<NotificationContextType | null>(null)
 export function NotificationProvider({ children, userId }: { children: ReactNode; userId: string }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const [pendingTransfers, setPendingTransfers] = useState(0)
   const [isPushEnabled, setIsPushEnabled] = useState(false)
 
   const refreshNotifications = useCallback(async () => {
     if (!userId) return
 
     try {
-      const [notifications, broadcastMessages] = await Promise.all([db.getNotifications(), db.getBroadcastMessages()])
+      const [notifications, broadcastMessages, transfers] = await Promise.all([
+        db.getNotifications(),
+        db.getBroadcastMessages(),
+        db.getPendingBankTransfers(),
+      ])
 
       // Count unread notifications for this user
       const myUnread = notifications.filter((n) => n.user_id === userId && !n.is_read).length
@@ -35,11 +41,15 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
         return m.is_active && now - messageTime < twentyFourHours
       }).length
 
+      // Count pending bank transfers
+      const pendingCount = transfers.filter((t) => t.status === "pending").length
+
       setUnreadCount(myUnread)
       setUnreadMessages(activeMessages)
+      setPendingTransfers(pendingCount)
 
       if ("setAppBadge" in navigator && typeof navigator.setAppBadge === "function") {
-        const totalBadge = myUnread + activeMessages
+        const totalBadge = myUnread + activeMessages + pendingCount
         if (totalBadge > 0) {
           navigator.setAppBadge(totalBadge)
         } else {
@@ -95,6 +105,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
       value={{
         unreadCount,
         unreadMessages,
+        pendingTransfers,
         refreshNotifications,
         requestPushPermission,
         isPushEnabled,

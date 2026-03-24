@@ -120,6 +120,23 @@ export interface AdvancePayment {
   created_at?: string
 }
 
+export interface BankTransfer {
+  id: string
+  sales_rep_id: string
+  customer_id: string
+  customer_name: string
+  bank_name: string
+  transfer_number: string
+  amount: number
+  transfer_date: string
+  transfer_image_url?: string
+  transfer_image_size?: number
+  status: "pending" | "approved" | "rejected"
+  notes?: string
+  created_at: string
+  updated_at: string
+}
+
 /* =======================
    Database class
 ======================= */
@@ -1027,6 +1044,99 @@ class Database {
     } catch (error) {
       console.error("[v0] Error deleting advance payment:", error)
       return false
+    }
+  }
+
+  /* ---------- Bank Transfers ---------- */
+  async getBankTransfers(salesRepId?: string): Promise<BankTransfer[]> {
+    try {
+      let query = supabase.from("bank_transfers").select("*")
+
+      if (salesRepId) {
+        query = query.eq("sales_rep_id", salesRepId)
+      }
+
+      const { data, error } = await query.order("created_at", { ascending: false })
+
+      if (error) {
+        console.error("[v0] Error fetching bank transfers:", error)
+        return []
+      }
+
+      return (data || []) as BankTransfer[]
+    } catch (error) {
+      console.error("[v0] Error fetching bank transfers:", error)
+      return []
+    }
+  }
+
+  async addBankTransfer(transfer: Omit<BankTransfer, "id" | "created_at" | "updated_at">): Promise<BankTransfer | null> {
+    try {
+      const { data, error } = await supabase
+        .from("bank_transfers")
+        .insert([
+          {
+            ...transfer,
+            status: transfer.status || "pending",
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        ])
+        .select()
+        .single()
+
+      if (error) {
+        console.error("[v0] Error adding bank transfer:", error)
+        return null
+      }
+
+      return data as BankTransfer
+    } catch (error) {
+      console.error("[v0] Error adding bank transfer:", error)
+      return null
+    }
+  }
+
+  async updateBankTransferStatus(transferId: string, status: "pending" | "approved" | "rejected", notes?: string): Promise<boolean> {
+    try {
+      const { error } = await supabase
+        .from("bank_transfers")
+        .update({
+          status,
+          notes,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", transferId)
+
+      if (error) {
+        console.error("[v0] Error updating transfer status:", error)
+        return false
+      }
+
+      return true
+    } catch (error) {
+      console.error("[v0] Error updating transfer status:", error)
+      return false
+    }
+  }
+
+  async getPendingBankTransfers(): Promise<BankTransfer[]> {
+    try {
+      const { data, error } = await supabase
+        .from("bank_transfers")
+        .select("*")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+
+      if (error) {
+        console.error("[v0] Error fetching pending transfers:", error)
+        return []
+      }
+
+      return (data || []) as BankTransfer[]
+    } catch (error) {
+      console.error("[v0] Error fetching pending transfers:", error)
+      return []
     }
   }
 }
