@@ -31,6 +31,9 @@ export function BankTransfersView() {
   const [isUploading, setIsUploading] = useState(false)
   const [selectedTransfer, setSelectedTransfer] = useState<BankTransfer | null>(null)
   const [viewImageDialog, setViewImageDialog] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [isSelectAll, setIsSelectAll] = useState(false)
+  const [successMessage, setSuccessMessage] = useState("")
 
   // Fetch transfers for current sales rep
   const {
@@ -130,6 +133,60 @@ export function BankTransfersView() {
       alert(`حدث خطأ: ${error instanceof Error ? error.message : "فشل غير معروف"}`)
     } finally {
       setIsUploading(false)
+    }
+  }
+
+  const handleSelectAll = () => {
+    if (isSelectAll) {
+      setSelectedIds(new Set())
+      setIsSelectAll(false)
+    } else {
+      setSelectedIds(new Set(transfers.map(t => t.id)))
+      setIsSelectAll(true)
+    }
+  }
+
+  const handleSelectTransfer = (id: string) => {
+    const newSet = new Set(selectedIds)
+    if (newSet.has(id)) {
+      newSet.delete(id)
+    } else {
+      newSet.add(id)
+    }
+    setSelectedIds(newSet)
+    setIsSelectAll(newSet.size === transfers.length)
+  }
+
+  const handleDeleteSingle = async (id: string) => {
+    if (!confirm("هل تريد حذف هذه الحوالة؟")) return
+    try {
+      await db.deleteBankTransfer(id)
+      await refreshTransfers()
+      setSuccessMessage("تم حذف الحوالة بنجاح")
+      setTimeout(() => setSuccessMessage(""), 3000)
+    } catch (error) {
+      alert("فشل حذف الحوالة")
+    }
+  }
+
+  const handleDeleteSelected = async () => {
+    if (selectedIds.size === 0) {
+      alert("اختر حوالات للحذف")
+      return
+    }
+    if (!confirm(`حذف ${selectedIds.size} حوالة؟`)) return
+    
+    try {
+      for (const id of Array.from(selectedIds)) {
+        await db.deleteBankTransfer(id)
+      }
+      await refreshTransfers()
+      setSelectedIds(new Set())
+      setIsSelectAll(false)
+      setSuccessMessage(`تم حذف ${selectedIds.size} حوالة بنجاح`)
+      setTimeout(() => setSuccessMessage(""), 3000)
+    } catch (error) {
+      alert("فشل حذف الحوالات")
     }
   }
 
@@ -309,6 +366,55 @@ export function BankTransfersView() {
         </Card>
       </div>
 
+      {/* Bulk Actions */}
+      {transfers.length > 0 && (
+        <div className="flex flex-wrap gap-2 p-4 bg-card border border-border rounded-lg mb-4 items-center">
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="select-all"
+              checked={isSelectAll && selectedIds.size > 0}
+              onChange={handleSelectAll}
+              className="w-5 h-5 cursor-pointer"
+            />
+            <label htmlFor="select-all" className="text-sm font-semibold cursor-pointer">
+              تحديد الكل ({selectedIds.size}/{transfers.length})
+            </label>
+          </div>
+          
+          {selectedIds.size > 0 && (
+            <>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDeleteSelected}
+                disabled={isUploading}
+              >
+                حذف المحدد ({selectedIds.size})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedIds(new Set())
+                  setIsSelectAll(false)
+                }}
+                disabled={isUploading}
+              >
+                إلغاء التحديد
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Success Message */}
+      {successMessage && (
+        <div className="p-3 bg-green-100 border border-green-300 text-green-800 rounded-lg mb-4 text-sm">
+          {successMessage}
+        </div>
+      )}
+
       {/* Transfers List */}
       {transfers.length === 0 ? (
         <Card>
@@ -320,9 +426,19 @@ export function BankTransfersView() {
       ) : (
         <div className="space-y-3">
           {transfers.map((transfer) => (
-            <Card key={transfer.id}>
+            <Card
+              key={transfer.id}
+              className={selectedIds.has(transfer.id) ? "ring-2 ring-primary bg-primary/5" : ""}
+            >
               <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
+                <div className="flex items-start gap-4">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(transfer.id)}
+                    onChange={() => handleSelectTransfer(transfer.id)}
+                    className="w-5 h-5 mt-1 cursor-pointer"
+                  />
+                  
                   <div className="flex-1">
                     <h3 className="font-semibold">{transfer.customer_name}</h3>
                     <p className="text-sm text-muted-foreground">
@@ -388,6 +504,15 @@ export function BankTransfersView() {
                           ? "مقبولة"
                           : "مرفوضة"}
                     </span>
+                    
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleDeleteSingle(transfer.id)}
+                      disabled={isUploading}
+                    >
+                      حذف
+                    </Button>
                   </div>
                 </div>
               </CardContent>

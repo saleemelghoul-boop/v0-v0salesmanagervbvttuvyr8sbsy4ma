@@ -15,6 +15,7 @@ export function ManageBankTransfersView() {
   const { t, language } = useLanguage()
   const [selectedFilter, setSelectedFilter] = useState<"all" | "pending" | "approved" | "rejected">("pending")
   const [sortBy, setSortBy] = useState<"date" | "amount" | "sales_rep" | "bank">("date")
+  const [selectedRepName, setSelectedRepName] = useState<string | null>(null)
   const [selectedTransfer, setSelectedTransfer] = useState<BankTransfer | null>(null)
   const [viewImageDialog, setViewImageDialog] = useState(false)
   const [rejectNotes, setRejectNotes] = useState("")
@@ -43,8 +44,9 @@ export function ManageBankTransfersView() {
   )
 
   const transfers = allTransfers.filter((t) => {
-    if (selectedFilter === "all") return true
-    return t.status === selectedFilter
+    if (selectedFilter !== "all" && t.status !== selectedFilter) return false
+    if (selectedRepName && t.sales_rep_name !== selectedRepName) return false
+    return true
   }).sort((a, b) => {
     switch (sortBy) {
       case "sales_rep":
@@ -58,6 +60,11 @@ export function ManageBankTransfersView() {
         return new Date(b.transfer_date).getTime() - new Date(a.transfer_date).getTime()
     }
   })
+
+  // Get unique sales rep names
+  const uniqueRepNames = Array.from(
+    new Set(allTransfers.map(t => t.sales_rep_name).filter(Boolean))
+  ).sort((a, b) => (a || "").localeCompare(b || "", "ar"))
 
   const handleApprove = async (transfer: BankTransfer) => {
     if (!confirm("هل تريد قبول هذه الحوالة؟")) return
@@ -244,6 +251,36 @@ export function ManageBankTransfersView() {
         </Card>
       </div>
 
+      {/* Search by Sales Rep */}
+      <div className="flex flex-wrap gap-2 p-4 bg-card border border-border rounded-lg mb-4">
+        <span className="text-sm font-semibold text-foreground py-2">البحث حسب المندوب:</span>
+        <Button
+          variant={selectedRepName === null ? "default" : "outline"}
+          size="sm"
+          onClick={() => {
+            setSelectedRepName(null)
+            setIsSelectAll(false)
+            setSelectedIds(new Set())
+          }}
+        >
+          الكل
+        </Button>
+        {uniqueRepNames.map((repName) => (
+          <Button
+            key={repName}
+            variant={selectedRepName === repName ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              setSelectedRepName(repName)
+              setIsSelectAll(false)
+              setSelectedIds(new Set())
+            }}
+          >
+            {repName}
+          </Button>
+        ))}
+      </div>
+
       {/* Sort Options */}
       <div className="flex flex-wrap gap-2 p-4 bg-card border border-border rounded-lg">
         <span className="text-sm font-semibold text-foreground py-2">فرز حسب:</span>
@@ -277,6 +314,55 @@ export function ManageBankTransfersView() {
         </Button>
       </div>
 
+      {/* Bulk Actions */}
+      {transfers.length > 0 && (
+        <div className="flex flex-wrap gap-2 p-4 bg-card border border-border rounded-lg mb-4 items-center">
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="select-all"
+              checked={isSelectAll && selectedIds.size > 0}
+              onChange={handleSelectAll}
+              className="w-5 h-5 cursor-pointer"
+            />
+            <label htmlFor="select-all" className="text-sm font-semibold cursor-pointer">
+              تحديد الكل ({selectedIds.size}/{transfers.length})
+            </label>
+          </div>
+          
+          {selectedIds.size > 0 && (
+            <>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDeleteSelected}
+                disabled={isProcessing}
+              >
+                حذف المحدد ({selectedIds.size})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedIds(new Set())
+                  setIsSelectAll(false)
+                }}
+                disabled={isProcessing}
+              >
+                إلغاء التحديد
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Success Message */}
+      {successMessage && (
+        <div className="p-3 bg-green-100 border border-green-300 text-green-800 rounded-lg mb-4 text-sm">
+          {successMessage}
+        </div>
+      )}
+
       {/* Transfers List */}
       {transfers.length === 0 ? (
         <Card>
@@ -288,11 +374,21 @@ export function ManageBankTransfersView() {
       ) : (
         <div className="space-y-3">
           {transfers.map((transfer) => (
-            <Card key={transfer.id}>
+            <Card
+              key={transfer.id}
+              className={selectedIds.has(transfer.id) ? "ring-2 ring-primary bg-primary/5" : ""}
+            >
               <CardContent className="pt-6">
                 <div className="space-y-4">
-                  {/* Main Info Row */}
-                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  {/* Checkbox and Main Info Row */}
+                  <div className="flex items-start gap-4">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(transfer.id)}
+                      onChange={() => handleSelectTransfer(transfer.id)}
+                      className="w-5 h-5 mt-1 cursor-pointer"
+                    />
+                    
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start gap-4">
                         {/* Sales Rep and Customer Info */}
@@ -441,9 +537,27 @@ export function ManageBankTransfersView() {
                               </Button>
                             </div>
                           </DialogContent>
-                        </Dialog>
-                      </>
-                    )}
+                          </Dialog>
+                        </>
+                      )}
+
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="flex-1 gap-1"
+                        onClick={() => handleDeleteSingle(transfer.id)}
+                        disabled={isProcessing}
+                      >
+                        حذف
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
                   </div>
                 </div>
               </CardContent>

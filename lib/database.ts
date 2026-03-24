@@ -1121,6 +1121,25 @@ class Database {
     }
   }
 
+  async deleteBankTransfer(transferId: string): Promise<boolean> {
+    try {
+      const { error } = await supabase
+        .from("bank_transfers")
+        .delete()
+        .eq("id", transferId)
+
+      if (error) {
+        console.error("[v0] Error deleting transfer:", error)
+        return false
+      }
+
+      return true
+    } catch (error) {
+      console.error("[v0] Error deleting transfer:", error)
+      return false
+    }
+  }
+
   async getPendingBankTransfers(): Promise<BankTransfer[]> {
     try {
       const { data, error } = await supabase
