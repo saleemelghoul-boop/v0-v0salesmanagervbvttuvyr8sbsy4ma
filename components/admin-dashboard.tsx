@@ -166,15 +166,15 @@ export function AdminDashboard() {
                 <span className="hidden sm:inline">{t("admin.targets")}</span>
               </button>
               <button
-                onClick={() => setActiveTab("advances")}
+                onClick={() => setActiveTab("bank_transfers")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
-                  activeTab === "advances"
+                  activeTab === "bank_transfers"
                     ? "border-primary text-primary bg-primary/5"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                 }`}
               >
-                <Wallet className="h-5 w-5" strokeWidth={1.5} />
-                <span className="hidden sm:inline">{t("admin.advances")}</span>
+                <CreditCard className="h-5 w-5" strokeWidth={1.5} />
+                <span className="hidden sm:inline">{language === "ar" ? "الحوالات المصرفية" : "Bank Transfers"}</span>
               </button>
 
               <DropdownMenu>
