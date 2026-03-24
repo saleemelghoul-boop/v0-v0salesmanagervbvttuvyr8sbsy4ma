@@ -84,6 +84,13 @@ export function BankTransfersView() {
 
     setIsUploading(true)
     try {
+      console.log("[v0] Uploading transfer with data:", {
+        customer_name: formData.customer_name,
+        bank_name: formData.bank_name,
+        amount: formData.amount,
+        image_size: imageFile?.size,
+      })
+
       const transfer = await db.addBankTransfer({
         sales_rep_id: user.id,
         customer_id: `customer-${Date.now()}`,
@@ -97,6 +104,8 @@ export function BankTransfersView() {
         status: "pending",
         notes: formData.notes || undefined,
       })
+
+      console.log("[v0] Transfer upload result:", transfer)
 
       if (transfer) {
         alert("تم رفع الحوالة بنجاح")
@@ -112,11 +121,12 @@ export function BankTransfersView() {
         setIsDialogOpen(false)
         await refreshTransfers()
       } else {
-        alert("فشل رفع الحوالة")
+        console.error("[v0] Transfer returned null")
+        alert("فشل رفع الحوالة - يرجى التحقق من البيانات المدخلة")
       }
     } catch (error) {
       console.error("[v0] Error uploading transfer:", error)
-      alert("حدث خطأ")
+      alert(`حدث خطأ: ${error instanceof Error ? error.message : "فشل غير معروف"}`)
     } finally {
       setIsUploading(false)
     }
