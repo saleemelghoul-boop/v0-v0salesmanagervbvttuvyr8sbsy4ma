@@ -423,7 +423,7 @@ export function ManageBankTransfersView() {
                         }`}
                       >
                         {transfer.status === "pending"
-                          ? "قيد الانتظار"
+                          ? "قيد ��لانتظار"
                           : transfer.status === "approved"
                             ? "مقبولة"
                             : "مرفوضة"}
@@ -551,13 +551,6 @@ export function ManageBankTransfersView() {
                         حذف
                       </Button>
                     </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
                   </div>
                 </div>
               </CardContent>
