@@ -201,6 +201,21 @@ export function AdminDashboard() {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
+                    onClick={() => setActiveTab("reps")}
+                    className={activeTab === "reps" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <Users className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    {t("admin.reps")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setActiveTab("admins")}
+                    className={activeTab === "admins" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    {t("admin.admins")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
                     onClick={() => setActiveTab("advances")}
                     className={activeTab === "advances" ? "bg-primary/10 text-primary" : ""}
                   >

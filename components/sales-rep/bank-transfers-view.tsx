@@ -78,13 +78,8 @@ export function BankTransfersView() {
     e.preventDefault()
 
     if (!user?.id) return
-    if (!formData.customer_id || !formData.bank_name || !formData.amount) {
-      alert("يرجى ملء جميع الحقول المطلوبة")
-      return
-    }
-
-    if (!imagePreview) {
-      alert("يرجى رفع صورة الحوالة")
+    if (!formData.customer_id || !formData.bank_name || !formData.amount || !imagePreview) {
+      alert("يرجى ملء جميع الحقول المطلوبة ورفع صورة الحوالة")
       return
     }
 
