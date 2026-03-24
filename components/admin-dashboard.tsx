@@ -8,7 +8,6 @@ import {
   LogOut,
   Users,
   Package,
-  Star,
   Bell,
   Shield,
   BarChart,
@@ -22,7 +21,6 @@ import {
 } from "lucide-react"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
 import { ManageProductsView } from "@/components/admin/manage-products-view"
-import { ManageFeaturedProductView } from "@/components/admin/manage-featured-product-view"
 import { OrdersManagementView } from "@/components/admin/orders-management-view"
 import { ManageAdminsView } from "@/components/admin/manage-admins-view"
 import { SalesRepsStats } from "@/components/admin/sales-reps-stats"
@@ -45,7 +43,6 @@ import {
 type AdminTab =
   | "reps"
   | "products"
-  | "featured"
   | "orders"
   | "admins"
   | "stats"
@@ -127,9 +124,8 @@ export function AdminDashboard() {
         </div>
       </header>
 
-      {/* Desktop Navigation */}
       <div className="border-b border-border bg-card/50 hidden md:block">
-        <div className="flex h-16 items-center justify-between px-4 md:px-6 max-w-7xl mx-auto">
+        <div className="flex overflow-x-auto max-w-7xl mx-auto">
           <button
             onClick={() => setActiveTab("orders")}
             className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
@@ -221,123 +217,7 @@ export function AdminDashboard() {
                     <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.admins")}
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setActiveTab("featured")}
-                    className={activeTab === "featured" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <Star className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    المنتج المميز
-                  </DropdownMenuItem>
                 </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Mobile Navigation */}
-      <div className="md:hidden border-b border-border bg-card/50">
-        <div className="flex items-center justify-between px-2 py-2 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab("orders")}
-            className={`flex-shrink-0 flex items-center justify-center gap-1 border-b-2 px-3 py-2 text-xs font-semibold transition-all ${
-              activeTab === "orders"
-                ? "border-primary text-primary bg-primary/5"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Bell className="h-4 w-4" strokeWidth={1.5} />
-            <span>{t("admin.orders")}</span>
-          </button>
-          {hasFullPermission && (
-            <>
-              <button
-                onClick={() => setActiveTab("broadcast")}
-                className={`flex-shrink-0 flex items-center justify-center gap-1 border-b-2 px-3 py-2 text-xs font-semibold transition-all ${
-                  activeTab === "broadcast"
-                    ? "border-primary text-primary bg-primary/5"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <MessageSquare className="h-4 w-4" strokeWidth={1.5} />
-                <span>{t("admin.messages")}</span>
-              </button>
-              <button
-                onClick={() => setActiveTab("targets")}
-                className={`flex-shrink-0 flex items-center justify-center gap-1 border-b-2 px-3 py-2 text-xs font-semibold transition-all ${
-                  activeTab === "targets"
-                    ? "border-primary text-primary bg-primary/5"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <TrendingDown className="h-4 w-4" strokeWidth={1.5} />
-                <span>{t("admin.targets")}</span>
-              </button>
-              <button
-                onClick={() => setActiveTab("advances")}
-                className={`flex-shrink-0 flex items-center justify-center gap-1 border-b-2 px-3 py-2 text-xs font-semibold transition-all ${
-                  activeTab === "advances"
-                    ? "border-primary text-primary bg-primary/5"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Wallet className="h-4 w-4" strokeWidth={1.5} />
-                <span>{t("admin.advances")}</span>
-              </button>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className={`flex-shrink-0 flex items-center justify-center gap-1 border-b-2 px-3 py-2 text-xs font-semibold transition-all ${
-                      isManagementTab
-                        ? "border-primary text-primary bg-primary/5"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Settings className="h-4 w-4" strokeWidth={1.5} />
-                    <ChevronDown className="h-3 w-3" strokeWidth={1.5} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" className="w-48">
-                  <DropdownMenuItem
-                    onClick={() => setActiveTab("stats")}
-                    className={activeTab === "stats" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <BarChart className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.stats")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setActiveTab("reps")}
-                    className={activeTab === "reps" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <Users className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.reps")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setActiveTab("products")}
-                    className={activeTab === "products" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <Package className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.products")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setActiveTab("admins")}
-                    className={activeTab === "admins" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.admins")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setActiveTab("featured")}
-                    className={activeTab === "featured" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <Star className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    المنتج المميز
-                  </DropdownMenuItem>
-                  </DropdownMenuContent>
               </DropdownMenu>
             </>
           )}
@@ -352,7 +232,6 @@ export function AdminDashboard() {
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
-        {activeTab === "featured" && hasFullPermission && <ManageFeaturedProductView />}
         {activeTab === "admins" && hasFullPermission && <ManageAdminsView />}
       </main>
 

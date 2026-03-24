@@ -9,7 +9,6 @@ import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun } from "lucide-re
 import { useNotifications } from "@/hooks/use-notifications"
 import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
-import { FeaturedProductDisplay } from "@/components/featured-product-display"
 import { BottomNav } from "@/components/bottom-nav"
 import Image from "next/image"
 
@@ -157,10 +156,6 @@ export function SalesRepDashboard() {
 
       <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">
         <BroadcastMessageDisplay userId={user?.id || ""} />
-
-        <div className="mb-6">
-          <FeaturedProductDisplay />
-        </div>
 
         {user?.id && (
           <Suspense fallback={<LoadingSkeleton />}>

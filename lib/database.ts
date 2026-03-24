@@ -120,17 +120,6 @@ export interface AdvancePayment {
   created_at?: string
 }
 
-export interface FeaturedProduct {
-  id: string
-  product_id: string
-  product_name: string
-  image?: string
-  notes?: string
-  is_active: boolean
-  created_at: string
-  updated_at: string
-}
-
 /* =======================
    Database class
 ======================= */
@@ -1037,80 +1026,6 @@ class Database {
       return true
     } catch (error) {
       console.error("[v0] Error deleting advance payment:", error)
-      return false
-    }
-  }
-
-  /* ---------- Featured Product ---------- */
-  async getFeaturedProduct(): Promise<FeaturedProduct | null> {
-    try {
-      const { data, error } = await supabase
-        .from("featured_product")
-        .select("*")
-        .eq("is_active", true)
-        .single()
-
-      if (error) {
-        console.log("[v0] No active featured product found")
-        return null
-      }
-
-      return data as FeaturedProduct
-    } catch (error) {
-      console.error("[v0] Error fetching featured product:", error)
-      return null
-    }
-  }
-
-  async setFeaturedProduct(productId: string, productName: string, image?: string, notes?: string): Promise<boolean> {
-    try {
-      // First, deactivate any existing featured products
-      await supabase
-        .from("featured_product")
-        .update({ is_active: false })
-        .eq("is_active", true)
-
-      // Then, create or update the new featured product
-      const { error } = await supabase
-        .from("featured_product")
-        .insert([
-          {
-            product_id: productId,
-            product_name: productName,
-            image,
-            notes,
-            is_active: true,
-            updated_at: new Date().toISOString(),
-          },
-        ])
-
-      if (error) {
-        console.error("[v0] Error setting featured product:", error)
-        return false
-      }
-
-      return true
-    } catch (error) {
-      console.error("[v0] Error setting featured product:", error)
-      return false
-    }
-  }
-
-  async clearFeaturedProduct(): Promise<boolean> {
-    try {
-      const { error } = await supabase
-        .from("featured_product")
-        .update({ is_active: false })
-        .eq("is_active", true)
-
-      if (error) {
-        console.error("[v0] Error clearing featured product:", error)
-        return false
-      }
-
-      return true
-    } catch (error) {
-      console.error("[v0] Error clearing featured product:", error)
       return false
     }
   }

@@ -1,5 +1,4 @@
 /** @type {import('next').NextConfig} */
-// Clean config - no experimental options
 const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
