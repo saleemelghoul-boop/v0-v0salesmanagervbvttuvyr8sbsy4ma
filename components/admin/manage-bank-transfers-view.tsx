@@ -556,4 +556,4 @@ export function ManageBankTransfersView() {
 } catch (error) {
   return <div>Error loading transfers</div>;
 }
-} // هذا القوس هو الذي يغلق السطر 14 ويحل المشكلة
+}
