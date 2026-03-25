@@ -411,10 +411,10 @@ export function ManageBankTransfersView() {
                     <div className="flex flex-col items-end gap-3">
                       <span
                         className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ${transfer.status === "pending"
-                            ? "bg-yellow-100 text-yellow-800"
-                            : transfer.status === "approved"
-                              ? "bg-green-100 text-green-800"
-                              : "bg-red-100 text-red-800"
+                          ? "bg-yellow-100 text-yellow-800"
+                          : transfer.status === "approved"
+                            ? "bg-green-100 text-green-800"
+                            : "bg-red-100 text-red-800"
                           }`}
                       >
                         {transfer.status === "pending"
@@ -552,5 +552,8 @@ export function ManageBankTransfersView() {
 </Card>
       ))
     </div>
-  )
+  );
+} catch (error) {
+  return <div>Error loading transfers</div>;
 }
+} // هذا القوس هو الذي يغلق السطر 14 ويحل المشكلة
