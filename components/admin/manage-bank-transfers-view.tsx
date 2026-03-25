@@ -147,7 +147,7 @@ export function ManageBankTransfersView() {
       return
     }
     if (!confirm(`حذف ${selectedIds.size} حوالة؟`)) return
-    
+
     setIsProcessing(true)
     try {
       for (const id of Array.from(selectedIds)) {
@@ -195,9 +195,8 @@ export function ManageBankTransfersView() {
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card
-          className={`cursor-pointer transition-all ${
-            selectedFilter === "all" ? "ring-2 ring-primary" : ""
-          }`}
+          className={`cursor-pointer transition-all ${selectedFilter === "all" ? "ring-2 ring-primary" : ""
+            }`}
           onClick={() => setSelectedFilter("all")}
         >
           <CardContent className="pt-6">
@@ -209,9 +208,8 @@ export function ManageBankTransfersView() {
         </Card>
 
         <Card
-          className={`cursor-pointer transition-all ${
-            selectedFilter === "pending" ? "ring-2 ring-yellow-500" : ""
-          }`}
+          className={`cursor-pointer transition-all ${selectedFilter === "pending" ? "ring-2 ring-yellow-500" : ""
+            }`}
           onClick={() => setSelectedFilter("pending")}
         >
           <CardContent className="pt-6">
@@ -223,9 +221,8 @@ export function ManageBankTransfersView() {
         </Card>
 
         <Card
-          className={`cursor-pointer transition-all ${
-            selectedFilter === "approved" ? "ring-2 ring-green-500" : ""
-          }`}
+          className={`cursor-pointer transition-all ${selectedFilter === "approved" ? "ring-2 ring-green-500" : ""
+            }`}
           onClick={() => setSelectedFilter("approved")}
         >
           <CardContent className="pt-6">
@@ -237,9 +234,8 @@ export function ManageBankTransfersView() {
         </Card>
 
         <Card
-          className={`cursor-pointer transition-all ${
-            selectedFilter === "rejected" ? "ring-2 ring-red-500" : ""
-          }`}
+          className={`cursor-pointer transition-all ${selectedFilter === "rejected" ? "ring-2 ring-red-500" : ""
+            }`}
           onClick={() => setSelectedFilter("rejected")}
         >
           <CardContent className="pt-6">
@@ -329,7 +325,7 @@ export function ManageBankTransfersView() {
               تحديد الكل ({selectedIds.size}/{transfers.length})
             </label>
           </div>
-          
+
           {selectedIds.size > 0 && (
             <>
               <Button
@@ -388,7 +384,7 @@ export function ManageBankTransfersView() {
                       onChange={() => handleSelectTransfer(transfer.id)}
                       className="w-5 h-5 mt-1 cursor-pointer"
                     />
-                    
+
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start gap-4">
                         {/* Sales Rep and Customer Info */}
@@ -414,13 +410,12 @@ export function ManageBankTransfersView() {
                     {/* Status Badge */}
                     <div className="flex flex-col items-end gap-3">
                       <span
-                        className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ${
-                          transfer.status === "pending"
+                        className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ${transfer.status === "pending"
                             ? "bg-yellow-100 text-yellow-800"
                             : transfer.status === "approved"
                               ? "bg-green-100 text-green-800"
                               : "bg-red-100 text-red-800"
-                        }`}
+                          }`}
                       >
                         {transfer.status === "pending"
                           ? "قيد ����لانتظار"
@@ -537,27 +532,25 @@ export function ManageBankTransfersView() {
                               </Button>
                             </div>
                           </DialogContent>
-                          </Dialog>
-                        </>
-                      )}
+                        </Dialog>
+                      </>
+                    )}
 
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        className="flex-1 gap-1"
-                        onClick={() => handleDeleteSingle(transfer.id)}
-                        disabled={isProcessing}
-                      >
-                        حذف
-                      </Button>
-                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="flex-1 gap-1"
+                      onClick={() => handleDeleteSingle(transfer.id)}
+                      disabled={isProcessing}
+                    >
+                      حذف
+                    </Button>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+              </div>
+            </CardContent>
+</Card>
+      ))
     </div>
   )
 }
