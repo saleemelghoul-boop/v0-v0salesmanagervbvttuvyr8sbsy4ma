@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { Button } from "@/components/ui/button"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
-import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun } from "lucide-react"
+import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun, CreditCard } from "lucide-react"
 import { useNotifications } from "@/hooks/use-notifications"
 import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
@@ -18,6 +18,7 @@ const CreateOrderView = lazy(() => import("@/components/sales-rep/create-order-v
 const MyOrdersView = lazy(() => import("@/components/sales-rep/my-orders-view").then(mod => ({ default: mod.MyOrdersView })))
 const NotificationsView = lazy(() => import("@/components/sales-rep/notifications-view").then(mod => ({ default: mod.NotificationsView })))
 const TargetSummaryView = lazy(() => import("@/components/sales-rep/target-summary-view").then(mod => ({ default: mod.TargetSummaryView })))
+const BankTransfersView = lazy(() => import("@/components/sales-rep/bank-transfers-view").then(mod => ({ default: mod.BankTransfersView })))
 
 // Loading skeleton component
 function LoadingSkeleton() {
@@ -29,7 +30,7 @@ function LoadingSkeleton() {
   )
 }
 
-type SalesRepTab = "orders" | "create-order" | "customers" | "notifications"
+type SalesRepTab = "orders" | "create-order" | "customers" | "notifications" | "bank-transfers"
 
 function BrandedFooter() {
   return (
@@ -130,6 +131,7 @@ export function SalesRepDashboard() {
               { id: "create-order", label: t("nav.create"), icon: ShoppingCart },
               { id: "orders", label: t("nav.orders"), icon: Package },
               { id: "customers", label: t("nav.customers"), icon: Users },
+              { id: "bank-transfers", label: "الحوالات", icon: CreditCard },
               { id: "notifications", label: t("nav.notifications"), icon: Bell },
             ].map(({ id, label, icon: Icon }) => (
               <button
@@ -151,6 +153,35 @@ export function SalesRepDashboard() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Mobile Navigation */}
+        <div className="md:hidden flex items-center gap-1 px-2 py-2 border-t border-border bg-card/50 overflow-x-auto">
+          {[
+            { id: "create-order", label: t("nav.create"), icon: ShoppingCart },
+            { id: "orders", label: t("nav.orders"), icon: Package },
+            { id: "customers", label: t("nav.customers"), icon: Users },
+            { id: "bank-transfers", label: "الحوالات", icon: CreditCard },
+            { id: "notifications", label: t("nav.notifications"), icon: Bell },
+          ].map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setActiveTab(id as SalesRepTab)}
+              className={`flex flex-col items-center gap-1 px-3 py-2 text-xs font-semibold border-b-2 transition-all whitespace-nowrap ${
+                activeTab === id
+                  ? "border-primary text-primary bg-primary/5"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <div className="relative">
+                <Icon className="h-4 w-4" strokeWidth={activeTab === id ? 2.5 : 1.5} />
+                {id === "notifications" && unreadCount > 0 && (
+                  <span className="absolute -top-2 -right-2 flex h-4 w-4 rounded-full bg-red-500 text-[9px] font-bold text-white items-center justify-center shadow-lg border border-white dark:border-slate-900" />
+                )}
+              </div>
+              <span className="text-[10px]">{label}</span>
+            </button>
+          ))}
         </div>
       </header>
 
@@ -184,6 +215,12 @@ export function SalesRepDashboard() {
         {activeTab === "notifications" && (
           <Suspense fallback={<LoadingSkeleton />}>
             <NotificationsView />
+          </Suspense>
+        )}
+
+        {activeTab === "bank-transfers" && (
+          <Suspense fallback={<LoadingSkeleton />}>
+            <BankTransfersView />
           </Suspense>
         )}
       </main>

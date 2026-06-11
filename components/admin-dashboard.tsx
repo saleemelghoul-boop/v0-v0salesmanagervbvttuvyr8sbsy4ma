@@ -18,6 +18,8 @@ import {
   Wallet,
   Settings,
   ChevronDown,
+  Star,
+  CreditCard,
 } from "lucide-react"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
 import { ManageProductsView } from "@/components/admin/manage-products-view"
@@ -27,6 +29,7 @@ import { SalesRepsStats } from "@/components/admin/sales-reps-stats"
 import { BroadcastMessage } from "@/components/admin/broadcast-message"
 import { ManageTargetDeductionsView } from "@/components/admin/manage-target-deductions-view"
 import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
+import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
@@ -49,6 +52,7 @@ type AdminTab =
   | "broadcast"
   | "targets"
   | "advances"
+  | "bank_transfers"
   | "management"
 
 function BrandedFooter() {
@@ -162,15 +166,15 @@ export function AdminDashboard() {
                 <span className="hidden sm:inline">{t("admin.targets")}</span>
               </button>
               <button
-                onClick={() => setActiveTab("advances")}
+                onClick={() => setActiveTab("bank_transfers")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
-                  activeTab === "advances"
+                  activeTab === "bank_transfers"
                     ? "border-primary text-primary bg-primary/5"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                 }`}
               >
-                <Wallet className="h-5 w-5" strokeWidth={1.5} />
-                <span className="hidden sm:inline">{t("admin.advances")}</span>
+                <CreditCard className="h-5 w-5" strokeWidth={1.5} />
+                <span className="hidden sm:inline">{language === "ar" ? "الحوالات المصرفية" : "Bank Transfers"}</span>
               </button>
 
               <DropdownMenu>
@@ -204,18 +208,26 @@ export function AdminDashboard() {
                     {t("admin.reps")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("products")}
-                    className={activeTab === "products" ? "bg-primary/10 text-primary" : ""}
-                  >
-                    <Package className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.products")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
                     onClick={() => setActiveTab("admins")}
                     className={activeTab === "admins" ? "bg-primary/10 text-primary" : ""}
                   >
                     <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.admins")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setActiveTab("advances")}
+                    className={activeTab === "advances" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <Wallet className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    السلف
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setActiveTab("bank_transfers")}
+                    className={activeTab === "bank_transfers" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <CreditCard className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    الحوالات المصرفية
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -229,6 +241,7 @@ export function AdminDashboard() {
         {activeTab === "broadcast" && hasFullPermission && <BroadcastMessage />}
         {activeTab === "targets" && hasFullPermission && <ManageTargetDeductionsView />}
         {activeTab === "advances" && hasFullPermission && <ManageAdvancesView />}
+        {activeTab === "bank_transfers" && hasFullPermission && <ManageBankTransfersView />}
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
