@@ -325,6 +325,7 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
         </Button>
       </div>
 
+      {!showDraftsOnly && (
       <div className="flex gap-2 mb-4">
         <button
           onClick={() => setActiveTab("new")}
@@ -348,6 +349,7 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
           المسودات المحفوظة ({savedDrafts.length})
         </button>
       </div>
+      )}
 
       {activeTab === "drafts" && (
         <Card>
