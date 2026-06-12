@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/lib/auth-context"
-import { db, type Customer } from "@/lib/database"
+import { db, type Customer, type Order } from "@/lib/database"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check } from "lucide-react"
+import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check, FileText } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { useLanguage } from "@/lib/language-context"
 import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
@@ -27,6 +27,8 @@ export function CreateOrderView() {
   const [draftItems, setDraftItems] = useState<Array<{ productId: string; quantity: number }>>([])
   const [productIdInput, setProductIdInput] = useState("")
   const [quantityInput, setQuantityInput] = useState("1")
+  const [savedDrafts, setSavedDrafts] = useState<Order[]>([])
+  const [activeTab, setActiveTab] = useState<"new" | "drafts">("new")
 
   useEffect(() => {
     if (!user?.id) {
@@ -53,6 +55,11 @@ export function CreateOrderView() {
       const allCustomers = await db.getCustomers()
       const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user.id)
       setCustomers(myCustomers)
+
+      // Load saved drafts for this sales rep
+      const allOrders = await db.getOrders()
+      const myDrafts = allOrders.filter((o) => o.sales_rep_id === user.id && o.status === "draft")
+      setSavedDrafts(myDrafts)
     } catch (error) {
       console.error("[v0] Error loading data:", error)
     } finally {
@@ -318,6 +325,75 @@ export function CreateOrderView() {
         </Button>
       </div>
 
+      <div className="flex gap-2 border-b">
+        <button
+          onClick={() => setActiveTab("new")}
+          className={`px-4 py-2 font-medium text-sm transition-colors ${
+            activeTab === "new"
+              ? "border-b-2 border-blue-600 text-blue-600"
+              : "text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          طلبية جديدة
+        </button>
+        <button
+          onClick={() => setActiveTab("drafts")}
+          className={`px-4 py-2 font-medium text-sm transition-colors flex items-center gap-1 ${
+            activeTab === "drafts"
+              ? "border-b-2 border-blue-600 text-blue-600"
+              : "text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          المسودات المحفوظة ({savedDrafts.length})
+        </button>
+      </div>
+
+      {activeTab === "drafts" && (
+        <Card>
+          <CardContent className="p-4">
+            {savedDrafts.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-8">لا توجد مسودات محفوظة</p>
+            ) : (
+              <div className="space-y-3">
+                {savedDrafts.map((draft) => (
+                  <div key={draft.id} className="p-3 border rounded-lg hover:bg-gray-50 cursor-pointer transition-colors">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{draft.customer_name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(draft.created_at).toLocaleString("ar-SA")}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSelectedCustomerId(draft.customer_id)
+                          setTextOrder(draft.text_order || "")
+                          if (draft.images) {
+                            try {
+                              setAttachedImages(typeof draft.images === "string" ? JSON.parse(draft.images) : draft.images)
+                            } catch (e) {
+                              console.error("[v0] Error parsing draft images:", e)
+                            }
+                          }
+                          setActiveTab("new")
+                        }}
+                      >
+                        فتح
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === "new" && (
+        <div className="space-y-4">
+
       <Card>
         <CardContent className="p-4">
           <div className="space-y-3">
@@ -472,11 +548,19 @@ export function CreateOrderView() {
               <div className="grid grid-cols-3 gap-3">
                 {attachedImages.map((img, index) => (
                   <div key={index} className="relative group">
-                    <img
-                      src={img || "/placeholder.svg"}
-                      alt={`${t("createOrderView.image")} ${index + 1}`}
-                      className="h-24 w-full rounded-lg border-2 border-yellow-200 object-cover"
-                    />
+                    <div className="h-24 w-full bg-gray-200 rounded-lg border-2 border-yellow-200 overflow-hidden">
+                      {img && img.startsWith("data:") ? (
+                        <img
+                          src={img}
+                          alt={`صورة ${index + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="h-full w-full flex items-center justify-center bg-gray-300">
+                          <span className="text-xs text-gray-600">صورة</span>
+                        </div>
+                      )}
+                    </div>
                     <Button
                       type="button"
                       size="icon"
@@ -507,6 +591,8 @@ export function CreateOrderView() {
           {submitting ? t("createOrderView.sending") : t("createOrderView.sendToManager")}
         </Button>
       </div>
+        </div>
+      )}
     </div>
   )
 }
