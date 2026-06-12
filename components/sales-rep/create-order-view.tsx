@@ -43,6 +43,29 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
     loadData()
   }, [user?.id])
 
+  // Listen for localStorage changes to update drafts count
+  useEffect(() => {
+    if (!user?.id) return
+    
+    const draftsKey = `drafts_${user.id}`
+    const updateDrafts = () => {
+      const storedDrafts = localStorage.getItem(draftsKey)
+      if (storedDrafts) {
+        try {
+          const drafts = JSON.parse(storedDrafts)
+          setSavedDrafts(drafts)
+        } catch (e) {
+          console.error("[v0] Error parsing drafts:", e)
+        }
+      }
+    }
+
+    // Check for updates every 500ms
+    const interval = setInterval(updateDrafts, 500)
+    
+    return () => clearInterval(interval)
+  }, [user?.id])
+
   const loadData = async () => {
     if (!user?.id) {
       console.log("[v0] Cannot load data: user ID not available")
@@ -56,10 +79,20 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
       const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user.id)
       setCustomers(myCustomers)
 
-      // Load saved drafts for this sales rep
-      const allOrders = await db.getOrders()
-      const myDrafts = allOrders.filter((o) => o.sales_rep_id === user.id && o.status === "draft")
-      setSavedDrafts(myDrafts)
+      // Load saved drafts from localStorage for this sales rep
+      const draftsKey = `drafts_${user.id}`
+      const storedDrafts = localStorage.getItem(draftsKey)
+      if (storedDrafts) {
+        try {
+          const drafts = JSON.parse(storedDrafts)
+          setSavedDrafts(drafts)
+        } catch (e) {
+          console.error("[v0] Error parsing stored drafts:", e)
+          setSavedDrafts([])
+        }
+      } else {
+        setSavedDrafts([])
+      }
     } catch (error) {
       console.error("[v0] Error loading data:", error)
     } finally {
@@ -168,7 +201,7 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
     setDraftItems(draftItems.filter(item => item.productId !== productId))
   }
 
-  const handleSaveDraft = async () => {
+  const handleSaveDraft = () => {
     if (!user?.id) {
       alert("خطأ: لم يتم تحميل بيانات المستخدم بعد")
       return
@@ -182,34 +215,46 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
     try {
       const customer = customers.find((c) => c.id === selectedCustomerId)
 
-      console.log("[v0] Saving draft order for sales rep:", user.id)
+      console.log("[v0] Saving draft to localStorage for sales rep:", user.id)
 
-      const newOrder = await db.addOrder({
+      // Create draft object
+      const newDraft = {
+        id: `draft_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         sales_rep_id: user.id,
         customer_id: selectedCustomerId || "",
         customer_name: customer?.name || "",
-        status: "draft",
+        status: "draft" as const,
         total: 0,
         text_order: textOrder.trim() || undefined,
         images: attachedImages.length > 0 ? attachedImages : undefined,
-      })
+        items: draftItems.length > 0 ? draftItems : undefined,
+        created_at: new Date().toISOString(),
+      }
 
-      // Save order items
-      if (draftItems.length > 0) {
-        for (const item of draftItems) {
-          try {
-            await db.addOrderItem({
-              order_id: newOrder.id,
-              product_name: item.productId,
-              quantity: item.quantity,
-              price: 0,
-            })
-          } catch (itemError) {
-            console.error("[v0] Error adding order item:", itemError)
-          }
+      // Get existing drafts from localStorage
+      const draftsKey = `drafts_${user.id}`
+      const storedDrafts = localStorage.getItem(draftsKey)
+      let allDrafts = []
+      
+      if (storedDrafts) {
+        try {
+          allDrafts = JSON.parse(storedDrafts)
+        } catch (e) {
+          console.error("[v0] Error parsing stored drafts:", e)
+          allDrafts = []
         }
       }
 
+      // Add new draft
+      allDrafts.push(newDraft)
+
+      // Save back to localStorage
+      localStorage.setItem(draftsKey, JSON.stringify(allDrafts))
+
+      // Update state immediately
+      setSavedDrafts(allDrafts)
+
+      // Clear form
       setSelectedCustomerId("")
       setAttachedImages([])
       setTextOrder("")
@@ -244,7 +289,7 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
     try {
       const customer = customers.find((c) => c.id === selectedCustomerId)
 
-      console.log("[v0] Sending order for sales rep:", user.id, "with", draftItems.length, "items")
+      console.log("[v0] Sending order from localStorage for sales rep:", user.id, "with", draftItems.length, "items")
 
       const newOrder = await db.addOrder({
         sales_rep_id: user.id,
