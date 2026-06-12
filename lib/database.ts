@@ -427,6 +427,26 @@ class Database {
     }))
   }
 
+  async addOrderItem(item: Partial<OrderItem>): Promise<OrderItem | null> {
+    try {
+      const { data, error } = await supabase
+        .from("order_items")
+        .insert(item)
+        .select("id, order_id, product_name, quantity, price")
+        .single()
+
+      if (error) {
+        console.error("[v0] Error adding order item:", error)
+        return null
+      }
+
+      return data as OrderItem
+    } catch (error) {
+      console.error("[v0] Exception adding order item:", error)
+      return null
+    }
+  }
+
   /* ---------- Notifications ---------- */
   async getNotifications(options?: {
     userId?: string
