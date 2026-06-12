@@ -1,7 +1,10 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+}
  
 :root {
   --background: oklch(0.98 0.01 0);
