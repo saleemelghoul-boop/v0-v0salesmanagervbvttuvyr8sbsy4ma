@@ -326,32 +326,32 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
       </div>
 
       {!showDraftsOnly && (
-      <div className="flex gap-2 mb-4">
-        <button
-          onClick={() => setActiveTab("new")}
-          className={`px-4 py-2 font-medium text-sm transition-colors ${
-            activeTab === "new"
-              ? "border-b-2 border-blue-600 text-blue-600"
-              : "text-gray-600 hover:text-gray-900"
-          }`}
-        >
-          طلبية جديدة
-        </button>
-        <button
-          onClick={() => setActiveTab("drafts")}
-          className={`px-4 py-2 font-medium text-sm transition-colors flex items-center gap-1 ${
-            activeTab === "drafts"
-              ? "border-b-2 border-blue-600 text-blue-600"
-              : "text-gray-600 hover:text-gray-900"
-          }`}
-        >
-          <FileText className="h-4 w-4" />
-          المسودات المحفوظة ({savedDrafts.length})
-        </button>
-      </div>
+        <div className="flex gap-2 mb-4">
+          <button
+            onClick={() => setActiveTab("new")}
+            className={`px-4 py-2 font-medium text-sm transition-colors ${
+              activeTab === "new"
+                ? "border-b-2 border-blue-600 text-blue-600"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            طلبية جديدة
+          </button>
+          <button
+            onClick={() => setActiveTab("drafts")}
+            className={`px-4 py-2 font-medium text-sm transition-colors flex items-center gap-1 ${
+              activeTab === "drafts"
+                ? "border-b-2 border-blue-600 text-blue-600"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            المسودات المحفوظة ({savedDrafts.length})
+          </button>
+        </div>
       )}
 
-      {activeTab === "drafts" && (
+      {(activeTab === "drafts" || showDraftsOnly) && (
         <Card>
           <CardContent className="p-4">
             {savedDrafts.length === 0 ? (
@@ -393,7 +393,7 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
         </Card>
       )}
 
-      {activeTab === "new" && (
+      {activeTab === "new" && !showDraftsOnly && (
         <div className="space-y-4">
 
       <Card>
