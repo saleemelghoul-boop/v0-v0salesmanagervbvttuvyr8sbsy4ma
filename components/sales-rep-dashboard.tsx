@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { Button } from "@/components/ui/button"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
-import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun } from "lucide-react"
+import { LogOut, Users, ShoppingCart, Package, Bell, Moon, Sun, FileText } from "lucide-react"
 import { ManageCustomersView } from "@/components/sales-rep/manage-customers-view"
 import { CreateOrderView } from "@/components/sales-rep/create-order-view"
 import { MyOrdersView } from "@/components/sales-rep/my-orders-view"
@@ -17,7 +17,7 @@ import { TargetSummaryView } from "@/components/sales-rep/target-summary-view"
 import { BottomNav } from "@/components/bottom-nav"
 import Image from "next/image"
 
-type SalesRepTab = "orders" | "create-order" | "customers" | "notifications"
+type SalesRepTab = "orders" | "create-order" | "customers" | "notifications" | "drafts"
 
 function BrandedFooter() {
   return (
@@ -116,6 +116,7 @@ export function SalesRepDashboard() {
           <div className="flex gap-1 overflow-x-auto max-w-full">
             {[
               { id: "create-order", label: t("nav.create"), icon: ShoppingCart },
+              { id: "drafts", label: "المسودات", icon: FileText },
               { id: "orders", label: t("nav.orders"), icon: Package },
               { id: "customers", label: t("nav.customers"), icon: Users },
               { id: "notifications", label: t("nav.notifications"), icon: Bell },
@@ -148,6 +149,7 @@ export function SalesRepDashboard() {
         {user?.id && <TargetSummaryView userId={user.id} />}
 
         {activeTab === "create-order" && <CreateOrderView />}
+        {activeTab === "drafts" && <CreateOrderView showDraftsOnly={true} />}
 
         {activeTab === "orders" && <MyOrdersView />}
         {activeTab === "customers" && <ManageCustomersView />}

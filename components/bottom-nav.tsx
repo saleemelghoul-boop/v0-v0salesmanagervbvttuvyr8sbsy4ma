@@ -1,6 +1,6 @@
 "use client"
 
-import { Users, Package, ShoppingCart, Bell, TrendingDown, MessageSquare, Settings, Wallet } from "lucide-react"
+import { Users, Package, ShoppingCart, Bell, TrendingDown, MessageSquare, Settings, Wallet, FileText } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/lib/language-context"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -15,7 +15,7 @@ type AdminTab =
   | "admins"
   | "advances"
   | "management"
-type SalesRepTab = "orders" | "create-order" | "customers" | "notifications"
+type SalesRepTab = "orders" | "create-order" | "customers" | "notifications" | "drafts"
 
 interface BottomNavProps {
   activeTab: string
@@ -52,6 +52,7 @@ export function BottomNav({
 
   const salesRepTabs = [
     { id: "create-order", label: t("salesRep.newOrder"), icon: ShoppingCart },
+    { id: "drafts", label: language === "ar" ? "المسودات" : "Drafts", icon: FileText },
     { id: "orders", label: t("salesRep.myOrders"), icon: Package },
     { id: "customers", label: t("salesRep.customers"), icon: Users },
     { id: "notifications", label: t("salesRep.notifications"), icon: Bell, badge: unreadNotifications },

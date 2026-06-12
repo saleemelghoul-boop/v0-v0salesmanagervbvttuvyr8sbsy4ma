@@ -13,7 +13,7 @@ import { useLanguage } from "@/lib/language-context"
 import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
 import { CustomerSearch } from "@/components/customer-search"
 
-export function CreateOrderView() {
+export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean } = {}) {
   const { user } = useAuth()
   const { t, language } = useLanguage()
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -28,7 +28,7 @@ export function CreateOrderView() {
   const [productIdInput, setProductIdInput] = useState("")
   const [quantityInput, setQuantityInput] = useState("1")
   const [savedDrafts, setSavedDrafts] = useState<Order[]>([])
-  const [activeTab, setActiveTab] = useState<"new" | "drafts">("new")
+  const [activeTab, setActiveTab] = useState<"new" | "drafts">(showDraftsOnly ? "drafts" : "new")
 
   useEffect(() => {
     if (!user?.id) {
@@ -325,7 +325,7 @@ export function CreateOrderView() {
         </Button>
       </div>
 
-      <div className="flex gap-2 border-b">
+      <div className="flex gap-2 mb-4">
         <button
           onClick={() => setActiveTab("new")}
           className={`px-4 py-2 font-medium text-sm transition-colors ${
@@ -581,14 +581,23 @@ export function CreateOrderView() {
         </CardContent>
       </Card>
 
-      <div className="flex gap-3">
-        <Button onClick={handleSaveDraft} variant="outline" className="flex-1 bg-transparent" disabled={submitting}>
+      <div className="flex gap-3 pt-4">
+        <Button 
+          onClick={handleSaveDraft} 
+          variant="outline" 
+          className="flex-1 bg-blue-50 border-blue-300 hover:bg-blue-100" 
+          disabled={submitting}
+        >
           <Save className="ml-2 h-4 w-4" />
-          {t("createOrderView.saveDraft")}
+          حفظ كمسودة
         </Button>
-        <Button onClick={handleSendToManager} className="flex-1" disabled={submitting}>
+        <Button 
+          onClick={handleSendToManager} 
+          className="flex-1 bg-green-600 hover:bg-green-700" 
+          disabled={submitting}
+        >
           <Send className="ml-2 h-4 w-4" />
-          {submitting ? t("createOrderView.sending") : t("createOrderView.sendToManager")}
+          {submitting ? "جاري الإرسال..." : "إرسال للمدير"}
         </Button>
       </div>
         </div>
