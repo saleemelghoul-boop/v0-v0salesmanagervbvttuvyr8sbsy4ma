@@ -43,25 +43,34 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
     loadData()
   }, [user?.id])
 
-  // Listen for localStorage changes to update drafts count
+  // Listen for localStorage changes to update drafts count and content
   useEffect(() => {
     if (!user?.id) return
     
     const draftsKey = `drafts_${user.id}`
+    
     const updateDrafts = () => {
       const storedDrafts = localStorage.getItem(draftsKey)
+      console.log("[v0] Checking localStorage for drafts:", draftsKey)
       if (storedDrafts) {
         try {
           const drafts = JSON.parse(storedDrafts)
+          console.log("[v0] Found", drafts.length, "drafts in localStorage")
           setSavedDrafts(drafts)
         } catch (e) {
           console.error("[v0] Error parsing drafts:", e)
         }
+      } else {
+        console.log("[v0] No drafts found in localStorage")
+        setSavedDrafts([])
       }
     }
 
-    // Check for updates every 500ms
-    const interval = setInterval(updateDrafts, 500)
+    // Check immediately
+    updateDrafts()
+    
+    // Check for updates every 300ms for real-time sync
+    const interval = setInterval(updateDrafts, 300)
     
     return () => clearInterval(interval)
   }, [user?.id])
@@ -417,6 +426,9 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
                         onClick={() => {
                           setSelectedCustomerId(draft.customer_id)
                           setTextOrder(draft.text_order || "")
+                          if (draft.items && Array.isArray(draft.items)) {
+                            setDraftItems(draft.items)
+                          }
                           if (draft.images) {
                             try {
                               setAttachedImages(typeof draft.images === "string" ? JSON.parse(draft.images) : draft.images)
