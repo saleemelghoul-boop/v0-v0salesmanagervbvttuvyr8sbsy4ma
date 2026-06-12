@@ -34,6 +34,8 @@ export interface OrderItem {
   product_name: string
   quantity: number
   price: number
+  sku?: string
+  group?: string
 }
 
 export interface Notification {
@@ -493,17 +495,27 @@ class Database {
     try {
       console.log("[v0] Attempting to add order item:", item)
       
-      // Don't send price if it's 0 or undefined - it may not exist in schema
-      const itemToInsert = {
+      // Include optional fields if provided
+      const itemToInsert: any = {
         order_id: item.order_id,
         product_name: item.product_name,
         quantity: item.quantity,
       }
       
+      // Add optional fields if they exist
+      if (item.sku) itemToInsert.sku = item.sku
+      if (item.group) itemToInsert.group = item.group
+      if (item.price !== undefined) itemToInsert.price = item.price
+      
+      const selectFields = ["id", "order_id", "product_name", "quantity"]
+      if (item.sku) selectFields.push("sku")
+      if (item.group) selectFields.push("group")
+      if (item.price !== undefined) selectFields.push("price")
+      
       const { data, error } = await supabase
         .from("order_items")
         .insert(itemToInsert)
-        .select("id, order_id, product_name, quantity")
+        .select(selectFields.join(", "))
         .single()
 
       if (error) {
