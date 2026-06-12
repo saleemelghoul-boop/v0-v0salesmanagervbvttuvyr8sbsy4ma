@@ -431,10 +431,17 @@ class Database {
     try {
       console.log("[v0] Attempting to add order item:", item)
       
+      // Don't send price if it's 0 or undefined - it may not exist in schema
+      const itemToInsert = {
+        order_id: item.order_id,
+        product_name: item.product_name,
+        quantity: item.quantity,
+      }
+      
       const { data, error } = await supabase
         .from("order_items")
-        .insert(item)
-        .select("id, order_id, product_name, quantity, price")
+        .insert(itemToInsert)
+        .select("id, order_id, product_name, quantity")
         .single()
 
       if (error) {

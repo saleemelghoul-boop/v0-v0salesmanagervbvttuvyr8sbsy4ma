@@ -1,9 +1,20 @@
 import { createClient } from "@supabase/supabase-js"
 
-const supabaseUrl = "https://pgsnemlkhlhhtduxtrzi.supabase.co"
-const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBnc25lbWxraGxoaHRkdXh0cnppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgwMzMwMzAsImV4cCI6MjA4MzYwOTAzMH0._IgyB9Nq71rfRMAeSXVt4iqPf7z7d3uMA20WvzhoPC0"
+// Read from environment variables
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+// Validate only at runtime, not during build
+export const getSupabaseClient = () => {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error(
+      "Missing Supabase environment variables. Please add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to your environment."
+    )
+  }
+  return supabase
+}
+
+export const supabase = createClient(supabaseUrl || "https://placeholder.supabase.co", supabaseAnonKey || "placeholder", {
   global: {
     headers: {
       "x-client-info": "sales-manager-app",
