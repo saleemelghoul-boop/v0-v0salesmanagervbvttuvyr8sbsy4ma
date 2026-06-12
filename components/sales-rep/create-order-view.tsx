@@ -24,6 +24,9 @@ export function CreateOrderView() {
   const [textOrder, setTextOrder] = useState("")
   const [compressing, setCompressing] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState({ completed: 0, total: 0 })
+  const [draftItems, setDraftItems] = useState<Array<{ productId: string; quantity: number }>>([])
+  const [productIdInput, setProductIdInput] = useState("")
+  const [quantityInput, setQuantityInput] = useState("1")
 
   useEffect(() => {
     const preSelectedId = sessionStorage.getItem("selectedCustomerId")
