@@ -40,44 +40,79 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
     
     setLoading(true)
     try {
+      // Load customers
       const allCustomers = await db.getCustomers()
       const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user.id)
       setCustomers(myCustomers)
+      console.log("[v0] Loaded", myCustomers.length, "customers for sales rep")
 
-      console.log("[v0] === Loading drafts for sales rep:", user.id, "===")
+      console.log("[v0] === LOADING DRAFTS FOR SALES REP ===")
+      console.log("[v0] Sales Rep ID:", user.id)
       
-      // Fetch drafts from Supabase that were created by manager and assigned to this sales rep
-      const allOrders = await db.getOrders({ status: "draft" })
-      const myDrafts = allOrders.filter((o) => o.sales_rep_id === user.id)
-      
-      console.log("[v0] Found", myDrafts.length, "drafts from Supabase for this sales rep")
-      
-      // Also try to load from localStorage (for locally created drafts)
-      const draftsKey = `drafts_${user.id}`
-      const storedDrafts = localStorage.getItem(draftsKey)
-      let localDrafts: Order[] = []
-      
-      if (storedDrafts) {
-        try {
-          localDrafts = JSON.parse(storedDrafts)
-          console.log("[v0] Found", localDrafts.length, "drafts in localStorage")
-        } catch (e) {
-          console.error("[v0] Error parsing stored drafts:", e)
+      // Try primary method: fetch drafts assigned to this specific sales rep
+      let supabaseDrafts: Order[] = []
+      try {
+        supabaseDrafts = await db.getDraftsForSalesRep(user.id)
+        console.log("[v0] Primary method returned:", supabaseDrafts.length, "drafts")
+      } catch (err) {
+        console.error("[v0] Primary method failed:", err)
+        
+        // Fallback 1: Try fetching all drafts to see what's in the database
+        console.log("[v0] Trying fallback: fetching ALL drafts to inspect")
+        const allDrafts = await db.getAllDrafts()
+        console.log("[v0] Total drafts in database:", allDrafts.length)
+        
+        if (allDrafts.length > 0) {
+          console.log("[v0] All drafts sample:", JSON.stringify(allDrafts.slice(0, 3), null, 2))
+          // Filter for this sales rep
+          supabaseDrafts = allDrafts.filter((d) => d.sales_rep_id === user.id)
+          console.log("[v0] After filtering for this rep:", supabaseDrafts.length)
         }
       }
       
-      // Combine Supabase drafts + local drafts, removing duplicates
-      const combinedDrafts = [...myDrafts]
-      for (const localDraft of localDrafts) {
-        if (!combinedDrafts.find((d) => d.id === localDraft.id)) {
-          combinedDrafts.push(localDraft)
+      // Load locally stored drafts (created by this rep on this device)
+      const draftsKey = `drafts_${user.id}`
+      let localDrafts: Order[] = []
+      
+      try {
+        const storedDrafts = localStorage.getItem(draftsKey)
+        if (storedDrafts) {
+          localDrafts = JSON.parse(storedDrafts)
+          console.log("[v0] Loaded", localDrafts.length, "drafts from localStorage")
+        }
+      } catch (e) {
+        console.error("[v0] Error reading localStorage:", e)
+      }
+      
+      // Combine both sources, removing duplicates
+      const combinedDrafts: Order[] = []
+      const seenIds = new Set<string>()
+      
+      // Add Supabase drafts first
+      for (const draft of supabaseDrafts) {
+        if (draft.id && !seenIds.has(draft.id)) {
+          combinedDrafts.push(draft)
+          seenIds.add(draft.id)
+        }
+      }
+      
+      // Add local drafts if not already present
+      for (const draft of localDrafts) {
+        if (draft.id && !seenIds.has(draft.id)) {
+          combinedDrafts.push(draft)
+          seenIds.add(draft.id)
         }
       }
       
       setSavedDrafts(combinedDrafts)
-      console.log("[v0] Total drafts available:", combinedDrafts.length)
+      console.log("[v0] === DRAFTS LOADED COMPLETE ===")
+      console.log("[v0] Final draft count:", combinedDrafts.length)
+      if (combinedDrafts.length > 0) {
+        console.log("[v0] Drafts:", combinedDrafts.map((d) => ({ id: d.id, customer: d.customer_name, status: d.status })))
+      }
     } catch (error) {
-      console.error("[v0] Error loading data:", error)
+      console.error("[v0] Unexpected error loading data:", error)
+      setSavedDrafts([])
     } finally {
       setLoading(false)
     }

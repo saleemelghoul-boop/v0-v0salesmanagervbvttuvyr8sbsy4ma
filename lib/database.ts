@@ -328,6 +328,68 @@ class Database {
     return data as Order | null
   }
 
+  // Robust function to fetch drafts assigned to a specific sales rep
+  // This handles edge cases, empty results, and provides detailed logging
+  async getDraftsForSalesRep(salesRepId: string): Promise<Order[]> {
+    if (!salesRepId) {
+      console.warn("[v0] getDraftsForSalesRep called with empty salesRepId")
+      return []
+    }
+
+    try {
+      console.log(`[v0] Fetching drafts from 'orders' table for sales_rep_id: ${salesRepId}`)
+
+      // Direct query to orders table for drafts assigned to this sales rep
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id, sales_rep_id, customer_name, customer_id, status, total, text_order, images, created_at")
+        .eq("sales_rep_id", salesRepId)
+        .eq("status", "draft")
+        .order("created_at", { ascending: false })
+
+      if (error) {
+        console.error(`[v0] Supabase error fetching drafts:`, error.message, error.code)
+        console.error(`[v0] Full error:`, JSON.stringify(error))
+        return []
+      }
+
+      console.log(`[v0] Successfully fetched ${data?.length || 0} drafts from Supabase for sales rep ${salesRepId}`)
+      
+      if (data && data.length > 0) {
+        console.log(`[v0] Draft details:`, JSON.stringify(data, null, 2))
+      }
+
+      return (data as Order[]) || []
+    } catch (exception) {
+      console.error(`[v0] Exception in getDraftsForSalesRep:`, exception)
+      return []
+    }
+  }
+
+  // Fallback: Get ALL drafts from orders table (for testing/debugging if assignment is unclear)
+  async getAllDrafts(): Promise<Order[]> {
+    try {
+      console.log("[v0] Fetching ALL drafts from orders table (no sales rep filter)")
+
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id, sales_rep_id, customer_name, customer_id, status, total, text_order, images, created_at")
+        .eq("status", "draft")
+        .order("created_at", { ascending: false })
+
+      if (error) {
+        console.error("[v0] Error fetching all drafts:", error.message)
+        return []
+      }
+
+      console.log(`[v0] Found ${data?.length || 0} total drafts in database`)
+      return (data as Order[]) || []
+    } catch (exception) {
+      console.error("[v0] Exception in getAllDrafts:", exception)
+      return []
+    }
+  }
+
   // Server-side paginated orders for sales rep - fetches only their orders
   async getSalesRepOrdersPaginated(options: {
     salesRepId: string
