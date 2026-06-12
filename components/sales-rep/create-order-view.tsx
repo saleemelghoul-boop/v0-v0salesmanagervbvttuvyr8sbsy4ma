@@ -29,6 +29,10 @@ export function CreateOrderView() {
   const [quantityInput, setQuantityInput] = useState("1")
 
   useEffect(() => {
+    if (!user?.id) {
+      console.log("[v0] Waiting for auth context...")
+      return
+    }
     const preSelectedId = sessionStorage.getItem("selectedCustomerId")
     if (preSelectedId) {
       setSelectedCustomerId(preSelectedId)
@@ -38,13 +42,19 @@ export function CreateOrderView() {
   }, [user?.id])
 
   const loadData = async () => {
+    if (!user?.id) {
+      console.log("[v0] Cannot load data: user ID not available")
+      setLoading(false)
+      return
+    }
+    
     setLoading(true)
     try {
       const allCustomers = await db.getCustomers()
-      const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user?.id)
+      const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user.id)
       setCustomers(myCustomers)
     } catch (error) {
-      console.error("Error loading data:", error)
+      console.error("[v0] Error loading data:", error)
     } finally {
       setLoading(false)
     }
@@ -120,44 +130,106 @@ export function CreateOrderView() {
     setAttachedImages(attachedImages.filter((_, i) => i !== index))
   }
 
+  const addDraftItem = () => {
+    if (!productIdInput.trim()) {
+      alert("الرجاء إدخال رقم الصنف")
+      return
+    }
+
+    const quantity = parseInt(quantityInput) || 1
+    if (quantity < 1) {
+      alert("الكمية يجب أن تكون 1 أو أكثر")
+      return
+    }
+
+    const existingItem = draftItems.find(item => item.productId === productIdInput.trim())
+    if (existingItem) {
+      setDraftItems(draftItems.map(item =>
+        item.productId === productIdInput.trim()
+          ? { ...item, quantity: item.quantity + quantity }
+          : item
+      ))
+    } else {
+      setDraftItems([...draftItems, { productId: productIdInput.trim(), quantity }])
+    }
+
+    setProductIdInput("")
+    setQuantityInput("1")
+  }
+
+  const removeDraftItem = (productId: string) => {
+    setDraftItems(draftItems.filter(item => item.productId !== productId))
+  }
+
   const handleSaveDraft = async () => {
-    if (!selectedCustomerId && attachedImages.length === 0 && !textOrder.trim()) {
-      alert("الرجاء اختيار العميل أو إضافة صور أو كتابة نص الطلبية")
+    if (!user?.id) {
+      alert("خطأ: لم يتم تحميل بيانات المستخدم بعد")
+      return
+    }
+
+    if (!selectedCustomerId && attachedImages.length === 0 && !textOrder.trim() && draftItems.length === 0) {
+      alert("الرجاء اختيار العميل أو إضافة صور أو كتابة نص الطلبية أو إضافة أصناف")
       return
     }
 
     try {
       const customer = customers.find((c) => c.id === selectedCustomerId)
 
-      await db.addOrder({
-        sales_rep_id: user!.id,
+      console.log("[v0] Saving draft order for sales rep:", user.id)
+
+      const newOrder = await db.addOrder({
+        sales_rep_id: user.id,
         customer_id: selectedCustomerId || "",
         customer_name: customer?.name || "",
         status: "draft",
         total: 0,
         text_order: textOrder.trim() || undefined,
-        images: attachedImages,
+        images: attachedImages.length > 0 ? attachedImages : undefined,
       })
+
+      // Save order items
+      if (draftItems.length > 0) {
+        for (const item of draftItems) {
+          try {
+            await db.addOrderItem({
+              order_id: newOrder.id,
+              product_name: item.productId,
+              quantity: item.quantity,
+              price: 0,
+            })
+          } catch (itemError) {
+            console.error("[v0] Error adding order item:", itemError)
+          }
+        }
+      }
 
       setSelectedCustomerId("")
       setAttachedImages([])
       setTextOrder("")
+      setDraftItems([])
+      setProductIdInput("")
+      setQuantityInput("1")
 
       alert("تم حفظ الطلبية كمسودة ✅")
     } catch (error) {
-      console.error("Error saving draft:", error)
+      console.error("[v0] Error saving draft:", error)
       alert("حدث خطأ أثناء حفظ المسودة")
     }
   }
 
   const handleSendToManager = async () => {
-    if (attachedImages.length === 0 && !textOrder.trim()) {
-      alert("⚠️ الرجاء إضافة صور أو كتابة نص الطلبية")
+    if (!user?.id) {
+      alert("خطأ: لم يتم تحميل بيانات المستخدم بعد")
+      return
+    }
+
+    if (attachedImages.length === 0 && !textOrder.trim() && draftItems.length === 0) {
+      alert("الرجاء إضافة صور أو كتابة نص الطلبية أو إضافة أصناف")
       return
     }
 
     if (!selectedCustomerId) {
-      alert("⚠️ الرجاء اختيار العميل")
+      alert("الرجاء اختيار العميل")
       return
     }
 
@@ -165,15 +237,33 @@ export function CreateOrderView() {
     try {
       const customer = customers.find((c) => c.id === selectedCustomerId)
 
+      console.log("[v0] Sending order for sales rep:", user.id, "with", draftItems.length, "items")
+
       const newOrder = await db.addOrder({
-        sales_rep_id: user!.id,
+        sales_rep_id: user.id,
         customer_id: selectedCustomerId,
         customer_name: customer?.name || "طلبية",
         status: "pending",
         total: 0,
         text_order: textOrder.trim() || undefined,
-        images: attachedImages,
+        images: attachedImages.length > 0 ? attachedImages : undefined,
       })
+
+      // Save order items
+      if (draftItems.length > 0) {
+        for (const item of draftItems) {
+          try {
+            await db.addOrderItem({
+              order_id: newOrder.id,
+              product_name: item.productId,
+              quantity: item.quantity,
+              price: 0,
+            })
+          } catch (itemError) {
+            console.error("[v0] Error adding order item:", itemError)
+          }
+        }
+      }
 
       const users = await db.getUsers()
       const admins = users.filter((u) => u.role === "admin")
@@ -181,7 +271,7 @@ export function CreateOrderView() {
       for (const admin of admins) {
         await db.addNotification({
           user_id: admin.id,
-          message: `طلبية جديدة من ${user?.full_name || user?.username}${customer?.name ? ` للعميل ${customer.name}` : ""}`,
+          message: `طلبية جديدة من ${user?.full_name || user?.username}${customer?.name ? ` للعميل ${customer.name}` : ""} - ${draftItems.length} صنف`,
           type: "order_submitted",
           is_read: false,
           related_order_id: newOrder.id,
@@ -191,11 +281,14 @@ export function CreateOrderView() {
       setSelectedCustomerId("")
       setAttachedImages([])
       setTextOrder("")
+      setDraftItems([])
+      setProductIdInput("")
+      setQuantityInput("1")
 
-      alert('✅ تم إرسال الطلبية بنجاح\n\n📋 يمكنك متابعة حالتها من صفحة "طلبياتي"')
+      alert('تم إرسال الطلبية بنجاح ✅')
     } catch (error) {
-      console.error("Error sending order:", error)
-      alert("❌ حدث خطأ أثناء إرسال الطلبية")
+      console.error("[v0] Error sending order:", error)
+      alert("حدث خطأ أثناء إرسال الطلبية")
     } finally {
       setSubmitting(false)
     }
