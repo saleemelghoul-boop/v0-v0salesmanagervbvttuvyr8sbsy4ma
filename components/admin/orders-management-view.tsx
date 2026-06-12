@@ -679,27 +679,15 @@ export function OrdersManagementView() {
   </div>
 ) : orderItems.length > 0 && (
   <div>
-  <p className="text-sm text-muted-foreground mb-2">الأصناف / المنتجات</p>
+  <p className="text-sm text-muted-foreground mb-2">المنتجات</p>
   <div className="space-y-2">
   {orderItems.map((item) => (
-                      <Card key={item.id} className="border-l-4 border-l-blue-500">
-                        <CardContent className="p-3">
-                          <div className="flex justify-between items-start gap-2">
-                            <div className="flex-1">
-                              <p className="font-semibold">{item.product_name}</p>
-                              {item.sku && (
-                                <p className="text-xs text-muted-foreground">رمز الصنف: {item.sku}</p>
-                              )}
-                              {item.group && (
-                                <p className="text-xs text-muted-foreground">المجموعة: {item.group}</p>
-                              )}
-                            </div>
-                            <div className="text-sm text-right">
-                              <div className="font-semibold numeric">{item.quantity} × {item.price.toFixed(2)} د.ع</div>
-                              {item.price > 0 && (
-                                <div className="text-xs text-muted-foreground numeric">الإجمالي: {(item.quantity * item.price).toFixed(2)} د.ع</div>
-                              )}
-                            </div>
+                      <Card key={item.id}>
+                        <CardContent className="p-3 flex justify-between items-center">
+                          <span>{item.product_name}</span>
+                          <div className="text-sm">
+                            <span className="numeric">{item.quantity} ×</span>
+                            <span className="numeric mr-2">{item.price.toFixed(2)} د.ع</span>
                           </div>
                         </CardContent>
                       </Card>
@@ -710,29 +698,9 @@ export function OrdersManagementView() {
 
               {selectedOrder.images && selectedOrder.images.length > 0 && (
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm text-muted-foreground">
-                      الصور ({selectedOrder.images.length})
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => {
-                        if (confirm("هل أنت متأكد من حذف جميع الصور؟")) {
-                          // Clear images from order
-                          if (selectedOrder) {
-                            setSelectedOrder({
-                              ...selectedOrder,
-                              images: [],
-                            })
-                          }
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-3 w-3 ml-1" />
-                      مسح الصور
-                    </Button>
-                  </div>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    الصور ({selectedOrder.images.length})
+                  </p>
                   <LazyImageGrid
                     images={selectedOrder.images}
                     onImageClick={(img) => setFullScreenImage(img)}

@@ -24,10 +24,8 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
   const [textOrder, setTextOrder] = useState("")
   const [compressing, setCompressing] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState({ completed: 0, total: 0 })
-  const [draftItems, setDraftItems] = useState<Array<{ productId: string; sku?: string; group?: string; quantity: number }>>([])
+  const [draftItems, setDraftItems] = useState<Array<{ productId: string; quantity: number }>>([])
   const [productIdInput, setProductIdInput] = useState("")
-  const [skuInput, setSkuInput] = useState("")
-  const [groupInput, setGroupInput] = useState("")
   const [quantityInput, setQuantityInput] = useState("1")
   const [savedDrafts, setSavedDrafts] = useState<Order[]>([])
   const [activeTab, setActiveTab] = useState<"new" | "drafts">(showDraftsOnly ? "drafts" : "new")
@@ -231,17 +229,10 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
           : item
       ))
     } else {
-      setDraftItems([...draftItems, { 
-        productId: productIdInput.trim(), 
-        sku: skuInput.trim() || undefined,
-        group: groupInput.trim() || undefined,
-        quantity 
-      }])
+      setDraftItems([...draftItems, { productId: productIdInput.trim(), quantity }])
     }
 
     setProductIdInput("")
-    setSkuInput("")
-    setGroupInput("")
     setQuantityInput("1")
   }
 
@@ -368,13 +359,11 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
         
         for (const item of draftItems) {
           try {
-            console.log(`[v0] Saving Item: ID=${item.productId}, SKU=${item.sku}, Group=${item.group}, Qty=${item.quantity}, OrderID=${newOrder.id}`)
+            console.log(`[v0] Saving Item: ID=${item.productId}, Qty=${item.quantity}, OrderID=${newOrder.id}`)
             const result = await db.addOrderItem({
               order_id: newOrder.id,
               product_name: item.productId,
               quantity: item.quantity,
-              sku: item.sku,
-              group: item.group,
               price: 0,
             })
             
@@ -593,7 +582,7 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
           <Label className="mb-3 block">الأصناف - اختر رقم الصنف والكمية</Label>
           
           <div className="space-y-3 bg-white p-3 border rounded-lg">
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <div>
                 <Label className="text-xs mb-1 block">رقم الصنف</Label>
                 <input
@@ -601,32 +590,6 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
                   placeholder="مثال: 525"
                   value={productIdInput}
                   onChange={(e) => setProductIdInput(e.target.value)}
-                  onKeyPress={(e) => {
-                    if (e.key === "Enter") addDraftItem()
-                  }}
-                  className="w-full px-2 py-2 border rounded text-sm"
-                />
-              </div>
-              <div>
-                <Label className="text-xs mb-1 block">كود الصنف</Label>
-                <input
-                  type="text"
-                  placeholder="اختياري"
-                  value={skuInput}
-                  onChange={(e) => setSkuInput(e.target.value)}
-                  onKeyPress={(e) => {
-                    if (e.key === "Enter") addDraftItem()
-                  }}
-                  className="w-full px-2 py-2 border rounded text-sm"
-                />
-              </div>
-              <div>
-                <Label className="text-xs mb-1 block">المجموعة</Label>
-                <input
-                  type="text"
-                  placeholder="اختياري"
-                  value={groupInput}
-                  onChange={(e) => setGroupInput(e.target.value)}
                   onKeyPress={(e) => {
                     if (e.key === "Enter") addDraftItem()
                   }}
@@ -647,14 +610,16 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
                   className="w-full px-2 py-2 border rounded text-sm"
                 />
               </div>
+              <div className="flex items-end">
+                <Button
+                  type="button"
+                  onClick={addDraftItem}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                >
+                  إضافة
+                </Button>
+              </div>
             </div>
-            <Button
-              type="button"
-              onClick={addDraftItem}
-              className="w-full mt-2 bg-blue-600 hover:bg-blue-700"
-            >
-              إضافة
-            </Button>
           </div>
 
           {draftItems.length > 0 && (
@@ -665,8 +630,6 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
                   <thead>
                     <tr className="border-b bg-gray-100">
                       <th className="px-2 py-2 text-right">رقم الصنف</th>
-                      <th className="px-2 py-2 text-right">كود الصنف</th>
-                      <th className="px-2 py-2 text-right">المجموعة</th>
                       <th className="px-2 py-2 text-center">الكمية</th>
                       <th className="px-2 py-2 text-center">الحذف</th>
                     </tr>
@@ -675,8 +638,6 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
                     {draftItems.map((item) => (
                       <tr key={item.productId} className="border-b hover:bg-gray-50">
                         <td className="px-2 py-2 font-mono font-semibold text-blue-600">{item.productId}</td>
-                        <td className="px-2 py-2 text-xs">{item.sku || '-'}</td>
-                        <td className="px-2 py-2 text-xs">{item.group || '-'}</td>
                         <td className="px-2 py-2 text-center">{item.quantity}</td>
                         <td className="px-2 py-2 text-center">
                           <Button
