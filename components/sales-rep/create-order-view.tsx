@@ -298,7 +298,12 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
     try {
       const customer = customers.find((c) => c.id === selectedCustomerId)
 
-      console.log("[v0] Sending order for sales rep:", user.id, "with", draftItems.length, "items")
+      console.log("[v0] === SEND ORDER START ===")
+      console.log("[v0] Sales Rep ID:", user.id)
+      console.log("[v0] Customer ID:", selectedCustomerId, "Name:", customer?.name)
+      console.log("[v0] Total Items to Send:", draftItems.length)
+      console.log("[v0] Items Details:", JSON.stringify(draftItems))
+      console.log("[v0] Images Count:", attachedImages.length)
 
       // Create the order
       const newOrder = await db.addOrder({
@@ -315,38 +320,46 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
         throw new Error("Failed to create order - no order ID returned")
       }
 
-      console.log("[v0] Order created with ID:", newOrder.id)
+      console.log("[v0] Order Created Successfully. ID:", newOrder.id)
 
       // Save order items - with better error handling
       if (draftItems.length > 0) {
-        console.log("[v0] Saving", draftItems.length, "items to database")
+        console.log("[v0] === SAVING ITEMS TO DATABASE ===")
         const itemResults = []
         
         for (const item of draftItems) {
           try {
-            console.log("[v0] Adding item:", item.productId, "qty:", item.quantity)
+            console.log(`[v0] Saving Item: ID=${item.productId}, Qty=${item.quantity}, OrderID=${newOrder.id}`)
             const result = await db.addOrderItem({
               order_id: newOrder.id,
               product_name: item.productId,
               quantity: item.quantity,
               price: 0,
             })
-            itemResults.push({ success: !!result, item: item.productId })
-            console.log("[v0] Item saved successfully:", item.productId)
+            
+            if (result) {
+              console.log(`[v0] ✓ Item ${item.productId} saved successfully. Result:`, result)
+              itemResults.push({ success: true, item: item.productId, result })
+            } else {
+              console.error(`[v0] ✗ Item ${item.productId} failed - addOrderItem returned null`)
+              itemResults.push({ success: false, item: item.productId, error: "addOrderItem returned null" })
+            }
           } catch (itemError) {
-            console.error("[v0] Error adding order item:", item.productId, itemError)
-            itemResults.push({ success: false, item: item.productId, error: itemError })
+            console.error(`[v0] ✗ Exception saving item ${item.productId}:`, itemError)
+            itemResults.push({ success: false, item: item.productId, error: String(itemError) })
           }
         }
         
         const successCount = itemResults.filter((r) => r.success).length
-        console.log("[v0] Saved", successCount, "out of", draftItems.length, "items")
+        console.log(`[v0] === ITEMS SAVE COMPLETE: ${successCount}/${draftItems.length} saved ===`)
+        console.log("[v0] Item Results:", JSON.stringify(itemResults, null, 2))
       }
 
       // Send notifications to admins
       try {
         const users = await db.getUsers()
         const admins = users.filter((u) => u.role === "admin")
+        console.log("[v0] Sending notifications to", admins.length, "admins")
 
         for (const admin of admins) {
           await db.addNotification({
@@ -357,6 +370,7 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
             related_order_id: newOrder.id,
           })
         }
+        console.log("[v0] Notifications sent successfully")
       } catch (notifError) {
         console.error("[v0] Error sending notifications:", notifError)
       }
@@ -369,9 +383,10 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
       setProductIdInput("")
       setQuantityInput("1")
 
-      alert('تم إرسال الطلبية بنجاح ✅\nالأصناف: ' + draftItems.length)
+      console.log("[v0] === SEND ORDER COMPLETE ===")
+      alert('تم إرسال الطلبية بنجاح ✅\nالأصناف المرسلة: ' + draftItems.length)
     } catch (error) {
-      console.error("[v0] Error sending order:", error)
+      console.error("[v0] === ERROR SENDING ORDER ===", error)
       alert("حدث خطأ أثناء إرسال الطلبية:\n" + (error instanceof Error ? error.message : String(error)))
     } finally {
       setSubmitting(false)

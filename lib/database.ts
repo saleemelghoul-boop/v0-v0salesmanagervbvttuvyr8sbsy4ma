@@ -429,6 +429,8 @@ class Database {
 
   async addOrderItem(item: Partial<OrderItem>): Promise<OrderItem | null> {
     try {
+      console.log("[v0] Attempting to add order item:", item)
+      
       const { data, error } = await supabase
         .from("order_items")
         .insert(item)
@@ -436,10 +438,12 @@ class Database {
         .single()
 
       if (error) {
-        console.error("[v0] Error adding order item:", error)
+        console.error("[v0] Supabase error adding order item:", error.message, error.code)
+        console.error("[v0] Full error details:", JSON.stringify(error))
         return null
       }
 
+      console.log("[v0] Order item added successfully:", data)
       return data as OrderItem
     } catch (error) {
       console.error("[v0] Exception adding order item:", error)
