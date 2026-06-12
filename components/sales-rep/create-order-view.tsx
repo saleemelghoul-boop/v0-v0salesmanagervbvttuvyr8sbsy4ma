@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { db, type Customer, type Order } from "@/lib/database"
 import { Button } from "@/components/ui/button"
@@ -30,52 +30,8 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
   const [savedDrafts, setSavedDrafts] = useState<Order[]>([])
   const [activeTab, setActiveTab] = useState<"new" | "drafts">(showDraftsOnly ? "drafts" : "new")
 
-  useEffect(() => {
-    if (!user?.id) {
-      console.log("[v0] Waiting for auth context...")
-      return
-    }
-    const preSelectedId = sessionStorage.getItem("selectedCustomerId")
-    if (preSelectedId) {
-      setSelectedCustomerId(preSelectedId)
-      sessionStorage.removeItem("selectedCustomerId")
-    }
-    loadData()
-  }, [user?.id])
-
-  // Listen for localStorage changes to update drafts count and content
-  useEffect(() => {
-    if (!user?.id) return
-    
-    const draftsKey = `drafts_${user.id}`
-    
-    const updateDrafts = () => {
-      const storedDrafts = localStorage.getItem(draftsKey)
-      console.log("[v0] Checking localStorage for drafts:", draftsKey)
-      if (storedDrafts) {
-        try {
-          const drafts = JSON.parse(storedDrafts)
-          console.log("[v0] Found", drafts.length, "drafts in localStorage")
-          setSavedDrafts(drafts)
-        } catch (e) {
-          console.error("[v0] Error parsing drafts:", e)
-        }
-      } else {
-        console.log("[v0] No drafts found in localStorage")
-        setSavedDrafts([])
-      }
-    }
-
-    // Check immediately
-    updateDrafts()
-    
-    // Check for updates every 300ms for real-time sync
-    const interval = setInterval(updateDrafts, 300)
-    
-    return () => clearInterval(interval)
-  }, [user?.id])
-
-  const loadData = async () => {
+  // Memoize loadData to avoid infinite useEffect loops
+  const loadData = useCallback(async () => {
     if (!user?.id) {
       console.log("[v0] Cannot load data: user ID not available")
       setLoading(false)
@@ -88,26 +44,65 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
       const myCustomers = allCustomers.filter((c) => c.sales_rep_id === user.id)
       setCustomers(myCustomers)
 
-      // Load saved drafts from localStorage for this sales rep
+      console.log("[v0] === Loading drafts for sales rep:", user.id, "===")
+      
+      // Fetch drafts from Supabase that were created by manager and assigned to this sales rep
+      const allOrders = await db.getOrders({ status: "draft" })
+      const myDrafts = allOrders.filter((o) => o.sales_rep_id === user.id)
+      
+      console.log("[v0] Found", myDrafts.length, "drafts from Supabase for this sales rep")
+      
+      // Also try to load from localStorage (for locally created drafts)
       const draftsKey = `drafts_${user.id}`
       const storedDrafts = localStorage.getItem(draftsKey)
+      let localDrafts: Order[] = []
+      
       if (storedDrafts) {
         try {
-          const drafts = JSON.parse(storedDrafts)
-          setSavedDrafts(drafts)
+          localDrafts = JSON.parse(storedDrafts)
+          console.log("[v0] Found", localDrafts.length, "drafts in localStorage")
         } catch (e) {
           console.error("[v0] Error parsing stored drafts:", e)
-          setSavedDrafts([])
         }
-      } else {
-        setSavedDrafts([])
       }
+      
+      // Combine Supabase drafts + local drafts, removing duplicates
+      const combinedDrafts = [...myDrafts]
+      for (const localDraft of localDrafts) {
+        if (!combinedDrafts.find((d) => d.id === localDraft.id)) {
+          combinedDrafts.push(localDraft)
+        }
+      }
+      
+      setSavedDrafts(combinedDrafts)
+      console.log("[v0] Total drafts available:", combinedDrafts.length)
     } catch (error) {
       console.error("[v0] Error loading data:", error)
     } finally {
       setLoading(false)
     }
-  }
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!user?.id) {
+      console.log("[v0] Waiting for auth context...")
+      return
+    }
+    const preSelectedId = sessionStorage.getItem("selectedCustomerId")
+    if (preSelectedId) {
+      setSelectedCustomerId(preSelectedId)
+      sessionStorage.removeItem("selectedCustomerId")
+    }
+    loadData()
+  }, [user?.id, loadData])
+
+  // Reload drafts when switching to drafts tab to ensure fresh data from Supabase
+  useEffect(() => {
+    if (activeTab === "drafts" && user?.id) {
+      console.log("[v0] Drafts tab opened - reloading from Supabase")
+      loadData()
+    }
+  }, [activeTab, user?.id, loadData])
 
   const handleCameraCapture = () => {
     const input = document.createElement("input")
