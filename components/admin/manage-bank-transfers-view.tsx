@@ -549,11 +549,10 @@ export function ManageBankTransfersView() {
                 </div>
               </div>
             </CardContent>
-</Card>
-      ))
+          </Card>
+        ))}
+      </div>
+    )}
     </div>
   );
-} catch (error) {
-  return <div>Error loading transfers</div>;
-}
 }
