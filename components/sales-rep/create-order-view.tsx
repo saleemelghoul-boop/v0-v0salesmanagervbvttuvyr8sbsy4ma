@@ -509,6 +509,89 @@ export function CreateOrderView({ showDraftsOnly }: { showDraftsOnly?: boolean }
         </CardContent>
       </Card>
 
+      <Card className="border-blue-200 bg-blue-50/30">
+        <CardContent className="p-4">
+          <Label className="mb-3 block">الأصناف - اختر رقم الصنف والكمية</Label>
+          
+          <div className="space-y-3 bg-white p-3 border rounded-lg">
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <Label className="text-xs mb-1 block">رقم الصنف</Label>
+                <input
+                  type="text"
+                  placeholder="مثال: 525"
+                  value={productIdInput}
+                  onChange={(e) => setProductIdInput(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter") addDraftItem()
+                  }}
+                  className="w-full px-2 py-2 border rounded text-sm"
+                />
+              </div>
+              <div>
+                <Label className="text-xs mb-1 block">الكمية</Label>
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="1"
+                  value={quantityInput}
+                  onChange={(e) => setQuantityInput(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter") addDraftItem()
+                  }}
+                  className="w-full px-2 py-2 border rounded text-sm"
+                />
+              </div>
+              <div className="flex items-end">
+                <Button
+                  type="button"
+                  onClick={addDraftItem}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                >
+                  إضافة
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {draftItems.length > 0 && (
+            <div className="mt-4 p-3 bg-white border rounded-lg">
+              <p className="text-sm font-semibold mb-2">الأصناف المضافة ({draftItems.length})</p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-gray-100">
+                      <th className="px-2 py-2 text-right">رقم الصنف</th>
+                      <th className="px-2 py-2 text-center">الكمية</th>
+                      <th className="px-2 py-2 text-center">الحذف</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {draftItems.map((item) => (
+                      <tr key={item.productId} className="border-b hover:bg-gray-50">
+                        <td className="px-2 py-2 font-mono font-semibold text-blue-600">{item.productId}</td>
+                        <td className="px-2 py-2 text-center">{item.quantity}</td>
+                        <td className="px-2 py-2 text-center">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeDraftItem(item.productId)}
+                            className="h-6 w-6 p-0"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <Card className="border-green-200 bg-green-50/30">
         <CardContent className="p-4">
           <Label className="mb-3 block">{t("createOrderView.writeOrderText")}</Label>
