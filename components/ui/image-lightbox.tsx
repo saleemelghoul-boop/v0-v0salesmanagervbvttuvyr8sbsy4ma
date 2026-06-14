@@ -79,7 +79,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       window.removeEventListener("keydown", handleKeyDown, true)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile])
+  }, [isOpen])
 
   const handleZoomIn = useCallback(() => {
     const newZoom = Math.min(zoom + 0.2, 4)
