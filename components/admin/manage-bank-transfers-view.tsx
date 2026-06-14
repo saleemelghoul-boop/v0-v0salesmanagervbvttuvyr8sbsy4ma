@@ -173,9 +173,9 @@ export function ManageBankTransfersView() {
     );
   }
 
-  const pendingCount = allTransfers.filter((t) => t.status === "pending").length
-  const approvedCount = allTransfers.filter((t) => t.status === "approved").length
-  const rejectedCount = allTransfers.filter((t) => t.status === "rejected").length
+  const pendingCount = allTransfers.filter((t) => t.status === "pending").length;
+  const approvedCount = allTransfers.filter((t) => t.status === "approved").length;
+  const rejectedCount = allTransfers.filter((t) => t.status === "rejected").length;
 
   return (
     <div className="space-y-6">
@@ -418,7 +418,7 @@ export function ManageBankTransfersView() {
                           }`}
                       >
                         {transfer.status === "pending"
-                          ? "قيد ����لانتظار"
+                          ? "قيد الانتظار"
                           : transfer.status === "approved"
                             ? "مقبولة"
                             : "مرفوضة"}
@@ -553,6 +553,5 @@ export function ManageBankTransfersView() {
         ))}
       </div>
     )}
-    </div>
   );
 }
