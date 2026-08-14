@@ -4,7 +4,6 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { FileDown, Loader2 } from "lucide-react"
 import { db } from "@/lib/database"
-import { generateMonthlyReport } from "@/lib/pdf-generator"
 
 export function DownloadReportButton() {
   const [loading, setLoading] = useState(false)
@@ -12,6 +11,8 @@ export function DownloadReportButton() {
   const handleDownload = async () => {
     setLoading(true)
     try {
+      const { generateMonthlyReport } = await import("@/lib/pdf-generator")
+      
       const year = new Date().getFullYear()
       const users = await db.getUsers()
       const salesReps = users.filter((u) => u.role === "sales_rep")
