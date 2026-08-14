@@ -365,7 +365,7 @@ class Database {
     // Data query - only essential fields for list view
     const dataQuery = supabase
       .from("orders")
-      .select("id, sales_rep_id, customer_name, status, total, created_at")
+      .select("id, sales_rep_id, customer_name, status, total, text_order, images, created_at")
       .eq("sales_rep_id", salesRepId)
       .neq("status", "deleted")
       .order("created_at", { ascending: false })
