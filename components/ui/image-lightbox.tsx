@@ -50,29 +50,36 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.stopImmediatePropagation()
+        e.stopPropagation()
+        e.preventDefault()
         onClose()
+        return
       }
       // Zoom with + and - keys on desktop
       if (!isMobile) {
         if (e.key === "+") {
-          handleZoomIn()
+          e.preventDefault()
+          setZoom((prev) => Math.min(prev + 0.2, 4))
         }
         if (e.key === "-") {
-          handleZoomOut()
+          e.preventDefault()
+          setZoom((prev) => Math.max(prev - 0.2, 1))
         }
       }
     }
 
     if (isOpen) {
-      window.addEventListener("keydown", handleKeyDown)
+      // Use capture phase (true) to intercept events before Dialog sees them
+      window.addEventListener("keydown", handleKeyDown, true)
       document.body.style.overflow = "hidden"
     }
 
     return () => {
-      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("keydown", handleKeyDown, true)
       document.body.style.overflow = ""
     }
-  }, [isOpen, onClose, isMobile])
+  }, [isOpen])
 
   const handleZoomIn = useCallback(() => {
     const newZoom = Math.min(zoom + 0.2, 4)
