@@ -30,7 +30,8 @@ export async function compressImage(
     
     reader.onload = (e) => {
       const img = new Image()
-      img.crossOrigin = "anonymous"
+      // FileReader returns a data URL. Do not set crossOrigin for local data
+      // URLs because some mobile browsers reject the image before canvas load.
       
       img.onload = () => {
         try {
