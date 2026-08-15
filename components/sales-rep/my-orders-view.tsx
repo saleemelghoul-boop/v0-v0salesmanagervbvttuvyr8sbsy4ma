@@ -8,9 +8,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ShoppingCart, Calendar, DollarSign, Edit, Send, Trash2, RefreshCw, X, Download, ImageIcon, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react"
+import { ShoppingCart, Calendar, DollarSign, Edit, Send, Trash2, RefreshCw, ImageIcon, ChevronLeft, ChevronRight } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
+import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { useToast } from "@/hooks/use-toast"
 
 // Skeleton component for loading state
@@ -245,21 +246,25 @@ export function MyOrdersView() {
     setOrderItems([])
     setOrderDetailsLoading(true)
     
-    // Defer data fetching to not block UI thread
+    // Load the complete order record as well as its line items. The paginated
+    // list is intentionally lightweight, so it cannot be the source of truth
+    // for notes and attached images after submission.
     requestAnimationFrame(() => {
-      db.getOrderItems(order.id)
-        .then((items) => {
+      Promise.all([db.getOrderWithDetails(order.id), db.getOrderItems(order.id)])
+        .then(([fullOrder, items]) => {
           startTransition(() => {
+            if (fullOrder) setSelectedOrder(fullOrder)
             setOrderItems(items)
             setOrderDetailsLoading(false)
           })
         })
         .catch((error) => {
-          console.error("Error loading order items:", error)
+          console.error("Error loading order details:", error)
           setOrderDetailsLoading(false)
+          toast({ title: "تعذر تحميل تفاصيل الطلبية", description: "حاول فتح الطلبية مرة أخرى", variant: "destructive" })
         })
     })
-  }, [])
+  }, [toast])
 
   const sendDraftOrder = async (orderId: string) => {
     setActionInProgress(orderId)
@@ -544,55 +549,12 @@ export function MyOrdersView() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!fullScreenImage} onOpenChange={() => setFullScreenImage(null)}>
-        <DialogContent className="max-w-[100vw] max-h-[100vh] w-full h-full p-0 bg-black border-none">
-          <DialogHeader className="sr-only">
-            <DialogTitle>عرض الصورة بالحجم الكامل</DialogTitle>
-          </DialogHeader>
-          <div className="relative w-full h-screen flex flex-col items-center justify-center">
-            <div className="absolute top-4 right-4 z-50 flex gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="bg-blue-600 text-white hover:bg-blue-700 rounded-full w-12 h-12 shadow-lg"
-                onClick={() => {
-                  if (fullScreenImage) {
-                    const link = document.createElement("a")
-                    link.href = fullScreenImage
-                    link.download = `طلبية-صورة-${Date.now()}.jpg`
-                    document.body.appendChild(link)
-                    link.click()
-                    document.body.removeChild(link)
-                  }
-                }}
-              >
-                <Download className="h-6 w-6" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="bg-red-600 text-white hover:bg-red-700 rounded-full w-12 h-12 shadow-lg"
-                onClick={() => setFullScreenImage(null)}
-              >
-                <X className="h-6 w-6" />
-              </Button>
-            </div>
-
-            <div className="w-full h-full flex items-center justify-center p-8">
-              <img
-                src={fullScreenImage || "/placeholder.svg"}
-                alt="صورة بالحجم الكامل"
-                className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
-                style={{ maxWidth: "95vw", maxHeight: "95vh" }}
-              />
-            </div>
-
-            <div className="absolute bottom-8 left-1/2 -translate-x-1/2 bg-black/80 text-white px-6 py-3 rounded-full text-base shadow-lg backdrop-blur">
-              استخدم زر التحميل لحفظ الصورة أو X للإغلاق
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ImageLightbox
+        isOpen={!!fullScreenImage}
+        imageUrl={fullScreenImage}
+        onClose={() => setFullScreenImage(null)}
+        alt="صورة الطلبية"
+      />
     </div>
   )
 }
