@@ -61,6 +61,9 @@ export const LazyImage = memo(function LazyImage({
     setIsLoaded(true)
   }
 
+  const normalizedSrc = typeof src === "string" ? src.trim() : ""
+  const imageSource = normalizedSrc || placeholder
+
   const handleImageClick = useCallback(() => {
     if (enableLightbox && !hasError) {
       setLightboxOpen(true)
@@ -87,18 +90,17 @@ export const LazyImage = memo(function LazyImage({
         {/* Actual image - only rendered when in view */}
         {isInView && (
           <img
-            src={hasError ? placeholder : src}
-            alt={alt}
-            className={cn(
-              "h-full w-full object-cover transition-opacity duration-300",
-              isLoaded ? "opacity-100" : "opacity-0",
-              enableLightbox && !hasError && "hover:opacity-80 transition-opacity"
-            )}
-            onLoad={handleLoad}
-            onError={handleError}
-            loading="lazy"
-            decoding="async"
-            crossOrigin="anonymous"
+          src={hasError ? placeholder : imageSource}
+          alt={alt}
+          className={cn(
+            "h-full w-full object-cover transition-opacity duration-300",
+            isLoaded ? "opacity-100" : "opacity-0",
+            enableLightbox && !hasError && "hover:opacity-80 transition-opacity"
+          )}
+          onLoad={handleLoad}
+          onError={handleError}
+          loading="lazy"
+          decoding="async"
           />
         )}
       </div>
@@ -107,7 +109,7 @@ export const LazyImage = memo(function LazyImage({
       {enableLightbox && (
         <ImageLightbox
           isOpen={lightboxOpen}
-          imageUrl={lightboxOpen && !hasError ? src : null}
+          imageUrl={lightboxOpen && !hasError ? imageSource : null}
           onClose={() => setLightboxOpen(false)}
           alt={alt}
         />
