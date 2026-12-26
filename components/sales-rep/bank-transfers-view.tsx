@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { compressImage } from "@/lib/image-compressor"
-import { Upload, Trash2, Check, Clock, X as XIcon, Plus, Eye } from "lucide-react"
+import { Upload, Trash2, Check, Clock, X as XIcon, Plus, Eye, Search, ChevronDown } from "lucide-react"
 import Image from "next/image"
 
 export function BankTransfersView() {
@@ -34,6 +34,18 @@ export function BankTransfersView() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [isSelectAll, setIsSelectAll] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
+  const [bankSearch, setBankSearch] = useState("")
+  const [bankDropdownOpen, setBankDropdownOpen] = useState(false)
+
+  // Fetch admin-managed banks list
+  const { data: banks = [] } = useSWR("banks-list", () => db.getBanks(), {
+    revalidateOnFocus: true,
+    keepPreviousData: true,
+  })
+
+  const filteredBanks = banks.filter((b) =>
+    b.name.toLowerCase().includes(bankSearch.trim().toLowerCase())
+  )
 
   // Fetch transfers for current sales rep
   const {
@@ -238,14 +250,70 @@ export function BankTransfersView() {
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2 relative">
                 <Label>{language === "ar" ? "اسم المصرف" : "Bank Name"}</Label>
-                <Input
-                  placeholder="أدخل اسم المصرف"
-                  value={formData.bank_name}
-                  onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
-                  required
-                />
+                <button
+                  type="button"
+                  onClick={() => setBankDropdownOpen((prev) => !prev)}
+                  className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white dark:bg-card hover:border-[#00AEEF] transition-colors text-right"
+                >
+                  <span className={formData.bank_name ? "text-slate-900 dark:text-white font-medium" : "text-slate-400"}>
+                    {formData.bank_name || (language === "ar" ? "اختر المصرف أو ابحث بالاسم..." : "Select or search bank...")}
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+                </button>
+                {bankDropdownOpen && (
+                  <div className="absolute z-50 w-full mt-1 bg-white dark:bg-card border border-slate-200 rounded-xl shadow-lg p-2 space-y-2">
+                    <div className="relative">
+                      <Search className="h-4 w-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+                      <Input
+                        placeholder={language === "ar" ? "ابحث باسم المصرف..." : "Search bank name..."}
+                        value={bankSearch}
+                        onChange={(e) => setBankSearch(e.target.value)}
+                        className="pr-9 rounded-lg h-9 text-sm"
+                        autoFocus
+                      />
+                    </div>
+                    <div className="max-h-44 overflow-y-auto space-y-1">
+                      {filteredBanks.length > 0 ? (
+                        filteredBanks.map((bank) => (
+                          <button
+                            key={bank.id}
+                            type="button"
+                            onClick={() => {
+                              setFormData({ ...formData, bank_name: bank.name })
+                              setBankSearch("")
+                              setBankDropdownOpen(false)
+                            }}
+                            className={`w-full text-right px-3 py-2 text-sm rounded-lg transition-colors ${
+                              formData.bank_name === bank.name
+                                ? "bg-[#1E2785]/10 text-[#1E2785] font-semibold"
+                                : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                            }`}
+                          >
+                            {bank.name}
+                          </button>
+                        ))
+                      ) : bankSearch.trim() ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData({ ...formData, bank_name: bankSearch.trim() })
+                            setBankSearch("")
+                            setBankDropdownOpen(false)
+                          }}
+                          className="w-full text-right px-3 py-2 text-sm rounded-lg bg-[#00AEEF]/10 text-[#1E2785] font-medium"
+                        >
+                          استخدام: «{bankSearch.trim()}»
+                        </button>
+                      ) : (
+                        <p className="text-xs text-center text-slate-500 py-3">
+                          لا توجد مصارف مضافة بعد — يمكنك كتابة اسم المصرف في مربع البحث أعلاه
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">

@@ -138,6 +138,12 @@ export interface BankTransfer {
   updated_at: string
 }
 
+export interface Bank {
+  id: string
+  name: string
+  created_at?: string
+}
+
 /* =======================
    Database class
 ======================= */
@@ -1157,6 +1163,63 @@ class Database {
     } catch (error) {
       console.error("[v0] Error fetching pending transfers:", error)
       return []
+    }
+  }
+
+  /* ---------- Banks ---------- */
+  async getBanks(): Promise<Bank[]> {
+    try {
+      const { data, error } = await supabase
+        .from("banks")
+        .select("id, name, created_at")
+        .order("name", { ascending: true })
+
+      if (error) {
+        console.error("[v0] Error fetching banks:", error)
+        return []
+      }
+
+      return (data || []) as Bank[]
+    } catch (error) {
+      console.error("[v0] Error fetching banks:", error)
+      return []
+    }
+  }
+
+  async addBank(name: string): Promise<Bank | null> {
+    try {
+      const trimmed = name.trim()
+      if (!trimmed) return null
+
+      const { data, error } = await supabase
+        .from("banks")
+        .insert([{ name: trimmed }])
+        .select()
+        .single()
+
+      if (error) {
+        console.error("[v0] Error adding bank:", error)
+        return null
+      }
+
+      return data as Bank
+    } catch (error) {
+      console.error("[v0] Error adding bank:", error)
+      return null
+    }
+  }
+
+  async deleteBank(id: string): Promise<boolean> {
+    try {
+      const { error } = await supabase.from("banks").delete().eq("id", id)
+      if (error) {
+        console.error("[v0] Error deleting bank:", error)
+        return false
+      }
+      return true
+    } catch (error) {
+      console.error("[v0] Error deleting bank:", error)
+      return false
     }
   }
 }
