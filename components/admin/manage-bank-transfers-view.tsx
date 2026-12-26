@@ -3,12 +3,13 @@
 import { useState, useEffect } from "react"
 import useSWR from "swr"
 import { useLanguage } from "@/lib/language-context"
-import { db, type BankTransfer } from "@/lib/database"
+import { db, type BankTransfer, type Bank } from "@/lib/database"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Check, X as XIcon, Eye, Filter } from "lucide-react"
+import { Check, X as XIcon, Eye, Filter, Landmark, Plus, Trash2, ChevronDown, ChevronUp, User } from "lucide-react"
 import Image from "next/image"
 
 export function ManageBankTransfersView() {
@@ -23,6 +24,56 @@ export function ManageBankTransfersView() {
   const [successMessage, setSuccessMessage] = useState("")
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [isSelectAll, setIsSelectAll] = useState(false)
+  const [newBankName, setNewBankName] = useState("")
+  const [isBankSaving, setIsBankSaving] = useState(false)
+  const [showBanksDialog, setShowBanksDialog] = useState(false)
+  const [collapsedReps, setCollapsedReps] = useState<Set<string>>(new Set())
+
+  const {
+    data: banks = [],
+    mutate: refreshBanks,
+  } = useSWR("banks-list", () => db.getBanks(), {
+    revalidateOnFocus: true,
+    keepPreviousData: true,
+  })
+
+  const handleAddBank = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newBankName.trim()) return
+    setIsBankSaving(true)
+    try {
+      const added = await db.addBank(newBankName)
+      if (added) {
+        setNewBankName("")
+        await refreshBanks()
+        setSuccessMessage(`تمت إضافة المصرف: ${added.name}`)
+        setTimeout(() => setSuccessMessage(""), 3000)
+      } else {
+        alert("تعذر إضافة المصرف. تأكد من تشغيل أمر SQL لجدول banks ومن عدم تكرار الاسم.")
+      }
+    } finally {
+      setIsBankSaving(false)
+    }
+  }
+
+  const handleDeleteBank = async (bank: Bank) => {
+    if (!confirm(`هل تريد حذف مصرف "${bank.name}" من القائمة؟`)) return
+    const ok = await db.deleteBank(bank.id)
+    if (ok) {
+      await refreshBanks()
+    } else {
+      alert("تعذر حذف المصرف")
+    }
+  }
+
+  const toggleRepCollapse = (repName: string) => {
+    setCollapsedReps((prev) => {
+      const next = new Set(prev)
+      if (next.has(repName)) next.delete(repName)
+      else next.add(repName)
+      return next
+    })
+  }
 
   // Fetch all transfers
   const {
@@ -65,6 +116,17 @@ export function ManageBankTransfersView() {
   const uniqueRepNames = Array.from(
     new Set(allTransfers.map(t => t.sales_rep_name).filter(Boolean))
   ).sort((a, b) => (a || "").localeCompare(b || "", "ar"))
+
+  // Group filtered transfers by sales rep name
+  const groupedTransfers = Array.from(
+    transfers.reduce((map, transfer) => {
+      const key = transfer.sales_rep_name || "مندوب غير معروف"
+      const existing = map.get(key) || []
+      existing.push(transfer)
+      map.set(key, existing)
+      return map
+    }, new Map<string, BankTransfer[]>())
+  ).sort(([a], [b]) => a.localeCompare(b, "ar"))
 
   const handleApprove = async (transfer: BankTransfer) => {
     if (!confirm("هل تريد قبول هذه الحوالة؟")) return
@@ -180,9 +242,69 @@ export function ManageBankTransfersView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold">إدارة الحوالات المصرفية</h2>
-        <p className="text-sm text-muted-foreground">مراجعة وقبول الحوالات المصرفية من المندوبين</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl p-4 shadow-sm">
+        <div>
+          <h2 className="text-xl font-bold text-[#1E2785] dark:text-sky-300">إدارة الحوالات المصرفية</h2>
+          <p className="text-xs text-slate-500 mt-0.5">مراجعة وقبول الحوالات المصرفية مصنّفة حسب كل مندوب</p>
+        </div>
+        <Dialog open={showBanksDialog} onOpenChange={setShowBanksDialog}>
+          <DialogTrigger asChild>
+            <Button className="gap-2 bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl h-10 px-4">
+              <Landmark className="h-4 w-4" />
+              إدارة المصارف ({banks.length})
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto rounded-2xl">
+            <DialogHeader>
+              <DialogTitle className="text-[#1E2785] flex items-center gap-2">
+                <Landmark className="h-5 w-5 text-[#00AEEF]" />
+                إدارة قائمة المصارف
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleAddBank} className="flex gap-2">
+              <Input
+                placeholder="أدخل اسم المصرف (مثال: مصرف الجمهورية)"
+                value={newBankName}
+                onChange={(e) => setNewBankName(e.target.value)}
+                required
+                className="rounded-xl"
+              />
+              <Button
+                type="submit"
+                disabled={isBankSaving}
+                className="bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl shrink-0"
+              >
+                <Plus className="h-4 w-4 ml-1" />
+                إضافة
+              </Button>
+            </form>
+            <div className="space-y-2 mt-3">
+              {banks.length === 0 ? (
+                <p className="text-sm text-center text-slate-500 py-6">
+                  لا توجد مصارف مضافة بعد. أضف أول مصرف ليظهر مباشرة لجميع المندوبين.
+                </p>
+              ) : (
+                banks.map((bank) => (
+                  <div
+                    key={bank.id}
+                    className="flex items-center justify-between px-3 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl"
+                  >
+                    <span className="font-medium text-sm text-slate-800">{bank.name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeleteBank(bank)}
+                      className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Success Message */}
@@ -193,7 +315,7 @@ export function ManageBankTransfersView() {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card
           className={`cursor-pointer transition-all ${selectedFilter === "all" ? "ring-2 ring-primary" : ""
             }`}
@@ -368,8 +490,38 @@ export function ManageBankTransfersView() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {transfers.map((transfer) => (
+        <div className="space-y-4">
+          {groupedTransfers.map(([repName, repTransfers]) => {
+            const isCollapsed = collapsedReps.has(repName)
+            const repTotal = repTransfers.reduce((sum, t) => sum + Number(t.amount || 0), 0)
+            return (
+              <div
+                key={repName}
+                className="bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl shadow-sm overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleRepCollapse(repName)}
+                  className="w-full flex items-center justify-between px-4 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 hover:bg-slate-100/80 transition-colors border-b border-slate-200/60"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E2785]/10 text-[#1E2785]">
+                      <User className="h-4 w-4" />
+                    </div>
+                    <div className="text-right">
+                      <h3 className="font-bold text-[#1E2785] dark:text-sky-300 text-sm sm:text-base">{repName}</h3>
+                      <p className="text-xs text-slate-500 numeric">
+                        {repTransfers.length} حوالة • الإجمالي: {repTotal.toLocaleString()} د.ع
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-slate-500">
+                    {isCollapsed ? <ChevronDown className="h-5 w-5" /> : <ChevronUp className="h-5 w-5" />}
+                  </div>
+                </button>
+                {!isCollapsed && (
+                  <div className="p-3 space-y-3">
+                    {repTransfers.map((transfer) => (
             <Card
               key={transfer.id}
               className={selectedIds.has(transfer.id) ? "ring-2 ring-primary bg-primary/5" : ""}
@@ -548,8 +700,13 @@ export function ManageBankTransfersView() {
                   </div>
                 </div>
               </CardContent>
-            </Card>
-          ))}
+                    </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
     </div>

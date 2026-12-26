@@ -5,17 +5,19 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center justify-center rounded-lg border-2 px-3 py-1 text-xs font-bold w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none transition-all overflow-hidden shadow-sm",
+  "inline-flex items-center justify-center rounded-full border px-2.5 py-0.5 text-xs font-semibold w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none transition-colors overflow-hidden",
   {
     variants: {
       variant: {
-        default: "border-primary/30 bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary: "border-secondary/30 bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+        default: "border-[#1E2785]/15 bg-[#1E2785]/10 text-[#1E2785] dark:border-blue-400/20 dark:bg-blue-400/15 dark:text-blue-200",
+        secondary: "border-[#00AEEF]/20 bg-[#00AEEF]/10 text-[#0284C7] dark:border-sky-400/20 dark:bg-sky-400/15 dark:text-sky-200",
         destructive:
-          "border-destructive/30 bg-destructive text-white [a&]:hover:bg-destructive/90 dark:bg-destructive/70",
-        outline: "border-border text-foreground [a&]:hover:bg-secondary/50 [a&]:hover:text-foreground bg-secondary/30",
+          "border-rose-200/80 bg-rose-50 text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/60 dark:text-rose-300",
+        outline: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200",
         success:
-          "border-green-200 bg-green-100 text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-300",
+          "border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/60 dark:text-emerald-300",
+        warning:
+          "border-amber-200/80 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/60 dark:text-amber-300",
       },
     },
     defaultVariants: {
