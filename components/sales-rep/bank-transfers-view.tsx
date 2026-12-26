@@ -203,29 +203,33 @@ export function BankTransfersView() {
   const rejectedCount = transfers.filter((t) => t.status === "rejected").length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl p-4 shadow-sm">
         <div>
-          <h2 className="text-2xl font-bold">{t("admin.bankTransfers") || "الحوالات المصرفية"}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t("admin.bankTransfersDesc") || "إدارة الحوالات المصرفية والسداد"}
+          <h2 className="text-lg font-bold text-[#1E2785] dark:text-sky-300">
+            {language === "ar" ? "الحوالات المصرفية" : "Bank Transfers"}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            {language === "ar" ? "إدارة الحوالات المصرفية ورفع إيصالات السداد" : "Manage bank transfers and payment receipts"}
           </p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" />
-              {t("admin.addTransfer") || "إضافة حوالة"}
+            <Button className="w-full sm:w-auto gap-2 bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl h-11 px-5 font-semibold shadow-sm">
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              {language === "ar" ? "إضافة حوالة جديدة" : "New Transfer"}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
             <DialogHeader>
-              <DialogTitle>{t("admin.newTransfer") || "حوالة مصرفية جديدة"}</DialogTitle>
+              <DialogTitle className="text-[#1E2785] dark:text-sky-300">
+                {language === "ar" ? "حوالة مصرفية جديدة" : "New Bank Transfer"}
+              </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label>{t("admin.customerName") || "اسم العميل"}</Label>
+                <Label>{language === "ar" ? "اسم العميل" : "Customer Name"}</Label>
                 <Input
                   placeholder="اسم العميل"
                   value={formData.customer_name}
@@ -235,7 +239,7 @@ export function BankTransfersView() {
               </div>
 
               <div className="space-y-2">
-                <Label>{t("admin.bankName") || "اسم المصرف"}</Label>
+                <Label>{language === "ar" ? "اسم المصرف" : "Bank Name"}</Label>
                 <Input
                   placeholder="أدخل اسم المصرف"
                   value={formData.bank_name}
@@ -246,7 +250,7 @@ export function BankTransfersView() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>{t("admin.amount") || "المبلغ"}</Label>
+                  <Label>{language === "ar" ? "المبلغ" : "Amount"}</Label>
                   <Input
                     type="number"
                     placeholder="المبلغ"
@@ -256,7 +260,7 @@ export function BankTransfersView() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("admin.transferDate") || "تاريخ الحوالة"}</Label>
+                  <Label>{language === "ar" ? "تاريخ الحوالة" : "Transfer Date"}</Label>
                   <Input
                     type="date"
                     value={formData.transfer_date}
@@ -267,8 +271,8 @@ export function BankTransfersView() {
               </div>
 
               <div className="space-y-2">
-                <Label>{t("admin.transferImage") || "صورة الحوالة"}</Label>
-                <div className="border-2 border-dashed rounded-lg p-4 text-center">
+                <Label>{language === "ar" ? "صورة الحوالة" : "Transfer Receipt"}</Label>
+                <div className="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center bg-slate-50/50">
                   {imagePreview ? (
                     <div className="space-y-2">
                       <Image
@@ -293,8 +297,8 @@ export function BankTransfersView() {
                     </div>
                   ) : (
                     <label className="cursor-pointer">
-                      <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                      <p className="text-sm text-muted-foreground">انقر لاختيار صورة</p>
+                      <Upload className="h-8 w-8 mx-auto text-[#00AEEF] mb-2" />
+                      <p className="text-sm text-slate-600">انقر لاختيار صورة الحوالة</p>
                       <input
                         type="file"
                         accept="image/*"
@@ -310,7 +314,7 @@ export function BankTransfersView() {
               </div>
 
               <div className="space-y-2">
-                <Label>{t("admin.notes") || "ملاحظات"}</Label>
+                <Label>{language === "ar" ? "ملاحظات" : "Notes"}</Label>
                 <Textarea
                   placeholder="ملاحظات إضافية..."
                   value={formData.notes}
@@ -328,42 +332,30 @@ export function BankTransfersView() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">قيد الانتظار</p>
-                <p className="text-2xl font-bold">{pendingCount}</p>
-              </div>
-              <Clock className="h-8 w-8 text-yellow-500 opacity-50" />
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl p-3 shadow-sm flex flex-col items-center text-center gap-1.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70">
+            <Clock className="h-4 w-4" strokeWidth={2.2} />
+          </div>
+          <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric leading-none">{pendingCount}</p>
+          <p className="text-[11px] font-medium text-slate-500">قيد الانتظار</p>
+        </div>
 
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">مقبولة</p>
-                <p className="text-2xl font-bold">{approvedCount}</p>
-              </div>
-              <Check className="h-8 w-8 text-green-500 opacity-50" />
-            </div>
-          </CardContent>
-        </Card>
+        <div className="bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl p-3 shadow-sm flex flex-col items-center text-center gap-1.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70">
+            <Check className="h-4 w-4" strokeWidth={2.4} />
+          </div>
+          <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric leading-none">{approvedCount}</p>
+          <p className="text-[11px] font-medium text-slate-500">مقبولة</p>
+        </div>
 
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">مرفوضة</p>
-                <p className="text-2xl font-bold">{rejectedCount}</p>
-              </div>
-              <XIcon className="h-8 w-8 text-red-500 opacity-50" />
-            </div>
-          </CardContent>
-        </Card>
+        <div className="bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl p-3 shadow-sm flex flex-col items-center text-center gap-1.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-200/70">
+            <XIcon className="h-4 w-4" strokeWidth={2.4} />
+          </div>
+          <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric leading-none">{rejectedCount}</p>
+          <p className="text-[11px] font-medium text-slate-500">مرفوضة</p>
+        </div>
       </div>
 
       {/* Bulk Actions */}
