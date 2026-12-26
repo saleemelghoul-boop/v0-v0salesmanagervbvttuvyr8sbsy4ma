@@ -1,6 +1,6 @@
 "use client"
 
-import { Users, Package, ShoppingCart, Bell, TrendingDown, MessageSquare, Settings, Wallet } from "lucide-react"
+import { Users, Package, ShoppingCart, Bell, TrendingDown, MessageSquare, Settings, Wallet, Landmark } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/lib/language-context"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -14,8 +14,9 @@ type AdminTab =
   | "products"
   | "admins"
   | "advances"
+  | "bank_transfers"
   | "management"
-type SalesRepTab = "orders" | "create-order" | "customers" | "notifications"
+type SalesRepTab = "orders" | "create-order" | "customers" | "notifications" | "bank-transfers"
 
 interface BottomNavProps {
   activeTab: string
@@ -36,14 +37,14 @@ export function BottomNav({
 }: BottomNavProps) {
   const { t, language } = useLanguage()
 
-  const isManagementTab = ["stats", "reps", "products", "admins"].includes(activeTab)
+  const isManagementTab = ["stats", "reps", "products", "admins", "bank_transfers"].includes(activeTab)
 
   const adminTabs = [
     { id: "orders", label: t("admin.orders"), icon: Bell },
     ...(hasFullPermission
       ? [
           { id: "broadcast", label: t("admin.messages"), icon: MessageSquare, badge: unreadMessages },
-          { id: "targets", label: t("admin.targets"), icon: TrendingDown },
+          { id: "bank_transfers", label: language === "ar" ? "الحوالات" : "Transfers", icon: Landmark },
           { id: "advances", label: t("admin.advances"), icon: Wallet },
           { id: "management", label: language === "ar" ? "الإدارة" : "Management", icon: Settings, isDropdown: true },
         ]
@@ -53,6 +54,7 @@ export function BottomNav({
   const salesRepTabs = [
     { id: "create-order", label: t("salesRep.newOrder"), icon: ShoppingCart },
     { id: "orders", label: t("salesRep.myOrders"), icon: Package },
+    { id: "bank-transfers", label: language === "ar" ? "الحوالات" : "Transfers", icon: Landmark },
     { id: "customers", label: t("salesRep.customers"), icon: Users },
     { id: "notifications", label: t("salesRep.notifications"), icon: Bell, badge: unreadNotifications },
   ]
@@ -95,6 +97,7 @@ export function BottomNav({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" side="top" className="mb-2 w-40 rounded-xl border-slate-200/80">
+                  <DropdownMenuItem onClick={() => onTabChange("targets")}>{t("admin.targets")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("stats")}>{t("admin.stats")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("reps")}>{t("admin.reps")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("products")}>{t("admin.products")}</DropdownMenuItem>
