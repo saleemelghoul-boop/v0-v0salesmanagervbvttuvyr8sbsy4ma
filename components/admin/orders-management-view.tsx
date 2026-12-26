@@ -404,7 +404,7 @@ export function OrdersManagementView() {
               <Button
                 size="sm"
                 onClick={() => handleMarkAsPrinted(order)}
-                className="flex-1 min-w-[100px] bg-green-600 hover:bg-green-700"
+                className="flex-1 min-w-[100px] bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl"
                 disabled={actionInProgress === order.id}
               >
                 {actionInProgress === order.id ? (
@@ -503,18 +503,46 @@ export function OrdersManagementView() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "pending" | "printed")} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 h-auto">
-          <TabsTrigger value="pending" className="data-[state=active]:bg-amber-500 data-[state=active]:text-white py-3">
-            <Clock className="ml-2 h-4 w-4" />
+        {/* Compact 2-column summary stat cards */}
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-500">معلقة</p>
+              <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric mt-0.5">{pendingCount}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70">
+              <Clock className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-slate-500">مطبوعة</p>
+              <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric mt-0.5">{printedCount}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70">
+              <Printer className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+
+        <TabsList className="grid w-full grid-cols-2 h-auto p-1 bg-slate-100/90 dark:bg-muted rounded-2xl border border-slate-200/80">
+          <TabsTrigger
+            value="pending"
+            className="rounded-xl py-2.5 data-[state=active]:bg-white data-[state=active]:text-[#1E2785] data-[state=active]:shadow-sm font-semibold transition-all"
+          >
+            <Clock className="ml-2 h-4 w-4 text-amber-600" />
             معلقة
-            <Badge variant="secondary" className="mr-2 bg-amber-100 text-amber-800">
+            <Badge variant="warning" className="mr-2 numeric">
               {pendingCount}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="printed" className="data-[state=active]:bg-green-600 data-[state=active]:text-white py-3">
-            <Printer className="ml-2 h-4 w-4" />
+          <TabsTrigger
+            value="printed"
+            className="rounded-xl py-2.5 data-[state=active]:bg-white data-[state=active]:text-[#1E2785] data-[state=active]:shadow-sm font-semibold transition-all"
+          >
+            <Printer className="ml-2 h-4 w-4 text-emerald-600" />
             مطبوعة
-            <Badge variant="secondary" className="mr-2 bg-green-100 text-green-800">
+            <Badge variant="success" className="mr-2 numeric">
               {printedCount}
             </Badge>
           </TabsTrigger>
@@ -532,15 +560,15 @@ export function OrdersManagementView() {
           ) : (
             <>
               {pendingOrders.length > 0 && (
-                <Card className="border-amber-200 bg-amber-50 dark:bg-amber-950/30">
-                  <CardContent className="p-4">
+                <Card className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl shadow-sm">
+                  <CardContent className="p-3.5">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100">
-                        <Bell className="h-5 w-5 animate-pulse text-amber-600" />
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00AEEF]/10 border border-[#00AEEF]/20">
+                        <Bell className="h-4 w-4 text-[#00AEEF]" />
                       </div>
                       <div className="flex-1">
-                        <h3 className="font-semibold text-amber-900 dark:text-amber-100">طلبيات بانتظار الطباعة</h3>
-                        <p className="text-sm text-amber-700 dark:text-amber-300 numeric">
+                        <h3 className="font-semibold text-[#1E2785] dark:text-sky-300 text-sm">طلبيات بانتظار الطباعة</h3>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 numeric">
                           لديك {pendingOrders.length} طلبية جديدة
                         </p>
                       </div>
@@ -712,6 +740,7 @@ export function OrdersManagementView() {
                     images={selectedOrder.images}
                     onImageClick={(img) => setFullScreenImage(img)}
                     maxVisible={4}
+                    enableLightbox={false}
                   />
                 </div>
               )}
@@ -732,7 +761,7 @@ export function OrdersManagementView() {
                       handleMarkAsPrinted(selectedOrder)
                       setSelectedOrder(null)
                     }}
-                    className="flex-1 bg-green-600 hover:bg-green-700"
+                    className="flex-1 bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl"
                     disabled={actionInProgress === selectedOrder.id}
                   >
                     <CheckCircle2 className="ml-2 h-4 w-4" />
