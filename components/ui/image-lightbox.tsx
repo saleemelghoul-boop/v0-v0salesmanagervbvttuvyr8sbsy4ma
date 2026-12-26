@@ -221,7 +221,12 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             justifyContent: "center",
             pointerEvents: "auto",
           }}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (e.target === e.currentTarget) {
+              onClose()
+            }
+          }}
           onWheel={handleWheel}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
@@ -252,7 +257,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
         {/* Close button - subtle on mobile */}
         <button
-          onClick={onClose}
+          onClick={(e) => {
+            e.stopPropagation()
+            onClose()
+          }}
           className="fixed top-4 left-4 p-2 z-[10001] active:scale-90 transition-transform pointer-events-auto"
           aria-label="إغلاق"
           style={{ pointerEvents: "auto" }}
@@ -330,7 +338,12 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           justifyContent: "center",
           pointerEvents: "auto",
         }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (e.target === e.currentTarget) {
+            onClose()
+          }
+        }}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -361,7 +374,10 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
       {/* Close button - top left corner */}
       <button
-        onClick={onClose}
+        onClick={(e) => {
+          e.stopPropagation()
+          onClose()
+        }}
         className="fixed top-4 left-4 p-2 z-[10001] active:scale-90 transition-transform pointer-events-auto"
         aria-label="إغلاق"
         style={{ pointerEvents: "auto" }}

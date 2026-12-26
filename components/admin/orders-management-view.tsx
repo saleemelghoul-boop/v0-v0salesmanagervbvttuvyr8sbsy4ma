@@ -641,7 +641,21 @@ export function OrdersManagementView() {
           }
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          className="max-w-2xl max-h-[90vh] overflow-y-auto"
+          onPointerDownOutside={(e) => {
+            if (fullScreenImage) e.preventDefault()
+          }}
+          onInteractOutside={(e) => {
+            if (fullScreenImage) e.preventDefault()
+          }}
+          onEscapeKeyDown={(e) => {
+            if (fullScreenImage) {
+              e.preventDefault()
+              setFullScreenImage(null)
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>تفاصيل الطلبية</DialogTitle>
           </DialogHeader>
@@ -712,6 +726,7 @@ export function OrdersManagementView() {
                     images={selectedOrder.images}
                     onImageClick={(img) => setFullScreenImage(img)}
                     maxVisible={4}
+                    enableLightbox={false}
                   />
                 </div>
               )}
