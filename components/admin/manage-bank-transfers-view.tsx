@@ -490,8 +490,38 @@ export function ManageBankTransfersView() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {transfers.map((transfer) => (
+        <div className="space-y-4">
+          {groupedTransfers.map(([repName, repTransfers]) => {
+            const isCollapsed = collapsedReps.has(repName)
+            const repTotal = repTransfers.reduce((sum, t) => sum + Number(t.amount || 0), 0)
+            return (
+              <div
+                key={repName}
+                className="bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl shadow-sm overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleRepCollapse(repName)}
+                  className="w-full flex items-center justify-between px-4 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 hover:bg-slate-100/80 transition-colors border-b border-slate-200/60"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E2785]/10 text-[#1E2785]">
+                      <User className="h-4 w-4" />
+                    </div>
+                    <div className="text-right">
+                      <h3 className="font-bold text-[#1E2785] dark:text-sky-300 text-sm sm:text-base">{repName}</h3>
+                      <p className="text-xs text-slate-500 numeric">
+                        {repTransfers.length} حوالة • الإجمالي: {repTotal.toLocaleString()} د.ع
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-slate-500">
+                    {isCollapsed ? <ChevronDown className="h-5 w-5" /> : <ChevronUp className="h-5 w-5" />}
+                  </div>
+                </button>
+                {!isCollapsed && (
+                  <div className="p-3 space-y-3">
+                    {repTransfers.map((transfer) => (
             <Card
               key={transfer.id}
               className={selectedIds.has(transfer.id) ? "ring-2 ring-primary bg-primary/5" : ""}
