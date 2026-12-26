@@ -100,7 +100,7 @@ export function TargetSummaryView({ userId }: TargetSummaryProps) {
             </div>
 
             {/* Premium grid placeholder showing what will appear */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6 border-t border-slate-200 dark:border-slate-700">
+            <div className="grid grid-cols-2 gap-3 pt-5 border-t border-slate-200/80 dark:border-slate-700">
               <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-amber-100/50 dark:from-amber-900/10 dark:to-amber-800/10 border border-amber-200/50 dark:border-amber-800/30 opacity-50">
                 <div className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-2 uppercase tracking-wide">
                   الهدف
@@ -160,7 +160,7 @@ export function TargetSummaryView({ userId }: TargetSummaryProps) {
           </div>
 
           {/* Stats Grid - Premium FinTech Style */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <div className="bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-900/20 dark:to-blue-800/20 p-4 rounded-xl border border-blue-200 dark:border-blue-800/30 hover:shadow-sm transition-all duration-300">
               <div className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-2 uppercase tracking-wide">
                 الهدف

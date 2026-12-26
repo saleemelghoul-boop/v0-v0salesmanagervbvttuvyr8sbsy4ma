@@ -193,11 +193,11 @@ export function ManageAdvancesView() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <Badge className="bg-orange-500 text-white">نشطة</Badge>
+        return <Badge variant="warning">نشطة</Badge>
       case "completed":
-        return <Badge className="bg-green-500 text-white">مكتملة</Badge>
+        return <Badge variant="success">مكتملة</Badge>
       case "cancelled":
-        return <Badge className="bg-red-500 text-white">ملغاة</Badge>
+        return <Badge variant="destructive">ملغاة</Badge>
       default:
         return <Badge variant="secondary">{status}</Badge>
     }

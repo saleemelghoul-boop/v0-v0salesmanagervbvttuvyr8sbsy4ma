@@ -60,8 +60,8 @@ export function BottomNav({
   const tabs = variant === "admin" ? adminTabs : salesRepTabs
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t-2 border-border z-50 md:hidden shadow-2xl">
-      <div className="flex items-center justify-around h-16 overflow-x-auto">
+    <nav className="fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-card/95 backdrop-blur-md border-t border-slate-200/80 dark:border-border z-50 md:hidden shadow-[0_-4px_20px_rgba(30,39,133,0.06)]">
+      <div className="flex items-center justify-around h-16 px-1.5 overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon
           const isActive = tab.id === "management" ? isManagementTab : activeTab === tab.id
@@ -74,18 +74,27 @@ export function BottomNav({
                 <DropdownMenuTrigger asChild>
                   <button
                     className={cn(
-                      "flex flex-col items-center justify-center gap-1 flex-1 min-w-0 h-full transition-all px-1 relative",
-                      isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                      "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all px-1 relative",
+                      isActive ? "text-[#1E2785] dark:text-sky-300" : "text-slate-500 hover:text-[#1E2785]",
                     )}
                   >
-                    <Icon
-                      className={cn("w-5 h-5 shrink-0 transition-all", isActive && "fill-primary/30")}
-                      strokeWidth={isActive ? 2.5 : 1.5}
-                    />
-                    <span className="text-[10px] font-semibold truncate max-w-full">{tab.label}</span>
+                    <div
+                      className={cn(
+                        "flex items-center justify-center w-11 h-7 rounded-xl transition-colors",
+                        isActive && "bg-[#00AEEF]/10",
+                      )}
+                    >
+                      <Icon
+                        className={cn("w-5 h-5 shrink-0 transition-all", isActive ? "text-[#1E2785] dark:text-sky-300" : "")}
+                        strokeWidth={isActive ? 2.4 : 1.7}
+                      />
+                    </div>
+                    <span className={cn("text-[10px] truncate max-w-full", isActive ? "font-bold" : "font-medium")}>
+                      {tab.label}
+                    </span>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" side="top" className="mb-2 w-40">
+                <DropdownMenuContent align="center" side="top" className="mb-2 w-40 rounded-xl border-slate-200/80">
                   <DropdownMenuItem onClick={() => onTabChange("stats")}>{t("admin.stats")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("reps")}>{t("admin.reps")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("products")}>{t("admin.products")}</DropdownMenuItem>
@@ -100,22 +109,29 @@ export function BottomNav({
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 flex-1 min-w-0 h-full transition-all px-1 relative",
-                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all px-1 relative",
+                isActive ? "text-[#1E2785] dark:text-sky-300" : "text-slate-500 hover:text-[#1E2785]",
               )}
             >
-              <div className="relative">
+              <div
+                className={cn(
+                  "relative flex items-center justify-center w-11 h-7 rounded-xl transition-colors",
+                  isActive && "bg-[#00AEEF]/10",
+                )}
+              >
                 <Icon
-                  className={cn("w-5 h-5 shrink-0 transition-all", isActive && "fill-primary/30")}
-                  strokeWidth={isActive ? 2.5 : 1.5}
+                  className={cn("w-5 h-5 shrink-0 transition-all", isActive ? "text-[#1E2785] dark:text-sky-300" : "")}
+                  strokeWidth={isActive ? 2.4 : 1.7}
                 />
                 {badge > 0 && (
-                  <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-lg border border-white dark:border-slate-900">
+                  <span className="absolute -top-1.5 -right-0.5 flex h-4.5 min-w-4.5 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white shadow-sm ring-2 ring-white dark:ring-slate-900">
                     {badge > 9 ? "9+" : badge}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] font-semibold truncate max-w-full">{tab.label}</span>
+              <span className={cn("text-[10px] truncate max-w-full", isActive ? "font-bold" : "font-medium")}>
+                {tab.label}
+              </span>
             </button>
           )
         })}

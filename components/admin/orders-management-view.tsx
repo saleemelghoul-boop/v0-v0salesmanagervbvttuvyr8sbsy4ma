@@ -361,12 +361,12 @@ export function OrdersManagementView() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="font-semibold">{order.customer_name}</h4>
                   {isPending ? (
-                    <Badge className="bg-amber-500 text-white">
+                    <Badge variant="warning">
                       <Clock className="ml-1 h-3 w-3" />
                       قيد الانتظار
                     </Badge>
                   ) : (
-                    <Badge className="bg-green-600 text-white">
+                    <Badge variant="success">
                       <Printer className="ml-1 h-3 w-3" />
                       مطبوعة
                     </Badge>
@@ -664,7 +664,7 @@ export function OrdersManagementView() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">الحالة</p>
-                  <Badge className={selectedOrder.status === "printed" ? "bg-green-600" : "bg-amber-500"}>
+                  <Badge variant={selectedOrder.status === "printed" ? "success" : "warning"}>
                     {selectedOrder.status === "printed" ? "مطبوعة" : "قيد الانتظار"}
                   </Badge>
                 </div>
