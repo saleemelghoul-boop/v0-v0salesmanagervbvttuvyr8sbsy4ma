@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
+import { createPortal } from "react-dom"
 import { X, ZoomIn, ZoomOut, RotateCw, Maximize2, Minimize2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -23,8 +24,13 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [isMobile, setIsMobile] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const imageRef = useRef<HTMLImageElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   // Detect mobile device
   useEffect(() => {
@@ -197,16 +203,25 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
     setIsDragging(false)
   }, [])
 
-  if (!isOpen || !imageUrl) return null
+  if (!isOpen || !imageUrl || !mounted) return null
 
   // Mobile: fullscreen image only - no UI elements
   if (isMobile) {
-    return (
+    return createPortal(
       <div
-        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-none"
+        className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-auto"
+        data-image-lightbox="true"
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (e.target === e.currentTarget) {
+            onClose()
+          }
+        }}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        style={{ pointerEvents: "none" }}
+        style={{ pointerEvents: "auto" }}
       >
         <div
           ref={containerRef}
@@ -221,6 +236,11 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             justifyContent: "center",
             pointerEvents: "auto",
           }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => {
+            e.stopPropagation()
+            handleMouseDown(e)
+          }}
           onClick={(e) => {
             e.stopPropagation()
             if (e.target === e.currentTarget) {
@@ -228,7 +248,6 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             }
           }}
           onWheel={handleWheel}
-          onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
@@ -257,6 +276,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
         {/* Close button - subtle on mobile */}
         <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
             onClose()
@@ -313,17 +335,27 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
             <RotateCw className="h-4 w-4 text-white opacity-50" />
           </button>
         </div>
-      </div>
+      </div>,
+      document.body
     )
   }
 
   // Desktop: fullscreen image only - same as mobile
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-none"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-black w-screen h-screen flex items-center justify-center pointer-events-auto"
+      data-image-lightbox="true"
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (e.target === e.currentTarget) {
+          onClose()
+        }
+      }}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      style={{ pointerEvents: "none" }}
+      style={{ pointerEvents: "auto" }}
     >
       <div
         ref={containerRef}
@@ -338,6 +370,11 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           justifyContent: "center",
           pointerEvents: "auto",
         }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => {
+          e.stopPropagation()
+          handleMouseDown(e)
+        }}
         onClick={(e) => {
           e.stopPropagation()
           if (e.target === e.currentTarget) {
@@ -345,7 +382,6 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           }
         }}
         onWheel={handleWheel}
-        onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -374,6 +410,9 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
 
       {/* Close button - top left corner */}
       <button
+        type="button"
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
           onClose()
@@ -430,6 +469,7 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
           <RotateCw className="h-4 w-4 text-white opacity-50" />
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

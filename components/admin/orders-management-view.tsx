@@ -635,8 +635,7 @@ export function OrdersManagementView() {
       <Dialog
         open={!!selectedOrder}
         onOpenChange={(open) => {
-          if (!open) {
-            setFullScreenImage(null)
+          if (!open && !fullScreenImage) {
             setSelectedOrder(null)
           }
         }}
