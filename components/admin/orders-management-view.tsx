@@ -357,9 +357,9 @@ export function OrdersManagementView() {
                 onCheckedChange={() => toggleOrderSelection(order.id)}
                 className="mt-1"
               />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="font-semibold">{order.customer_name}</h4>
+                  <h4 className="font-semibold break-words">{order.customer_name}</h4>
                   {isPending ? (
                     <Badge variant="warning">
                       <Clock className="ml-1 h-3 w-3" />
@@ -372,18 +372,18 @@ export function OrdersManagementView() {
                     </Badge>
                   )}
                 </div>
-                <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Package className="h-3 w-3" />
-                    {order.sales_rep?.full_name || order.sales_rep?.username || "مندوب"}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Package className="h-3 w-3 shrink-0" />
+                    <span className="break-words">{order.sales_rep?.full_name || order.sales_rep?.username || "مندوب"}</span>
                   </span>
-                  <span className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    {new Date(order.created_at).toLocaleDateString("ar")}
+                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                    <Calendar className="h-3 w-3 shrink-0" />
+                    <span>{new Date(order.created_at).toLocaleDateString("ar")}</span>
                   </span>
                   {order.total > 0 && (
-                    <span className="flex items-center gap-1">
-                      <DollarSign className="h-3 w-3" />
+                    <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                      <DollarSign className="h-3 w-3 shrink-0" />
                       <span className="numeric">{order.total.toFixed(2)} د.ع</span>
                     </span>
                   )}

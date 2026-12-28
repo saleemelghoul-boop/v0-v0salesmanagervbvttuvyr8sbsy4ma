@@ -525,6 +525,18 @@ export function BankTransfersView() {
                       </span>
                     </div>
 
+                    {transfer.status === "rejected" && (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                        <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold">
+                          <XIcon className="h-3.5 w-3.5 shrink-0" />
+                          سبب الرفض
+                        </p>
+                        <p className="break-words leading-relaxed">
+                          {transfer.notes?.trim() || "لم يُذكر سبب للرفض"}
+                        </p>
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2">
                       {transfer.transfer_image_url && (
                         <Dialog open={viewImageDialog} onOpenChange={setViewImageDialog}>
