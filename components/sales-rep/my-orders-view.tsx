@@ -14,6 +14,20 @@ import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { useToast } from "@/hooks/use-toast"
 
+function formatOrderDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`
+}
+
+function formatOrderDateTime(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return `${formatOrderDate(value)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 // Skeleton component for loading state
 const OrderSkeleton = memo(function OrderSkeleton() {
   return (
@@ -74,9 +88,9 @@ const OrderCard = memo(function OrderCard({
                   aria-label="Select order"
                 />
               )}
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold">{order.customer_name}</h3>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-semibold break-words">{order.customer_name}</h3>
                   {order.status === "draft" ? (
                     <Badge variant="secondary" className="bg-yellow-100 text-yellow-700">
                       مسودة
@@ -93,15 +107,19 @@ const OrderCard = memo(function OrderCard({
                     <Badge variant="secondary">ملغية</Badge>
                   )}
                 </div>
-                <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    {new Date(order.created_at).toLocaleDateString("ar-SA")}
+                <div className="mt-2 flex flex-col items-start gap-1.5 text-xs text-muted-foreground">
+                  <span
+                    dir="ltr"
+                    style={{ unicodeBidi: "isolate" }}
+                    className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums"
+                  >
+                    <Calendar className="h-3 w-3 shrink-0" />
+                    <span>{formatOrderDate(order.created_at)}</span>
                   </span>
                   {order.total > 0 && (
-                    <span className="flex items-center gap-1 numeric">
-                      <DollarSign className="h-3 w-3" />
-                      {order.total.toFixed(2)} د.ع
+                    <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap numeric">
+                      <DollarSign className="h-3 w-3 shrink-0" />
+                      <span>{order.total.toFixed(2)} د.ع</span>
                     </span>
                   )}
                 </div>
@@ -455,10 +473,10 @@ export function MyOrdersView() {
                   <span className="text-muted-foreground">اسم العميل:</span>
                   <span className="font-medium">{selectedOrder.customer_name}</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">التاريخ:</span>
-                  <span className="font-medium">{new Date(selectedOrder.created_at).toLocaleString("ar-SA")}</span>
-                </div>
+  <div className="flex items-center justify-between gap-3 text-sm">
+  <span className="shrink-0 text-muted-foreground">التاريخ:</span>
+  <span dir="ltr" style={{ unicodeBidi: "isolate" }} className="shrink-0 whitespace-nowrap font-medium tabular-nums">{formatOrderDateTime(selectedOrder.created_at)}</span>
+  </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">الحالة:</span>
                   <Badge
