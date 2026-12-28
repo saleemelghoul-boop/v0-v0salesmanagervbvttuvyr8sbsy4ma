@@ -2,7 +2,19 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { BookOpen, LayoutGrid, List as ListIcon, Loader2, Plus, RefreshCw, Search, X } from "lucide-react"
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  LayoutGrid,
+  List as ListIcon,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react"
 import { db, type Product, type ProductGroup } from "@/lib/database"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
@@ -57,7 +69,6 @@ interface DraftCatalog {
   products: Product[]
 }
 
-const ALL_GROUPS = "all"
 const MULTI_CODE_PATTERN = /^\d{2,4}(?:\s*[-–]\s*\d{2,4})+$/
 
 export function parseMultiCodes(code?: string | null): string[] {
@@ -144,7 +155,7 @@ async function fetchDraftCatalog(): Promise<DraftCatalog> {
 export function DraftReferencePicker({ open, onOpenChange, selected, onChange }: DraftReferencePickerProps) {
   const { t } = useLanguage()
   const [query, setQuery] = useState("")
-  const [activeGroupId, setActiveGroupId] = useState(ALL_GROUPS)
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
 
   const {
@@ -165,29 +176,68 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
 
   const selectedById = useMemo(() => new Map(selected.map((item) => [item.productId, item])), [selected])
 
-  const filteredProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    return products.filter((product) => {
-      if (activeGroupId !== ALL_GROUPS && product.group_id !== activeGroupId) return false
-      if (!normalizedQuery) return true
-      return (
+  const normalizedQuery = query.trim().toLowerCase()
+  const isSearching = normalizedQuery.length > 0
+
+  const activeGroup = useMemo(
+    () => (activeGroupId ? (groups.find((group) => group.id === activeGroupId) ?? null) : null),
+    [groups, activeGroupId],
+  )
+
+  const productGroupById = useMemo(
+    () => new Map(products.map((product) => [product.id, product.group_id ?? null])),
+    [products],
+  )
+
+  const groupStats = useMemo(() => {
+    const counts = new Map<string, number>()
+    const selectedCounts = new Map<string, number>()
+    for (const product of products) {
+      if (!product.group_id) continue
+      counts.set(product.group_id, (counts.get(product.group_id) ?? 0) + 1)
+    }
+    for (const item of selected) {
+      const groupId = productGroupById.get(item.productId)
+      if (!groupId) continue
+      selectedCounts.set(groupId, (selectedCounts.get(groupId) ?? 0) + 1)
+    }
+    return { counts, selectedCounts }
+  }, [products, selected, productGroupById])
+
+  const groupProducts = useMemo(
+    () => (activeGroup ? products.filter((product) => product.group_id === activeGroup.id) : []),
+    [products, activeGroup],
+  )
+
+  const searchGroups = useMemo(
+    () =>
+      isSearching ? groups.filter((group) => group.name?.toLowerCase().includes(normalizedQuery)) : [],
+    [groups, isSearching, normalizedQuery],
+  )
+
+  const searchSections = useMemo(() => {
+    if (!isSearching) return []
+    const matches = products.filter(
+      (product) =>
         product.name?.toLowerCase().includes(normalizedQuery) ||
         product.code?.toLowerCase().includes(normalizedQuery) ||
-        product.description?.toLowerCase().includes(normalizedQuery)
-      )
-    })
-  }, [products, activeGroupId, query])
+        product.description?.toLowerCase().includes(normalizedQuery),
+    )
+    return groups
+      .map((group) => ({
+        group,
+        items: matches.filter((product) => product.group_id === group.id),
+      }))
+      .filter((section) => section.items.length > 0)
+  }, [groups, products, isSearching, normalizedQuery])
 
   const sections = useMemo(
     () =>
-      groups
-        .map((group) => ({
-          group,
-          items: filteredProducts.filter((product) => product.group_id === group.id),
-        }))
-        .filter((section) => section.items.length > 0),
-    [groups, filteredProducts],
+      isSearching ? searchSections : activeGroup ? [{ group: activeGroup, items: groupProducts }] : [],
+    [isSearching, searchSections, activeGroup, groupProducts],
   )
+
+  const hasSearchResults = searchGroups.length > 0 || searchSections.length > 0
 
   const setQuantity = (product: Product, nextQuantity: number) => {
     const quantity = Math.min(9999, Math.round(nextQuantity))
@@ -345,6 +395,90 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
     onOpenChange(nextOpen)
   }
 
+  const openGroup = (groupId: string) => {
+    setQuery("")
+    setActiveGroupId(groupId)
+  }
+
+  const renderGroupCard = (group: ProductGroup) => {
+    const itemCount = groupStats.counts.get(group.id) ?? 0
+    const selectedCount = groupStats.selectedCounts.get(group.id) ?? 0
+    const isGrid = viewMode === "grid"
+
+    const groupIcon = (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+        <Layers className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+      </span>
+    )
+    const selectedBadge =
+      selectedCount > 0 ? (
+        <span
+          title={`${t("draftPicker.selected")}: ${selectedCount}`}
+          className="numeric inline-flex shrink-0 items-center rounded-full bg-primary px-2 py-0.5 text-[11px] font-extrabold text-primary-foreground"
+        >
+          <span className="sr-only">{t("draftPicker.selected")}: </span>
+          {selectedCount}
+        </span>
+      ) : null
+    const enterArrow = (
+      <ChevronLeft
+        className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:-translate-x-0.5"
+        strokeWidth={2.5}
+        aria-hidden="true"
+      />
+    )
+
+    return (
+      <li key={group.id}>
+        <button
+          type="button"
+          onClick={() => openGroup(group.id)}
+          aria-label={`${t("draftPicker.openGroup")} ${group.name} — ${itemCount} ${t("draftPicker.itemsUnit")}`}
+          className={cn(
+            "group flex w-full rounded-xl border-2 border-border/70 bg-card text-start transition-colors hover:border-primary/60 hover:bg-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+            isGrid ? "flex-col gap-2.5 p-3" : "items-center justify-between gap-3 px-3 py-2.5",
+          )}
+        >
+          {isGrid ? (
+            <>
+              <span className="flex w-full items-start justify-between gap-2">
+                {groupIcon}
+                {selectedBadge}
+              </span>
+              <span className="line-clamp-2 text-sm font-extrabold leading-snug text-card-foreground" dir="auto">
+                {group.name}
+              </span>
+              <span className="flex w-full items-center justify-between gap-2 text-xs font-bold text-muted-foreground">
+                <span className="numeric">
+                  {itemCount} {t("draftPicker.itemsUnit")}
+                </span>
+                {enterArrow}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="flex min-w-0 items-center gap-2.5">
+                {groupIcon}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-extrabold text-card-foreground" dir="auto">
+                    {group.name}
+                  </span>
+                  <span className="numeric block text-xs font-bold text-muted-foreground">
+                    {itemCount} {t("draftPicker.itemsUnit")}
+                  </span>
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {selectedBadge}
+                {enterArrow}
+              </span>
+            </>
+          )}
+        </button>
+      </li>
+    )
+  }
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="gap-4 p-4 sm:max-w-2xl sm:p-6">
@@ -433,41 +567,26 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           </div>
         </div>
 
-        {groups.length > 0 && (
-          <div
-            role="group"
-            aria-label={t("draftPicker.allGroups")}
-            className="flex gap-2 overflow-x-auto pb-1"
-          >
-            <button
+        {!isSearching && activeGroup && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-secondary/40 px-2 py-1.5">
+            <Button
               type="button"
-              aria-pressed={activeGroupId === ALL_GROUPS}
-              onClick={() => setActiveGroupId(ALL_GROUPS)}
-              className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors",
-                activeGroupId === ALL_GROUPS
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground",
-              )}
+              size="sm"
+              variant="outline"
+              className="gap-1.5 font-bold"
+              onClick={() => setActiveGroupId(null)}
             >
-              {t("draftPicker.allGroups")}
-            </button>
-            {groups.map((group) => (
-              <button
-                key={group.id}
-                type="button"
-                aria-pressed={activeGroupId === group.id}
-                onClick={() => setActiveGroupId(group.id)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors",
-                  activeGroupId === group.id
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {group.name}
-              </button>
-            ))}
+              <ChevronRight className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              {t("draftPicker.backToGroups")}
+            </Button>
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="truncate text-sm font-extrabold text-primary" dir="auto">
+                {activeGroup.name}
+              </h3>
+              <span className="numeric shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold text-secondary-foreground">
+                {groupProducts.length}
+              </span>
+            </div>
           </div>
         )}
 
@@ -485,25 +604,72 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 {t("createOrderView.refresh")}
               </Button>
             </div>
-          ) : products.length === 0 ? (
+          ) : products.length === 0 || groups.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center text-sm font-semibold text-muted-foreground">
               <BookOpen className="h-8 w-8 text-muted-foreground/60" strokeWidth={2.25} aria-hidden="true" />
               {t("draftPicker.empty")}
             </div>
-          ) : filteredProducts.length === 0 ? (
+          ) : isSearching && !hasSearchResults ? (
             <div className="flex items-center justify-center py-10 text-center text-sm font-semibold text-muted-foreground">
               {t("draftPicker.noResults")}
             </div>
+          ) : !isSearching && !activeGroup ? (
+            <section className="space-y-2">
+              <h3 className="text-sm font-extrabold uppercase tracking-wide text-primary">
+                {t("draftPicker.groupsHeading")}
+              </h3>
+              <ul
+                className={cn(
+                  viewMode === "grid" ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3" : "space-y-2",
+                )}
+              >
+                {groups.map((group) => renderGroupCard(group))}
+              </ul>
+            </section>
           ) : (
-            sections.map(({ group, items }) => (
-              <section key={group.id} className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-primary">{group.name}</h3>
-                  <span className="numeric rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold text-secondary-foreground">
-                    {items.length}
-                  </span>
+            <>
+              {isSearching && searchGroups.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-primary">
+                    {t("draftPicker.groupsHeading")}
+                  </h3>
+                  <ul
+                    className={cn(
+                      viewMode === "grid" ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3" : "space-y-2",
+                    )}
+                  >
+                    {searchGroups.map((group) => renderGroupCard(group))}
+                  </ul>
+                </section>
+              )}
+
+              {isSearching && searchSections.length > 0 && (
+                <h3 className="text-sm font-extrabold uppercase tracking-wide text-primary">
+                  {t("draftPicker.searchResults")}
+                </h3>
+              )}
+
+              {!isSearching && activeGroup && groupProducts.length === 0 ? (
+                <div className="flex items-center justify-center py-10 text-center text-sm font-semibold text-muted-foreground">
+                  {t("draftPicker.groupEmpty")}
                 </div>
-                <ul className={cn(viewMode === "grid" ? "grid grid-cols-2 gap-2" : "space-y-2")}>
+              ) : (
+                sections.map(({ group, items }) => (
+                  <section key={group.id} className="space-y-2">
+                    {isSearching && (
+                      <div className="flex items-center justify-between gap-2">
+                        <h4
+                          className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground"
+                          dir="auto"
+                        >
+                          {group.name}
+                        </h4>
+                        <span className="numeric rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold text-secondary-foreground">
+                          {items.length}
+                        </span>
+                      </div>
+                    )}
+                    <ul className={cn(viewMode === "grid" ? "grid grid-cols-2 gap-2" : "space-y-2")}>
                   {items.map((product) => {
                     const selectedItem = selectedById.get(product.id)
                     const isMixed = Boolean(selectedItem?.mixedQuantities?.length)
@@ -689,10 +855,12 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                         {isGrid && quantityControls}
                       </li>
                     )
-                  })}
-                </ul>
-              </section>
-            ))
+                    })}
+                    </ul>
+                  </section>
+                ))
+              )}
+            </>
           )}
         </div>
 
