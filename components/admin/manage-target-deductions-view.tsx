@@ -3,6 +3,7 @@
 import type React from "react"
 import { useEffect, useState } from "react"
 import { db, type User, type YearlyTarget, type TargetDeduction } from "@/lib/database"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { useLanguage } from "@/lib/language-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -54,7 +55,7 @@ export function ManageTargetDeductionsView() {
   const loadReps = async () => {
     try {
       const users = await db.getUsers()
-      const salesReps = users.filter((u) => u.role === "sales_rep")
+      const salesReps = users.filter((u) => u.role === "sales_rep" && !isDentalCenterAccount(u))
       setReps(salesReps)
       if (salesReps.length > 0) {
         setSelectedRep(salesReps[0])

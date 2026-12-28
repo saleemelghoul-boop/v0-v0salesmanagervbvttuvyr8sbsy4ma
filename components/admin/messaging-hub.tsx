@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react"
 import { db, type User } from "@/lib/database"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -38,7 +39,7 @@ export function MessagingHub() {
   const loadSalesReps = async () => {
     try {
       const users = await db.getUsers()
-      const reps = users.filter((u) => u.role === "sales_rep" && u.is_active)
+      const reps = users.filter((u) => u.role === "sales_rep" && u.is_active && !isDentalCenterAccount(u))
       setSalesReps(reps as SalesRep[])
     } catch (error) {
       console.error("Error loading sales reps:", error)

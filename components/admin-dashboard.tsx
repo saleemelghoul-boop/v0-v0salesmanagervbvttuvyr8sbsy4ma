@@ -21,6 +21,7 @@ import {
   Star,
   CreditCard,
   BookOpen,
+  Building2,
 } from "lucide-react"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
 import { ManageProductsView } from "@/components/admin/manage-products-view"
@@ -31,6 +32,7 @@ import { BroadcastMessage } from "@/components/admin/broadcast-message"
 import { ManageTargetDeductionsView } from "@/components/admin/manage-target-deductions-view"
 import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
 import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
+import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
@@ -54,6 +56,7 @@ type AdminTab =
   | "targets"
   | "advances"
   | "bank_transfers"
+  | "centers"
   | "management"
 
 function BrandedFooter() {
@@ -72,7 +75,7 @@ export function AdminDashboard() {
 
   const hasFullPermission = user?.role === "admin" && (user?.admin_permission === "full" || !user?.admin_permission)
 
-  const isManagementTab = ["stats", "reps", "admins"].includes(activeTab)
+  const isManagementTab = ["stats", "reps", "admins", "centers"].includes(activeTab)
 
   // Check user status periodically - removed from dependency array to prevent infinite loops
   useEffect(() => {
@@ -235,6 +238,13 @@ export function AdminDashboard() {
                     <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.admins")}
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setActiveTab("centers")}
+                    className={activeTab === "centers" ? "bg-primary/10 text-primary" : ""}
+                  >
+                    <Building2 className="h-4 w-4 mr-2" strokeWidth={1.5} />
+                    {t("center.adminNav")}
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => setActiveTab("advances")}
@@ -267,6 +277,7 @@ export function AdminDashboard() {
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
         {activeTab === "admins" && hasFullPermission && <ManageAdminsView />}
+        {activeTab === "centers" && hasFullPermission && <ManageDentalCentersView />}
       </main>
 
       <BrandedFooter />

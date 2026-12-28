@@ -4,11 +4,14 @@ import type React from "react"
 import { useState, useEffect } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { db } from "@/lib/database"
+import { useLanguage } from "@/lib/language-context"
+import { RegisterCenterDialog } from "@/components/dental-center/register-center-dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { Eye, EyeOff, Shield } from "lucide-react"
+import { Building2, Eye, EyeOff, Shield } from "lucide-react"
 
 function BrandedFooter() {
   return (
@@ -22,10 +25,13 @@ export function LoginScreen() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
+  const [showCenterRegister, setShowCenterRegister] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
   const { login, disabledError } = useAuth()
+  const { t } = useLanguage()
 
   useEffect(() => {
     const init = async () => {
@@ -49,16 +55,12 @@ export function LoginScreen() {
     setSuccess("")
 
     try {
-      const result = await login(username.trim(), password.trim())
+      const result = await login(username.trim(), password.trim(), { remember: rememberMe })
 
-      if (result) {
+      if (result.ok) {
         setSuccess("تم تسجيل الدخول بنجاح!")
       } else {
-        if (disabledError) {
-          setError(`${disabledError}`)
-        } else {
-          setError("اسم المستخدم أو كلمة المرور غير صحيحة")
-        }
+        setError(result.error || "اسم المستخدم أو رقم الهاتف أو كلمة المرور غير صحيحة")
       }
     } catch (err: any) {
       setError(`خطأ: ${err.message || "حاول مرة أخرى"}`)
@@ -101,14 +103,15 @@ export function LoginScreen() {
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-3">
               <Label htmlFor="username" className="text-base font-semibold text-foreground">
-                اسم المستخدم
+                اسم المستخدم أو رقم الهاتف
               </Label>
               <Input
                 id="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="أدخل اسم المستخدم"
+                placeholder="أدخل اسم المستخدم أو رقم الهاتف"
+                autoComplete="username"
                 required
                 disabled={loading}
                 className="h-12 text-base bg-input border-2 border-border hover:border-primary/50 focus:border-primary transition-colors"
@@ -145,6 +148,18 @@ export function LoginScreen() {
               </div>
             </div>
 
+            <div className="flex items-center gap-2.5">
+              <Checkbox
+                id="remember-me"
+                checked={rememberMe}
+                onCheckedChange={(checked) => setRememberMe(checked === true)}
+                disabled={loading}
+              />
+              <Label htmlFor="remember-me" className="cursor-pointer text-sm font-semibold text-foreground">
+                البقاء مسجلاً (Stay logged in)
+              </Label>
+            </div>
+
             <Button
               type="submit"
               className="w-full h-12 text-base font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg hover:shadow-xl transition-all duration-200"
@@ -153,6 +168,18 @@ export function LoginScreen() {
               {loading ? "جاري تسجيل الدخول..." : "تسجيل الدخول"}
             </Button>
           </form>
+
+          <div className="space-y-1.5 text-center">
+            <button
+              type="button"
+              onClick={() => setShowCenterRegister(true)}
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 rounded"
+            >
+              <Building2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              {t("login.centerRegister")}
+            </button>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t("login.centerHint")}</p>
+          </div>
 
           <div className="p-4 bg-secondary/50 dark:bg-secondary/30 border-2 border-border rounded-xl">
             <p className="text-sm text-center text-foreground font-semibold mb-3">بيانات الدخول الافتراضية</p>
@@ -168,6 +195,8 @@ export function LoginScreen() {
           <BrandedFooter />
         </CardContent>
       </Card>
+
+      <RegisterCenterDialog open={showCenterRegister} onOpenChange={setShowCenterRegister} />
     </div>
   )
 }

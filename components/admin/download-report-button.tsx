@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { FileDown, Loader2 } from "lucide-react"
 import { db } from "@/lib/database"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { generateMonthlyReport } from "@/lib/pdf-generator"
 
 export function DownloadReportButton() {
@@ -14,7 +15,7 @@ export function DownloadReportButton() {
     try {
       const year = new Date().getFullYear()
       const users = await db.getUsers()
-      const salesReps = users.filter((u) => u.role === "sales_rep")
+      const salesReps = users.filter((u) => u.role === "sales_rep" && !isDentalCenterAccount(u))
 
       const reportData = await Promise.all(
         salesReps.map(async (rep) => {

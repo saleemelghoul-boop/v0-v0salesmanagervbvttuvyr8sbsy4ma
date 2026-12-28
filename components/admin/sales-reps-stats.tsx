@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 import useSWR from "swr"
 import { db, type Order } from "@/lib/database"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { useGlobalUsers } from "@/lib/data-cache"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Users, ShoppingCart, TrendingUp, Award } from "lucide-react"
@@ -33,7 +34,7 @@ export function SalesRepsStats() {
 
   const stats = useMemo(() => {
     const orders = data?.orders ?? []
-    const reps = users.filter((u) => u.role === "sales_rep")
+    const reps = users.filter((u) => u.role === "sales_rep" && !isDentalCenterAccount(u))
 
     const repStats = reps.map((rep) => {
       const repOrders = orders.filter((o) => o.sales_rep_id === rep.id && o.status !== "deleted")

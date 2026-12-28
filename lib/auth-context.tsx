@@ -3,10 +3,14 @@
 import type React from "react"
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react"
 import { db, type User } from "./database"
+import { isDentalCenterAccount } from "./dental-center"
+
+export type LoginResult = { ok: boolean; error?: string }
 
 type AuthContextType = {
   user: User | null
-  login: (username: string, password: string) => Promise<boolean>
+  login: (identifier: string, password: string, options?: { remember?: boolean }) => Promise<LoginResult>
+  startSession: (user: User, remember?: boolean) => void
   logout: () => void
   loading: boolean
   checkUserStatus: () => Promise<boolean>
@@ -15,7 +19,8 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  login: async () => false,
+  login: async () => ({ ok: false }),
+  startSession: () => {},
   logout: () => {},
   loading: true,
   checkUserStatus: async () => true,
@@ -24,7 +29,35 @@ const AuthContext = createContext<AuthContextType>({
 
 const STORAGE_KEY = "sales_current_user"
 const SESSION_EXPIRY_KEY = "sales_session_expiry"
-const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000 // 7 days
+const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000 // 7 days when "stay logged in" is checked
+const SHORT_SESSION_DURATION = 12 * 60 * 60 * 1000 // until the tab closes
+
+function disabledMessageFor(account?: { role?: string | null; email?: string | null } | null) {
+  if (isDentalCenterAccount(account)) {
+    return "تم إيقاف حساب المركز من الإدارة. يرجى التواصل مع إدارة المبيعات."
+  }
+  return "حسابك معطل. يرجى التواصل مع المدير"
+}
+
+function withoutPassword(user: User): User {
+  const { password: _password, ...safeUser } = user
+  return safeUser
+}
+
+function clearStoredSession() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(SESSION_EXPIRY_KEY)
+  } catch {
+    // localStorage might not be available
+  }
+  try {
+    sessionStorage.removeItem(STORAGE_KEY)
+    sessionStorage.removeItem(SESSION_EXPIRY_KEY)
+  } catch {
+    // sessionStorage might not be available
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -41,13 +74,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     setUser(null)
     userRef.current = null
+    clearStoredSession()
+  }, [])
+
+  const persistSession = useCallback((nextUser: User, remember: boolean) => {
+    const safeUser = withoutPassword(nextUser)
+    const duration = remember ? SESSION_DURATION : SHORT_SESSION_DURATION
+    const expiry = String(Date.now() + duration)
+
     try {
-      localStorage.removeItem(STORAGE_KEY)
-      localStorage.removeItem(SESSION_EXPIRY_KEY)
-    } catch (e) {
-      // localStorage might not be available
+      if (remember) {
+        sessionStorage.removeItem(STORAGE_KEY)
+        sessionStorage.removeItem(SESSION_EXPIRY_KEY)
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(safeUser))
+        localStorage.setItem(SESSION_EXPIRY_KEY, expiry)
+      } else {
+        localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem(SESSION_EXPIRY_KEY)
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(safeUser))
+        sessionStorage.setItem(SESSION_EXPIRY_KEY, expiry)
+      }
+    } catch {
+      // Storage might not be available; the in-memory session still works.
     }
   }, [])
+
+  const startSession = useCallback(
+    (nextUser: User, remember = true) => {
+      const safeUser = withoutPassword(nextUser)
+      setDisabledError(null)
+      setUser(safeUser)
+      userRef.current = safeUser
+      persistSession(safeUser, remember)
+    },
+    [persistSession],
+  )
 
   // Stable checkUserStatus that uses ref instead of state dependency
   const checkUserStatus = useCallback(async (): Promise<boolean> => {
@@ -58,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const freshUser = await db.getUserById(currentUser.id)
 
       if (!freshUser || !freshUser.is_active) {
-        setDisabledError("حسابك معطل. يرجى التواصل مع المدير")
+        setDisabledError(disabledMessageFor(freshUser ?? currentUser))
         logout()
         return false
       }
@@ -83,22 +144,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const storedUser = localStorage.getItem(STORAGE_KEY)
-        const sessionExpiry = localStorage.getItem(SESSION_EXPIRY_KEY)
-        
-        // Check if session is still valid
-        if (storedUser && sessionExpiry) {
-          const expiryTime = parseInt(sessionExpiry, 10)
-          if (Date.now() > expiryTime) {
-            // Session expired
-            localStorage.removeItem(STORAGE_KEY)
-            localStorage.removeItem(SESSION_EXPIRY_KEY)
-            setLoading(false)
-            return
-          }
+        let storage: Storage | null = null
+        let storedUser: string | null = null
 
-          const parsedUser = JSON.parse(storedUser)
-          
+        try {
+          storedUser = localStorage.getItem(STORAGE_KEY)
+          if (storedUser) storage = localStorage
+        } catch {
+          // Ignore storage access errors
+        }
+
+        if (!storedUser) {
+          try {
+            storedUser = sessionStorage.getItem(STORAGE_KEY)
+            if (storedUser) storage = sessionStorage
+          } catch {
+            // Ignore storage access errors
+          }
+        }
+
+        const sessionExpiry = storage?.getItem(SESSION_EXPIRY_KEY) ?? null
+
+        // Check if session is still valid
+        if (storedUser && sessionExpiry && Date.now() > parseInt(sessionExpiry, 10)) {
+          clearStoredSession()
+          setLoading(false)
+          return
+        }
+
+        if (storedUser) {
+          const parsedUser = JSON.parse(storedUser) as User
+
           // Try to verify user from DB, but don't block on failure
           try {
             const currentUser = await db.getUserById(parsedUser.id)
@@ -106,14 +182,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (currentUser && currentUser.is_active) {
               setUser(currentUser)
               userRef.current = currentUser
-              // Refresh session expiry
-              localStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + SESSION_DURATION))
+              const duration = storage === sessionStorage ? SHORT_SESSION_DURATION : SESSION_DURATION
+              storage?.setItem(SESSION_EXPIRY_KEY, String(Date.now() + duration))
             } else if (currentUser && !currentUser.is_active) {
-              localStorage.removeItem(STORAGE_KEY)
-              localStorage.removeItem(SESSION_EXPIRY_KEY)
-              setDisabledError("حسابك معطل. يرجى التواصل مع المدير")
+              clearStoredSession()
+              setDisabledError(disabledMessageFor(currentUser))
+            } else if (isDentalCenterAccount(parsedUser)) {
+              // Centers must have a verified active account to stay signed in.
+              clearStoredSession()
+              setDisabledError(disabledMessageFor(parsedUser))
             } else {
-              // User might have been deleted, use cached data as fallback
+              // User might have been deleted for legacy accounts; keep cached data as fallback
               setUser(parsedUser)
               userRef.current = parsedUser
             }
@@ -124,12 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (parseError) {
-        try {
-          localStorage.removeItem(STORAGE_KEY)
-          localStorage.removeItem(SESSION_EXPIRY_KEY)
-        } catch (e) {
-          // Ignore
-        }
+        clearStoredSession()
       }
 
       setLoading(false)
@@ -138,19 +212,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initializeApp()
   }, [])
 
-  const login = async (username: string, password: string): Promise<boolean> => {
+  const login = async (
+    identifier: string,
+    password: string,
+    options?: { remember?: boolean },
+  ): Promise<LoginResult> => {
     setDisabledError(null)
 
     try {
-      const foundUser = await db.login(username, password)
+      const foundUser = await db.login(identifier, password)
 
       if (!foundUser) {
-        return false
+        return { ok: false, error: "اسم المستخدم أو رقم الهاتف أو كلمة المرور غير صحيحة" }
       }
 
       if (!foundUser.is_active) {
-        setDisabledError("حسابك معطل. يرجى التواصل مع المدير")
-        return false
+        const message = disabledMessageFor(foundUser)
+        setDisabledError(message)
+        return { ok: false, error: message }
       }
 
       if (foundUser.role === "admin" && !foundUser.admin_permission) {
@@ -162,25 +241,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      setUser(foundUser)
-      userRef.current = foundUser
-      
-      // Store session with expiry
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(foundUser))
-        localStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + SESSION_DURATION))
-      } catch (e) {
-        // localStorage might not be available
-      }
-      
-      return true
+      startSession(foundUser, options?.remember !== false)
+      return { ok: true }
     } catch (error) {
-      return false
+      return { ok: false, error: "تعذر تسجيل الدخول. حاول مرة أخرى" }
     }
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, checkUserStatus, disabledError }}>
+    <AuthContext.Provider value={{ user, login, startSession, logout, loading, checkUserStatus, disabledError }}>
       {children}
     </AuthContext.Provider>
   )

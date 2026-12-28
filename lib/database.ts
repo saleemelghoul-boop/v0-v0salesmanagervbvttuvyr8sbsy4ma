@@ -1,28 +1,56 @@
 import { supabase } from "./supabase-client"
+import {
+  CENTER_PROFILE_EMAIL_PREFIX,
+  DENTAL_CENTER_ROLE,
+  isDentalCenterAccount,
+  parseCenterProfile,
+  serializeCenterProfile,
+} from "./dental-center"
+import { hashPassword, verifyPassword } from "./password"
+import { isValidPhoneDigits, normalizePhone } from "./phone"
 
 /* =======================
    Types
 ======================= */
 
 export type OrderStatus = "draft" | "pending" | "printed" | "deleted"
+export type UserRole = "admin" | "sales_rep" | typeof DENTAL_CENTER_ROLE
 
 export interface User {
   id: string
   username: string
   full_name: string
-  role: "admin" | "sales_rep"
+  role: UserRole
   is_active: boolean
   admin_permission?: string
   password?: string
   phone?: string
+  email?: string | null
+  created_at?: string
+}
+
+export interface OrderLineItem {
+  productId: string
+  name: string
+  code?: string
+  unit?: string
+  quantity: number
+  price?: number
+  variantLabel?: string
+  variantCode?: string
+  mixedQuantities?: { label: string; code?: string; quantity: number }[]
 }
 
 export interface Order {
   id: string
   sales_rep_id: string
+  customer_id?: string
   customer_name: string
   status: OrderStatus
   total: number
+  total_price?: number | null
+  items?: OrderLineItem[] | string | null
+  notes?: string | null
   text_order?: string
   images?: string[]
   created_at: string
@@ -164,22 +192,40 @@ class Database {
   private defaultDataInitialized = false
 
   /* ---------- Authentication ---------- */
-  async login(username: string, password: string): Promise<User | null> {
+  async login(identifier: string, password: string): Promise<User | null> {
     try {
-      const { data, error } = await supabase
-        .from("users")
-        .select("id, username, full_name, role, is_active, admin_permission, password, phone")
-        .eq("username", username)
-        .single()
+      const trimmed = identifier.trim()
+      if (!trimmed) return null
 
-      if (error) {
+      const columns = "id, username, full_name, role, is_active, admin_permission, password, phone, email"
+
+      const { data: byUsername } = await supabase
+        .from("users")
+        .select(columns)
+        .eq("username", trimmed)
+        .maybeSingle()
+
+      let account: any = byUsername
+
+      if (!account) {
+        const digits = normalizePhone(trimmed)
+        if (digits.length >= 4) {
+          const { data: byPhone } = await supabase
+            .from("users")
+            .select(columns)
+            .or(`username.eq.${digits},phone.eq.${digits}`)
+            .limit(1)
+            .maybeSingle()
+          account = byPhone
+        }
+      }
+
+      if (!account || !(await verifyPassword(password, account.password))) {
         return null
       }
 
-      if (data && data.password === password) {
-        return data as User
-      }
-      return null
+      const { password: _storedPassword, ...safeUser } = account
+      return safeUser as User
     } catch (err: any) {
       return null
     }
@@ -222,14 +268,14 @@ class Database {
   async getUsers(): Promise<User[]> {
     const { data } = await supabase
       .from("users")
-      .select("id, username, full_name, role, is_active, admin_permission, phone")
+      .select("id, username, full_name, role, is_active, admin_permission, phone, email")
     return data || []
   }
 
   async getUserById(userId: string): Promise<User | null> {
     const { data } = await supabase
       .from("users")
-      .select("id, username, full_name, role, is_active, admin_permission, phone")
+      .select("id, username, full_name, role, is_active, admin_permission, phone, email, created_at")
       .eq("id", userId)
       .single()
     return data as User | null
@@ -238,10 +284,16 @@ class Database {
   async getSalesReps(): Promise<Pick<User, "id" | "full_name" | "phone">[]> {
     const { data } = await supabase
       .from("users")
-      .select("id, full_name, phone")
+      .select("id, full_name, phone, role, email")
       .eq("role", "sales_rep")
       .eq("is_active", true)
-    return data || []
+    return (data || [])
+      .filter((user: { role?: string; email?: string | null }) => !isDentalCenterAccount(user))
+      .map((user: { id: string; full_name: string; phone?: string }) => ({
+        id: user.id,
+        full_name: user.full_name,
+        phone: user.phone,
+      }))
   }
 
   async addUser(user: Partial<User>): Promise<User> {
@@ -265,6 +317,171 @@ class Database {
 
   async deleteUser(userId: string): Promise<void> {
     await supabase.from("users").delete().eq("id", userId)
+  }
+
+  /* ---------- Dental centers ---------- */
+  async registerDentalCenter(input: {
+    centerName: string
+    doctorName: string
+    phone: string
+    location?: string
+    address: string
+    password: string
+  }): Promise<User> {
+    const centerName = input.centerName.trim()
+    const doctorName = input.doctorName.trim()
+    const address = input.address.trim()
+    const password = input.password.trim()
+    const digits = normalizePhone(input.phone)
+
+    if (!centerName || !doctorName || !address || !password) {
+      throw new Error("الرجاء إكمال جميع الحقول المطلوبة")
+    }
+    if (!isValidPhoneDigits(digits)) {
+      throw new Error("الرجاء إدخال رقم هاتف صحيح")
+    }
+    if (password.length < 6) {
+      throw new Error("كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+    }
+
+    const { data: existing } = await supabase
+      .from("users")
+      .select("id")
+      .or(`username.eq.${digits},phone.eq.${digits}`)
+      .limit(1)
+
+    if (existing && existing.length > 0) {
+      throw new Error("رقم الهاتف مسجل مسبقاً")
+    }
+
+    const hashedPassword = await hashPassword(password)
+
+    const { data, error } = await supabase
+      .from("users")
+      .insert({
+        username: digits,
+        full_name: centerName,
+        // users.role_check only accepts admin/sales_rep; center identity rides in email profile
+        role: "sales_rep",
+        phone: digits,
+        password: hashedPassword,
+        email: serializeCenterProfile({
+          doctorName,
+          location: input.location || "",
+          address,
+        }),
+        is_active: true,
+      })
+      .select("id, username, full_name, role, is_active, admin_permission, phone, email, created_at")
+      .single()
+
+    if (error) {
+      console.error("[v0] Error registering dental center:", error)
+      if ((error as any).code === "23505") {
+        throw new Error("رقم الهاتف مسجل مسبقاً")
+      }
+      throw new Error("تعذر إنشاء حساب المركز. حاول مرة أخرى")
+    }
+
+    return data as User
+  }
+
+  async getDentalCenters(): Promise<User[]> {
+    const { data, error } = await supabase
+      .from("users")
+      .select("id, username, full_name, role, is_active, phone, email, created_at")
+      .eq("role", "sales_rep")
+      .like("email", `${CENTER_PROFILE_EMAIL_PREFIX}%`)
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("[v0] Error fetching dental centers:", error)
+      return []
+    }
+    return (data as User[]) || []
+  }
+
+  async setDentalCenterActive(centerId: string, isActive: boolean): Promise<boolean> {
+    const { error } = await supabase
+      .from("users")
+      .update({ is_active: isActive })
+      .eq("id", centerId)
+      .eq("role", "sales_rep")
+      .like("email", `${CENTER_PROFILE_EMAIL_PREFIX}%`)
+
+    if (error) {
+      console.error("[v0] Error updating dental center status:", error)
+      return false
+    }
+    return true
+  }
+
+  async getActiveAdminIds(): Promise<string[]> {
+    const { data, error } = await supabase
+      .from("users")
+      .select("id")
+      .eq("role", "admin")
+      .eq("is_active", true)
+
+    if (error) {
+      console.error("[v0] Error fetching admins:", error)
+      return []
+    }
+    return (data || []).map((row: { id: string }) => row.id)
+  }
+
+  /**
+   * Orders require a customers row through orders_customer_id_fkey. Centers use
+   * a single private stub customer row tied to their own account.
+   */
+  async ensureCenterCustomer(
+    center: Pick<User, "id" | "full_name" | "phone" | "email">,
+  ): Promise<string> {
+    const { data: existing, error: existingError } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("sales_rep_id", center.id)
+      .limit(1)
+      .maybeSingle()
+
+    if (existingError) {
+      console.error("[v0] Error reading center customer stub:", existingError)
+      throw new Error("تعذر تجهيز حساب المركز للطلبية")
+    }
+    if (existing?.id) return existing.id as string
+
+    const profile = parseCenterProfile(center.email)
+    const { data, error } = await supabase
+      .from("customers")
+      .insert({
+        sales_rep_id: center.id,
+        name: center.full_name || "مركز أسنان",
+        phone: center.phone || "",
+        address: profile.address || "",
+      })
+      .select("id")
+      .single()
+
+    if (error || !data?.id) {
+      console.error("[v0] Error creating center customer stub:", error)
+      throw new Error("تعذر تجهيز حساب المركز للطلبية")
+    }
+    return data.id as string
+  }
+
+  async notifyAdminsForCenterOrder(orderId: string, centerName: string): Promise<void> {
+    const adminIds = await this.getActiveAdminIds()
+    await Promise.all(
+      adminIds.map((adminId) =>
+        this.addNotification({
+          user_id: adminId,
+          message: `طلبية جديدة من ${centerName}`,
+          type: "order_submitted",
+          is_read: false,
+          related_order_id: orderId,
+        }),
+      ),
+    )
   }
 
   /* ---------- Orders ---------- */
@@ -383,7 +600,9 @@ class Database {
     // Data query - only essential fields for list view
     const dataQuery = supabase
       .from("orders")
-      .select("id, sales_rep_id, customer_name, status, total, text_order, images, created_at")
+      .select(
+        "id, sales_rep_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
+      )
       .eq("sales_rep_id", salesRepId)
       .neq("status", "deleted")
       .order("created_at", { ascending: false })
@@ -398,11 +617,18 @@ class Database {
   }
 
   async addOrder(order: Partial<Order>): Promise<Order> {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("orders")
       .insert(order)
-      .select("id, sales_rep_id, customer_name, status, total, text_order, images, created_at")
+      .select(
+        "id, sales_rep_id, customer_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
+      )
       .single()
+
+    if (error) {
+      console.error("[v0] Error adding order:", error)
+      throw new Error(error.message || "add order failed")
+    }
     return data as Order
   }
 
@@ -436,6 +662,72 @@ class Database {
       return false
     }
     return true
+  }
+
+  private readonly centerOrderColumns =
+    "id, sales_rep_id, customer_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at"
+
+  async getOwnOrder(orderId: string, ownerId: string): Promise<Order | null> {
+    const { data, error } = await supabase
+      .from("orders")
+      .select(this.centerOrderColumns)
+      .eq("id", orderId)
+      .eq("sales_rep_id", ownerId)
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error fetching own order:", error)
+      return null
+    }
+    return data as Order | null
+  }
+
+  async updateOwnDraftOrder(
+    orderId: string,
+    ownerId: string,
+    updates: Partial<Order>,
+  ): Promise<Order | null> {
+    const allowedUpdates: Partial<Order> = {}
+    if (updates.customer_name !== undefined) allowedUpdates.customer_name = updates.customer_name
+    if (updates.status !== undefined) allowedUpdates.status = updates.status
+    if (updates.total !== undefined) allowedUpdates.total = updates.total
+    if (updates.total_price !== undefined) allowedUpdates.total_price = updates.total_price
+    if (updates.items !== undefined) allowedUpdates.items = updates.items
+    if (updates.notes !== undefined) allowedUpdates.notes = updates.notes
+    if (updates.text_order !== undefined) allowedUpdates.text_order = updates.text_order
+    if (updates.images !== undefined) allowedUpdates.images = updates.images
+
+    const { data, error } = await supabase
+      .from("orders")
+      .update(allowedUpdates)
+      .eq("id", orderId)
+      .eq("sales_rep_id", ownerId)
+      .eq("status", "draft")
+      .select(this.centerOrderColumns)
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error updating own draft order:", error)
+      throw error
+    }
+    return data as Order | null
+  }
+
+  async deleteOwnDraftOrder(orderId: string, ownerId: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("orders")
+      .delete()
+      .eq("id", orderId)
+      .eq("sales_rep_id", ownerId)
+      .eq("status", "draft")
+      .select("id")
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error deleting own draft order:", error)
+      return false
+    }
+    return Boolean(data)
   }
 
   /* ---------- Order Items ---------- */
