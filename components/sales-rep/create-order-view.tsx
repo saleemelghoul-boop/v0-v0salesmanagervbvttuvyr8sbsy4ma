@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import useSWR from "swr"
 import { useAuth } from "@/lib/auth-context"
 import { db, type Customer, type Order, type OrderLineItem } from "@/lib/database"
@@ -12,7 +12,13 @@ import { Label } from "@/components/ui/label"
 import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check, Phone, MapPin, BookOpen, X, Building2 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { useLanguage } from "@/lib/language-context"
-import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
+import {
+  buildOrderImagePath,
+  createOrderImageKey,
+  deleteOrderImageByPath,
+  getOrderImagePathFromUrl,
+  uploadOrderImageWithFallback,
+} from "@/lib/order-image-upload"
 import { CustomerSearch } from "@/components/customer-search"
 import { CustomerQuickStats } from "@/components/sales-rep/customer-quick-stats"
 import { CenterInvoiceSummary } from "@/components/dental-center/center-invoice-summary"
@@ -52,6 +58,9 @@ export function CreateOrderView({
   const [draftPickerOpen, setDraftPickerOpen] = useState(false)
   const [compressing, setCompressing] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState({ completed: 0, total: 0 })
+  const uploadScopeRef = useRef(editingOrder?.id ? `order-${editingOrder.id}` : createOrderImageKey("order"))
+  const removedImagePathsRef = useRef<Set<string>>(new Set())
+  const reusableImagePathsRef = useRef<string[]>([])
   const [summary, setSummary] = useState<{ items: OrderLineItem[]; total: number; note?: string } | null>(null)
 
   // Use SWR for caching customers data efficiently
@@ -100,6 +109,27 @@ export function CreateOrderView({
     }
   }, [isCenter])
 
+  const getUploadFolder = () => `orders/${user?.id || "unknown"}/${uploadScopeRef.current}`
+
+  const takeNextUploadPath = () => {
+    const reusablePath = reusableImagePathsRef.current.shift()
+    if (reusablePath) {
+      removedImagePathsRef.current.delete(reusablePath)
+      return reusablePath
+    }
+    return buildOrderImagePath(getUploadFolder(), createOrderImageKey("image"))
+  }
+
+  const uploadImageToPath = async (file: File, path: string) => {
+    const imageUrl = await uploadOrderImageWithFallback(file, path)
+    // If storage fell back to a data URL, the object at this path was not
+    // replaced, so schedule it for cleanup once the order is saved.
+    if (!getOrderImagePathFromUrl(imageUrl)) {
+      removedImagePathsRef.current.add(path)
+    }
+    return imageUrl
+  }
+
   const handleCameraCapture = () => {
     const input = document.createElement("input")
     input.type = "file"
@@ -107,23 +137,20 @@ export function CreateOrderView({
     input.setAttribute("capture", "environment")
     input.onchange = async (e: any) => {
       const file = e.target?.files?.[0]
-      if (file) {
-        setCompressing(true)
-        setCompressionProgress({ completed: 0, total: 1 })
-        try {
-          const compressed = await compressImage(file, {
-            maxWidthOrHeight: 1080,
-            maxSizeKB: 500,
-            quality: 0.8,
-          })
-          setAttachedImages((prev) => [...prev, compressed])
-          setCompressionProgress({ completed: 1, total: 1 })
-        } catch (error) {
-          console.error("Compression error:", error)
-          alert("فشل ضغط الصورة")
-        } finally {
-          setCompressing(false)
-        }
+      if (!file) return
+
+      setCompressing(true)
+      setCompressionProgress({ completed: 0, total: 1 })
+      try {
+        const path = takeNextUploadPath()
+        const imageUrl = await uploadImageToPath(file, path)
+        setAttachedImages((prev) => [...prev, imageUrl])
+        setCompressionProgress({ completed: 1, total: 1 })
+      } catch (error) {
+        console.error("[v0] Camera image upload error:", error)
+        alert("فشل رفع الصورة")
+      } finally {
+        setCompressing(false)
       }
     }
     input.click()
@@ -140,31 +167,36 @@ export function CreateOrderView({
 
       setCompressing(true)
       setCompressionProgress({ completed: 0, total: files.length })
+      let completed = 0
 
       try {
-        const compressedImages = await compressImages(
-          files,
-          {
-            maxWidthOrHeight: 1080,
-            maxSizeKB: 500,
-            quality: 0.8,
-          },
-          (completed, total) => {
-            setCompressionProgress({ completed, total })
+        const uploads = files.map(async (file) => {
+          const path = takeNextUploadPath()
+          try {
+            return await uploadImageToPath(file, path)
+          } catch (error) {
+            console.error("[v0] Gallery image upload error:", error)
+            return null
+          } finally {
+            completed += 1
+            setCompressionProgress({ completed, total: files.length })
           }
+        })
+
+        const uploadedImages = (await Promise.all(uploads)).filter(
+          (imageUrl): imageUrl is string => imageUrl !== null,
         )
-        
-        // Only update state once with all compressed images
-        if (compressedImages.length > 0) {
-          setAttachedImages((prev) => [...prev, ...compressedImages])
+
+        if (uploadedImages.length > 0) {
+          setAttachedImages((prev) => [...prev, ...uploadedImages])
         }
-        
-        if (compressedImages.length < files.length) {
-          alert(`تم ضغط ${compressedImages.length} من ${files.length} صور فقط. بعض الصور قد تكون غير صحيحة`)
+
+        if (uploadedImages.length < files.length) {
+          alert(`تم رفع ${uploadedImages.length} من ${files.length} صور فقط. بعض الصور قد تكون غير صحيحة`)
         }
       } catch (error) {
-        console.error("Compression error:", error)
-        alert("فشل ضغط بعض الصور")
+        console.error("[v0] Gallery image upload error:", error)
+        alert("فشل رفع بعض الصور")
       } finally {
         setCompressing(false)
       }
@@ -173,7 +205,14 @@ export function CreateOrderView({
   }
 
   const removeImage = (index: number) => {
-    setAttachedImages(attachedImages.filter((_, i) => i !== index))
+    const removedPath = getOrderImagePathFromUrl(attachedImages[index])
+    if (removedPath) {
+      removedImagePathsRef.current.add(removedPath)
+      if (!reusableImagePathsRef.current.includes(removedPath)) {
+        reusableImagePathsRef.current.push(removedPath)
+      }
+    }
+    setAttachedImages((prev) => prev.filter((_, i) => i !== index))
   }
 
   const updateDraftQuantity = (productId: string, quantity: number) => {
@@ -237,7 +276,17 @@ export function CreateOrderView({
     images: attachedImages,
   })
 
+  const cleanupRemovedImages = () => {
+    const paths = Array.from(removedImagePathsRef.current)
+    removedImagePathsRef.current.clear()
+    reusableImagePathsRef.current = []
+    paths.forEach((path) => {
+      void deleteOrderImageByPath(path)
+    })
+  }
+
   const resetOrderForm = () => {
+    cleanupRemovedImages()
     setSelectedCustomerId("")
     setAttachedImages([])
     setTextOrder("")
