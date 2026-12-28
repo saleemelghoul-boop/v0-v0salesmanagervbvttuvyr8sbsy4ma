@@ -587,7 +587,7 @@ export function ManageBankTransfersView() {
                   )}
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2 pt-2 border-t">
+                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t">
                     {transfer.transfer_image_url && (
                       <Dialog open={viewImageDialog} onOpenChange={setViewImageDialog}>
                         <DialogTrigger asChild>
@@ -595,7 +595,7 @@ export function ManageBankTransfersView() {
                             variant="outline"
                             size="sm"
                             onClick={() => setSelectedTransfer(transfer)}
-                            className="gap-2"
+                            className="gap-2 min-h-10 sm:min-h-9 max-w-full h-auto py-2 whitespace-normal text-right"
                           >
                             <Eye className="h-4 w-4" />
                             عرض الصورة ({((transfer.transfer_image_size || 0) / 1024).toFixed(1)} KB)
@@ -641,7 +641,7 @@ export function ManageBankTransfersView() {
                         <Button
                           size="sm"
                           variant="default"
-                          className="flex-1 gap-1"
+                          className="flex-1 basis-32 min-h-10 sm:min-h-9 gap-1"
                           onClick={() => handleApprove(transfer)}
                           disabled={isProcessing}
                         >
@@ -654,7 +654,7 @@ export function ManageBankTransfersView() {
                             <Button
                               size="sm"
                               variant="destructive"
-                              className="flex-1 gap-1"
+                              className="flex-1 basis-32 min-h-10 sm:min-h-9 gap-1"
                               disabled={isProcessing}
                             >
                               <XIcon className="h-4 w-4" />
@@ -691,10 +691,11 @@ export function ManageBankTransfersView() {
                     <Button
                       size="sm"
                       variant="destructive"
-                      className="flex-1 gap-1"
+                      className="w-full sm:w-auto sm:ms-auto min-h-11 sm:min-h-9 gap-1.5"
                       onClick={() => handleDeleteSingle(transfer.id)}
                       disabled={isProcessing}
                     >
+                      <Trash2 className="h-4 w-4" />
                       حذف
                     </Button>
                   </div>
