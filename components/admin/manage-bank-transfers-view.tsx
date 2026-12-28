@@ -9,8 +9,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Check, X as XIcon, Eye, Filter, Landmark, Plus, Trash2, ChevronDown, ChevronUp, User } from "lucide-react"
+import { Check, X as XIcon, Eye, Filter, Landmark, Plus, Trash2, ChevronDown, ChevronUp, User, Download, ExternalLink } from "lucide-react"
 import Image from "next/image"
+
+function getTransferImageFileName(transfer: BankTransfer) {
+  const url = transfer.transfer_image_url || ""
+  let extension = "jpg"
+
+  if (url.startsWith("data:")) {
+    const match = url.match(/^data:image\/([a-zA-Z0-9.+-]+)/)
+    if (match) {
+      const subtype = match[1].split("+")[0].toLowerCase()
+      extension = subtype === "jpeg" ? "jpg" : subtype
+    }
+  } else {
+    const match = url.split("?")[0].match(/\.([a-zA-Z0-9]{2,5})$/)
+    if (match) extension = match[1].toLowerCase()
+  }
+
+  const reference = (transfer.transfer_number || transfer.id).replace(/[\\/:*?"<>|\s]+/g, "-")
+  return `حوالة-${reference}.${extension}`
+}
 
 export function ManageBankTransfersView() {
   const { t, language } = useLanguage()
@@ -27,6 +46,7 @@ export function ManageBankTransfersView() {
   const [newBankName, setNewBankName] = useState("")
   const [isBankSaving, setIsBankSaving] = useState(false)
   const [showBanksDialog, setShowBanksDialog] = useState(false)
+  const [isImageDownloading, setIsImageDownloading] = useState(false)
   const [collapsedReps, setCollapsedReps] = useState<Set<string>>(new Set())
 
   const {
@@ -167,6 +187,54 @@ export function ManageBankTransfersView() {
       alert("فشل رفض الحوالة")
     } finally {
       setIsProcessing(false)
+    }
+  }
+
+  const handleDownloadImage = async (transfer: BankTransfer) => {
+    const url = transfer.transfer_image_url
+    if (!url) return
+
+    const fileName = getTransferImageFileName(transfer)
+    setIsImageDownloading(true)
+    try {
+      let href = url
+      let objectUrl: string | null = null
+
+      if (!url.startsWith("data:")) {
+        const response = await fetch(url)
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        objectUrl = URL.createObjectURL(await response.blob())
+        href = objectUrl
+      }
+
+      const link = document.createElement("a")
+      link.href = href
+      link.download = fileName
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 1500)
+
+      setSuccessMessage("تم حفظ صورة الحوالة")
+      setTimeout(() => setSuccessMessage(""), 3000)
+    } catch (error) {
+      console.error("[v0] Direct transfer image download failed:", error)
+      if (url.startsWith("data:")) {
+        const previewWindow = window.open("", "_blank")
+        if (previewWindow) {
+          const image = previewWindow.document.createElement("img")
+          image.src = url
+          image.alt = "Transfer"
+          image.style.maxWidth = "100%"
+          previewWindow.document.body.appendChild(image)
+        } else {
+          alert("تعذر حفظ الصورة تلقائياً. يمكنك الضغط مطولاً على الصورة لاختيار حفظها.")
+        }
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer")
+      }
+    } finally {
+      setIsImageDownloading(false)
     }
   }
 
@@ -629,6 +697,30 @@ export function ManageBankTransfersView() {
                                 <p>العميل: {selectedTransfer.customer_name}</p>
                                 <p>المصرف: {selectedTransfer.bank_name}</p>
                                 <p>المبلغ: {selectedTransfer.amount.toLocaleString()} د.ع</p>
+                              </div>
+                              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => handleDownloadImage(selectedTransfer)}
+                                  disabled={isImageDownloading}
+                                  className="min-h-11 sm:min-h-9 gap-2"
+                                >
+                                  <Download className="h-4 w-4" />
+                                  {isImageDownloading ? "جاري حفظ الصورة..." : "حفظ الصورة"}
+                                </Button>
+                                {!selectedTransfer.transfer_image_url.startsWith("data:") && (
+                                  <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-9 gap-2">
+                                    <a
+                                      href={selectedTransfer.transfer_image_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      <ExternalLink className="h-4 w-4" />
+                                      فتح في تبويب جديد
+                                    </a>
+                                  </Button>
+                                )}
                               </div>
                             </div>
                           )}

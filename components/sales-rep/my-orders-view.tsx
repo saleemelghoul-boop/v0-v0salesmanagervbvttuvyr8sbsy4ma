@@ -14,6 +14,20 @@ import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { useToast } from "@/hooks/use-toast"
 
+function formatOrderDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`
+}
+
+function formatOrderDateTime(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return `${formatOrderDate(value)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 // Skeleton component for loading state
 const OrderSkeleton = memo(function OrderSkeleton() {
   return (
@@ -93,10 +107,14 @@ const OrderCard = memo(function OrderCard({
                     <Badge variant="secondary">ملغية</Badge>
                   )}
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                <div className="mt-2 flex flex-col items-start gap-1.5 text-xs text-muted-foreground">
+                  <span
+                    dir="ltr"
+                    style={{ unicodeBidi: "isolate" }}
+                    className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums"
+                  >
                     <Calendar className="h-3 w-3 shrink-0" />
-                    <span>{new Date(order.created_at).toLocaleDateString("ar-SA")}</span>
+                    <span>{formatOrderDate(order.created_at)}</span>
                   </span>
                   {order.total > 0 && (
                     <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap numeric">
@@ -457,7 +475,7 @@ export function MyOrdersView() {
                 </div>
   <div className="flex items-center justify-between gap-3 text-sm">
   <span className="shrink-0 text-muted-foreground">التاريخ:</span>
-  <span className="shrink-0 whitespace-nowrap font-medium">{new Date(selectedOrder.created_at).toLocaleString("ar-SA")}</span>
+  <span dir="ltr" style={{ unicodeBidi: "isolate" }} className="shrink-0 whitespace-nowrap font-medium tabular-nums">{formatOrderDateTime(selectedOrder.created_at)}</span>
   </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">الحالة:</span>

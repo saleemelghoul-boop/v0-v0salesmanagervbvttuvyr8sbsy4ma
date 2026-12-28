@@ -45,6 +45,20 @@ const showBrandedToast = {
 
 const ORDERS_PER_PAGE = 15
 
+function formatOrderDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`
+}
+
+function formatOrderDateTime(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  const pad = (part: number) => String(part).padStart(2, "0")
+  return `${formatOrderDate(value)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 // Skeleton loader
 const OrderSkeleton = memo(function OrderSkeleton() {
   return (
@@ -372,14 +386,18 @@ export function OrdersManagementView() {
                     </Badge>
                   )}
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-                  <span className="flex min-w-0 items-center gap-1.5">
+                <div className="mt-2 flex flex-col items-start gap-1.5 text-xs text-muted-foreground">
+                  <span className="flex min-w-0 max-w-full items-center gap-1.5">
                     <Package className="h-3 w-3 shrink-0" />
                     <span className="break-words">{order.sales_rep?.full_name || order.sales_rep?.username || "مندوب"}</span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                  <span
+                    dir="ltr"
+                    style={{ unicodeBidi: "isolate" }}
+                    className="flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums"
+                  >
                     <Calendar className="h-3 w-3 shrink-0" />
-                    <span>{new Date(order.created_at).toLocaleDateString("ar")}</span>
+                    <span>{formatOrderDate(order.created_at)}</span>
                   </span>
                   {order.total > 0 && (
                     <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
@@ -701,7 +719,7 @@ export function OrdersManagementView() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">التاريخ</p>
-                  <p className="font-medium">{new Date(selectedOrder.created_at).toLocaleString("ar")}</p>
+                  <p dir="ltr" style={{ unicodeBidi: "isolate" }} className="font-medium tabular-nums text-right">{formatOrderDateTime(selectedOrder.created_at)}</p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">الحالة</p>
