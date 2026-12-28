@@ -17,7 +17,8 @@ import {
   createOrderImageKey,
   deleteOrderImageByPath,
   getOrderImagePathFromUrl,
-  uploadOrderImageWithFallback,
+  getOrderImageUploadErrorMessage,
+  uploadOrderImage,
 } from "@/lib/order-image-upload"
 import { CustomerSearch } from "@/components/customer-search"
 import { CustomerQuickStats } from "@/components/sales-rep/customer-quick-stats"
@@ -121,13 +122,17 @@ export function CreateOrderView({
   }
 
   const uploadImageToPath = async (file: File, path: string) => {
-    const imageUrl = await uploadOrderImageWithFallback(file, path)
-    // If storage fell back to a data URL, the object at this path was not
-    // replaced, so schedule it for cleanup once the order is saved.
-    if (!getOrderImagePathFromUrl(imageUrl)) {
+    try {
+      return await uploadOrderImage(file, path)
+    } catch (error) {
+      // Put the path back so a retry can reuse it and cleanup still removes the
+      // object that was previously at this path.
+      if (!reusableImagePathsRef.current.includes(path)) {
+        reusableImagePathsRef.current.unshift(path)
+      }
       removedImagePathsRef.current.add(path)
+      throw error
     }
-    return imageUrl
   }
 
   const handleCameraCapture = () => {
@@ -148,7 +153,7 @@ export function CreateOrderView({
         setCompressionProgress({ completed: 1, total: 1 })
       } catch (error) {
         console.error("[v0] Camera image upload error:", error)
-        alert("فشل رفع الصورة")
+        toast.error(getOrderImageUploadErrorMessage(error))
       } finally {
         setCompressing(false)
       }
@@ -168,6 +173,7 @@ export function CreateOrderView({
       setCompressing(true)
       setCompressionProgress({ completed: 0, total: files.length })
       let completed = 0
+      const failures: unknown[] = []
 
       try {
         const uploads = files.map(async (file) => {
@@ -176,6 +182,7 @@ export function CreateOrderView({
             return await uploadImageToPath(file, path)
           } catch (error) {
             console.error("[v0] Gallery image upload error:", error)
+            failures.push(error)
             return null
           } finally {
             completed += 1
@@ -191,12 +198,17 @@ export function CreateOrderView({
           setAttachedImages((prev) => [...prev, ...uploadedImages])
         }
 
-        if (uploadedImages.length < files.length) {
-          alert(`تم رفع ${uploadedImages.length} من ${files.length} صور فقط. بعض الصور قد تكون غير صحيحة`)
+        if (failures.length > 0) {
+          const message = getOrderImageUploadErrorMessage(failures[0])
+          toast.error(
+            uploadedImages.length > 0
+              ? `تم رفع ${uploadedImages.length} من ${files.length} صور فقط. ${message}`
+              : message,
+          )
         }
       } catch (error) {
         console.error("[v0] Gallery image upload error:", error)
-        alert("فشل رفع بعض الصور")
+        toast.error(getOrderImageUploadErrorMessage(error))
       } finally {
         setCompressing(false)
       }

@@ -8,7 +8,8 @@ import {
   createOrderImageKey,
   deleteOrderImageByPath,
   getOrderImagePathFromUrl,
-  uploadOrderImageWithFallback,
+  getOrderImageUploadErrorMessage,
+  uploadOrderImage,
 } from "@/lib/order-image-upload"
 import { Button } from "@/components/ui/button"
 import {
@@ -108,7 +109,7 @@ export function ProductDialog({ open, onOpenChange, groups, editingProduct, onSa
     setImagePreviewError(false)
   }, [form.image_url])
 
-  const isUploadedImage = form.image_url.startsWith("data:")
+  const isUploadedImage = Boolean(getOrderImagePathFromUrl(form.image_url))
   const hasImage = Boolean(form.image_url.trim())
 
   const updateField = <K extends keyof ProductFormState>(field: K, value: ProductFormState[K]) => {
@@ -136,11 +137,11 @@ export function ProductDialog({ open, onOpenChange, groups, editingProduct, onSa
         uploadKeyRef.current = editingProduct ? `product-${editingProduct.id}` : createOrderImageKey("product")
       }
       const path = buildOrderImagePath("catalog/products", uploadKeyRef.current)
-      const imageUrl = await uploadOrderImageWithFallback(file, path)
+      const imageUrl = await uploadOrderImage(file, path)
       updateField("image_url", imageUrl)
     } catch (error) {
       console.error("[v0] Error uploading product image:", error)
-      setFormError("تعذر تجهيز الصورة. جرّب صورة أخرى أو استخدم رابط صورة.")
+      setFormError(getOrderImageUploadErrorMessage(error))
     } finally {
       setIsProcessingImage(false)
     }
@@ -344,7 +345,7 @@ export function ProductDialog({ open, onOpenChange, groups, editingProduct, onSa
                 inputMode="url"
                 dir="ltr"
                 placeholder={
-                  isUploadedImage ? "تم تجهيز صورة مرفوعة — الصق رابطاً لاستبدالها" : "https://example.com/image.jpg"
+                  isUploadedImage ? "تم رفع الصورة إلى التخزين — الصق رابطاً لاستبدالها" : "https://example.com/image.jpg"
                 }
                 value={isUploadedImage ? "" : form.image_url}
                 onChange={(event) => updateField("image_url", event.target.value)}
@@ -372,7 +373,7 @@ export function ProductDialog({ open, onOpenChange, groups, editingProduct, onSa
                 ) : (
                   <Upload className="h-4 w-4" aria-hidden="true" />
                 )}
-                {isProcessingImage ? "جاري تجهيز الصورة" : "رفع صورة"}
+                {isProcessingImage ? "جاري رفع الصورة" : "رفع صورة"}
               </Button>
             </div>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
