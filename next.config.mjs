@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  allowedDevOrigins: ["*.v0.build", "*.v0.app"],
   eslint: {
     ignoreDuringBuilds: true,
   },

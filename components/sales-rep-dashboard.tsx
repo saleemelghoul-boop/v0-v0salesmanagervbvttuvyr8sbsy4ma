@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, Suspense, lazy } from "react"
+import { useState, useEffect, Suspense } from "react"
+import { lazyWithRetry } from "@/lib/chunk-load-error"
 import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { Button } from "@/components/ui/button"
@@ -13,12 +14,12 @@ import { BottomNav } from "@/components/bottom-nav"
 import Image from "next/image"
 
 // Lazy load heavy components
-const ManageCustomersView = lazy(() => import("@/components/sales-rep/manage-customers-view").then(mod => ({ default: mod.ManageCustomersView })))
-const CreateOrderView = lazy(() => import("@/components/sales-rep/create-order-view").then(mod => ({ default: mod.CreateOrderView })))
-const MyOrdersView = lazy(() => import("@/components/sales-rep/my-orders-view").then(mod => ({ default: mod.MyOrdersView })))
-const NotificationsView = lazy(() => import("@/components/sales-rep/notifications-view").then(mod => ({ default: mod.NotificationsView })))
-const TargetSummaryView = lazy(() => import("@/components/sales-rep/target-summary-view").then(mod => ({ default: mod.TargetSummaryView })))
-const BankTransfersView = lazy(() => import("@/components/sales-rep/bank-transfers-view").then(mod => ({ default: mod.BankTransfersView })))
+const ManageCustomersView = lazyWithRetry(() => import("@/components/sales-rep/manage-customers-view").then(mod => ({ default: mod.ManageCustomersView })))
+const CreateOrderView = lazyWithRetry(() => import("@/components/sales-rep/create-order-view").then(mod => ({ default: mod.CreateOrderView })))
+const MyOrdersView = lazyWithRetry(() => import("@/components/sales-rep/my-orders-view").then(mod => ({ default: mod.MyOrdersView })))
+const NotificationsView = lazyWithRetry(() => import("@/components/sales-rep/notifications-view").then(mod => ({ default: mod.NotificationsView })))
+const TargetSummaryView = lazyWithRetry(() => import("@/components/sales-rep/target-summary-view").then(mod => ({ default: mod.TargetSummaryView })))
+const BankTransfersView = lazyWithRetry(() => import("@/components/sales-rep/bank-transfers-view").then(mod => ({ default: mod.BankTransfersView })))
 
 // Loading skeleton component
 function LoadingSkeleton() {

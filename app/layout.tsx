@@ -5,6 +5,7 @@ import { AuthProvider } from "@/lib/auth-context"
 import { ThemeProvider } from "@/components/theme-provider"
 import { LanguageProvider } from "@/lib/language-context"
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration"
+import { ChunkLoadRecovery } from "@/components/chunk-load-recovery"
 import { Toaster } from "sonner"
 import { Toaster as ShadcnToaster } from "@/components/ui/toaster"
 
@@ -76,6 +77,7 @@ export default function RootLayout({
           </LanguageProvider>
         </ThemeProvider>
         <ServiceWorkerRegistration />
+        <ChunkLoadRecovery />
       </body>
     </html>
   )
