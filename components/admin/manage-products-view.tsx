@@ -21,6 +21,7 @@ import {
   FileUp,
   LayoutGrid,
   List,
+  BookOpen,
 } from "lucide-react"
 import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
 import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
@@ -197,9 +198,14 @@ export function ManageProductsView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">إدارة الدرافت</h2>
-          <p className="text-sm text-muted-foreground">المجموعات والأصناف</p>
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+            <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold">إدارة الدرافت</h2>
+            <p className="text-sm text-muted-foreground">المجموعات والأصناف</p>
+          </div>
         </div>
         <Button size="sm" onClick={() => setIsImportDialogOpen(true)}>
           <FileUp className="h-4 w-4" />

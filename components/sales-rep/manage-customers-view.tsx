@@ -19,7 +19,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Plus, Store, Phone, MapPin, FileText, Trash2, ShoppingCart, Search, X } from "lucide-react"
+import { Plus, Store, Phone, MapPin, FileText, Trash2, ShoppingCart, Search, X, BookOpen } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 
 const CUSTOMERS_PER_PAGE = 20
@@ -339,6 +339,22 @@ export function ManageCustomersView() {
                       >
                         <ShoppingCart className="h-4 w-4" />
                         {t("customers.createOrder")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1"
+                        disabled={isPending}
+                        onClick={() => {
+                          window.dispatchEvent(
+                            new CustomEvent("createOrderForCustomer", {
+                              detail: { ...customer, openDraftCatalog: true },
+                            }),
+                          )
+                        }}
+                      >
+                        <BookOpen className="h-4 w-4" />
+                        {t("customers.draftOrder")}
                       </Button>
                       <Button
                         size="sm"

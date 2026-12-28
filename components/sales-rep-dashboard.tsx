@@ -74,6 +74,11 @@ export function SalesRepDashboard() {
       const customEvent = event as CustomEvent
       if (customEvent.detail) {
         sessionStorage.setItem("selectedCustomerId", customEvent.detail.id)
+        if (customEvent.detail.openDraftCatalog) {
+          sessionStorage.setItem("openDraftCatalog", "1")
+        } else {
+          sessionStorage.removeItem("openDraftCatalog")
+        }
       }
     }
 
