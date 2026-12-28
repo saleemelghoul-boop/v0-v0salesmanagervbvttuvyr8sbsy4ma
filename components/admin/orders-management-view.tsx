@@ -29,6 +29,7 @@ import { toast } from "sonner"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
+import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
 
 type OrderWithRep = Order & {
   sales_rep?: SalesRep
@@ -379,7 +380,7 @@ export function OrdersManagementView() {
                   </span>
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
-                    {new Date(order.created_at).toLocaleDateString("ar")}
+                    <span className="numeric">{formatOrderDate(order.created_at)}</span>
                   </span>
                   {order.total > 0 && (
                     <span className="flex items-center gap-1">
@@ -701,7 +702,9 @@ export function OrdersManagementView() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">التاريخ</p>
-                  <p className="font-medium">{new Date(selectedOrder.created_at).toLocaleString("ar")}</p>
+                  <p className="font-medium">
+                    <span className="numeric">{formatOrderDateTime(selectedOrder.created_at)}</span>
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">الحالة</p>

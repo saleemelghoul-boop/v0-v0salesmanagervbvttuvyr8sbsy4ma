@@ -50,14 +50,26 @@ export interface ProductGroup {
   id: string
   name: string
   description?: string
+  image?: string | null
+  display_order?: number
+  sort_order?: number
+  is_active?: boolean
+  created_at?: string
 }
 
 export interface Product {
   id: string
   group_id: string
   name: string
+  code?: string
   price: number
   description?: string
+  unit?: string
+  image_url?: string | null
+  display_order?: number
+  sort_order?: number
+  is_active?: boolean
+  created_at?: string
 }
 
 export interface Customer {
@@ -525,12 +537,19 @@ class Database {
 
   /* ---------- Product Groups ---------- */
   async getProductGroups(): Promise<ProductGroup[]> {
-    const { data } = await supabase.from("product_groups").select("id, name, description")
+    const { data } = await supabase
+      .from("product_groups")
+      .select("id, name, description, sort_order")
+      .order("sort_order", { ascending: true })
     return data || []
   }
 
   async addProductGroup(group: Partial<ProductGroup>): Promise<ProductGroup> {
-    const { data } = await supabase.from("product_groups").insert(group).select("id, name, description").single()
+    const { data } = await supabase
+      .from("product_groups")
+      .insert(group)
+      .select("id, name, description, sort_order")
+      .single()
     return data as ProductGroup
   }
 
@@ -550,26 +569,48 @@ class Database {
 
   /* ---------- Products ---------- */
   async getProducts(): Promise<Product[]> {
-    const { data } = await supabase.from("products").select("id, group_id, name, price, description")
-    return data || []
+    const baseColumns = "id, group_id, name, code, price, description, unit, sort_order, display_order"
+    const queryProducts = (columns: string) =>
+      supabase
+        .from("products")
+        .select(columns)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true })
+
+    const withImage = await queryProducts(`${baseColumns}, image_url`)
+    if (!withImage.error) return (withImage.data || []) as unknown as Product[]
+
+    // Keep the catalog usable until the optional image_url migration is applied.
+    if (withImage.error.code === "42703") {
+      const withoutImage = await queryProducts(baseColumns)
+      if (withoutImage.error) throw new Error(withoutImage.error.message)
+      return (withoutImage.data || []) as unknown as Product[]
+    }
+
+    throw new Error(withImage.error.message)
   }
 
   async addProduct(product: Partial<Product>): Promise<Product> {
-    const { data } = await supabase
-      .from("products")
-      .insert(product)
-      .select("id, group_id, name, price, description")
-      .single()
+    const { data, error } = await supabase.from("products").insert(product).select("*").single()
+    if (error) throw new Error(error.message)
     return data as Product
   }
 
+  async addProducts(products: Partial<Product>[]): Promise<Product[]> {
+    if (products.length === 0) return []
+    const { data, error } = await supabase.from("products").insert(products).select("*")
+    if (error) throw new Error(error.message)
+    return (data || []) as Product[]
+  }
+
   async updateProduct(productId: string, updates: Partial<Product>): Promise<Product> {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("products")
       .update(updates)
       .eq("id", productId)
-      .select("id, group_id, name, price, description")
+      .select("*")
       .single()
+    if (error) throw new Error(error.message)
     return data as Product
   }
 

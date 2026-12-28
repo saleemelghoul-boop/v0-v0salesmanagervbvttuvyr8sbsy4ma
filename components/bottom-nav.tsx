@@ -1,6 +1,6 @@
 "use client"
 
-import { Users, Package, ShoppingCart, Bell, TrendingDown, MessageSquare, Settings, Wallet, Landmark } from "lucide-react"
+import { Users, Package, ShoppingCart, Bell, TrendingDown, MessageSquare, Settings, Wallet, Landmark, BookOpen } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/lib/language-context"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -37,12 +37,13 @@ export function BottomNav({
 }: BottomNavProps) {
   const { t, language } = useLanguage()
 
-  const isManagementTab = ["stats", "reps", "products", "admins", "bank_transfers"].includes(activeTab)
+  const isManagementTab = ["stats", "reps", "admins", "bank_transfers"].includes(activeTab)
 
   const adminTabs = [
     { id: "orders", label: t("admin.orders"), icon: Bell },
     ...(hasFullPermission
       ? [
+          { id: "products", label: t("admin.draft"), icon: BookOpen },
           { id: "broadcast", label: t("admin.messages"), icon: MessageSquare, badge: unreadMessages },
           { id: "bank_transfers", label: language === "ar" ? "الحوالات" : "Transfers", icon: Landmark },
           { id: "advances", label: t("admin.advances"), icon: Wallet },
@@ -100,7 +101,6 @@ export function BottomNav({
                   <DropdownMenuItem onClick={() => onTabChange("targets")}>{t("admin.targets")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("stats")}>{t("admin.stats")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("reps")}>{t("admin.reps")}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onTabChange("products")}>{t("admin.products")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("admins")}>{t("admin.admins")}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

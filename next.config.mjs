@@ -20,7 +20,7 @@ const nextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live https://*.vercel.app",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-              "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.com https://*.vercel-storage.com https://hebbkx1anhila5yf.public.blob.vercel-storage.com",
+              "img-src 'self' data: blob: https: https://*.supabase.co https://*.supabase.com https://*.vercel-storage.com https://hebbkx1anhila5yf.public.blob.vercel-storage.com",
               "font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com",
               "connect-src 'self' https://*.supabase.co https://*.supabase.com wss://*.supabase.co wss://*.supabase.com https://ogizfebsbbvswmavxzco.supabase.co https://api.v0.app https://v0.dev https://v0.app https://*.v0.app https://vercel.live https://vercel.com https://*.vercel.app https://*.vercel.com https://*.pusher.com wss://*.pusher.com https://*.blob.vercel-storage.com https://blobs.vusercontent.net https://*.vusercontent.net https://fides-vercel.us.fides.ethyca.com https://cdn-api.ethyca.com https://privacy-vercel.us.fides.ethyca.com https://*.sentry.io https://huggingface.co https://cdn.jsdelivr.net https://*.cr-relay.com https://wa.me https://api.whatsapp.com",
               "frame-src 'self' https://vercel.live",

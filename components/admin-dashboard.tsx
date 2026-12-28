@@ -20,6 +20,7 @@ import {
   ChevronDown,
   Star,
   CreditCard,
+  BookOpen,
 } from "lucide-react"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
 import { ManageProductsView } from "@/components/admin/manage-products-view"
@@ -71,7 +72,7 @@ export function AdminDashboard() {
 
   const hasFullPermission = user?.role === "admin" && (user?.admin_permission === "full" || !user?.admin_permission)
 
-  const isManagementTab = ["stats", "reps", "products", "admins"].includes(activeTab)
+  const isManagementTab = ["stats", "reps", "admins"].includes(activeTab)
 
   // Check user status periodically - removed from dependency array to prevent infinite loops
   useEffect(() => {
@@ -143,6 +144,26 @@ export function AdminDashboard() {
           </button>
           {hasFullPermission && (
             <>
+              <button
+                onClick={() => setActiveTab("products")}
+                aria-current={activeTab === "products" ? "page" : undefined}
+                className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
+                  activeTab === "products"
+                    ? "border-primary text-primary bg-primary/5"
+                    : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
+                }`}
+              >
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-lg transition-colors ${
+                    activeTab === "products"
+                      ? "bg-primary/10 text-primary"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <BookOpen className="h-4 w-4" strokeWidth={1.75} />
+                </span>
+                <span className="hidden sm:inline">{t("admin.draft")}</span>
+              </button>
               <button
                 onClick={() => setActiveTab("broadcast")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
