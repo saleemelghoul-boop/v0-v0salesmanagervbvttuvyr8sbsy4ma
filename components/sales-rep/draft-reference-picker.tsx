@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { BookOpen, LayoutGrid, List as ListIcon, Loader2, Minus, Plus, RefreshCw, Search, X } from "lucide-react"
+import { BookOpen, LayoutGrid, List as ListIcon, Loader2, Plus, RefreshCw, Search, X } from "lucide-react"
 import { db, type Product, type ProductGroup } from "@/lib/database"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { QuantityInput, QuantityStepper } from "@/components/sales-rep/quantity-stepper"
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,12 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
+export interface DraftReferencePart {
+  label: string
+  code?: string
+  quantity: number
+}
+
 export interface DraftReferenceItem {
   productId: string
   name: string
@@ -28,11 +35,14 @@ export interface DraftReferenceItem {
   variantLabel?: string
   /** Single catalog code matching the picked type, e.g. 526 for Medium */
   variantCode?: string
+  /** Mixed-mode quantities for dual-code items (e.g. Soft + Medium) */
+  mixedQuantities?: DraftReferencePart[]
 }
 
 export interface DraftCodeVariantOption {
   label: string
   code?: string
+  mixed?: boolean
 }
 
 interface DraftReferencePickerProps {
@@ -103,6 +113,15 @@ export function formatDraftReferenceLine(
   item: DraftReferenceItem,
   t: (key: string) => string,
 ): string {
+  const unit = item.unit ? ` - ${item.unit}` : ""
+  const mixedParts = (item.mixedQuantities ?? []).filter((part) => part.quantity > 0)
+  if (mixedParts.length > 0) {
+    const details = mixedParts
+      .map((part) => `${part.code ? `${part.code} ` : ""}${part.label}: ${part.quantity}`)
+      .join(", ")
+    return `• ${item.name} (${details})${unit}`
+  }
+
   const hasMultipleCodes = parseMultiCodes(item.code).length >= 2
   const resolvedCode = item.variantCode || item.code
   const code = resolvedCode ? ` (${resolvedCode})` : ""
@@ -111,7 +130,6 @@ export function formatDraftReferenceLine(
     : hasMultipleCodes
       ? ` — ${t("draftPicker.typeUnspecified")}`
       : ""
-  const unit = item.unit ? ` - ${item.unit}` : ""
   return `• ${item.name}${code}${variantNote}${unit} × ${item.quantity}`
 }
 
@@ -180,7 +198,11 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
 
     const existing = selectedById.get(product.id)
     if (existing) {
-      onChange(selected.map((item) => (item.productId === product.id ? { ...item, quantity } : item)))
+      onChange(
+        selected.map((item) =>
+          item.productId === product.id ? { ...item, quantity, mixedQuantities: undefined } : item,
+        ),
+      )
       return
     }
 
@@ -198,6 +220,73 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
 
   const setVariant = (product: Product, variant: DraftCodeVariantOption) => {
     const existing = selectedById.get(product.id)
+
+    if (variant.mixed) {
+      if (existing?.mixedQuantities?.length) {
+        onChange(
+          selected.map((item) =>
+            item.productId === product.id
+              ? {
+                  ...item,
+                  mixedQuantities: undefined,
+                  variantLabel: undefined,
+                  variantCode: undefined,
+                  quantity: Math.max(1, item.quantity),
+                }
+              : item,
+          ),
+        )
+        return
+      }
+
+      const variantChoices = getBrushVariantOptions(product)
+      const matchedChoice = existing
+        ? variantChoices.some(
+            (choice) => choice.label === existing.variantLabel && choice.code === existing.variantCode,
+          )
+        : false
+      const mixedQuantities: DraftReferencePart[] = variantChoices.map((option, index) => {
+        if (existing?.variantLabel === option.label && existing?.variantCode === option.code) {
+          return { label: option.label, code: option.code, quantity: existing.quantity }
+        }
+        if (existing && index === 0 && !matchedChoice) {
+          return { label: option.label, code: option.code, quantity: existing.quantity }
+        }
+        return { label: option.label, code: option.code, quantity: existing ? 0 : index === 0 ? 1 : 0 }
+      })
+      const quantity = mixedQuantities.reduce((sum, part) => sum + part.quantity, 0)
+
+      if (existing) {
+        onChange(
+          selected.map((item) =>
+            item.productId === product.id
+              ? {
+                  ...item,
+                  mixedQuantities,
+                  variantLabel: undefined,
+                  variantCode: undefined,
+                  quantity,
+                }
+              : item,
+          ),
+        )
+        return
+      }
+
+      onChange([
+        ...selected,
+        {
+          productId: product.id,
+          name: product.name,
+          code: product.code || undefined,
+          unit: product.unit || undefined,
+          quantity,
+          mixedQuantities,
+        },
+      ])
+      return
+    }
+
     if (!existing) {
       onChange([
         ...selected,
@@ -214,12 +303,16 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
       return
     }
 
-    const isSame = existing.variantLabel === variant.label && existing.variantCode === variant.code
+    const isSame =
+      !existing.mixedQuantities?.length &&
+      existing.variantLabel === variant.label &&
+      existing.variantCode === variant.code
     onChange(
       selected.map((item) =>
         item.productId === product.id
           ? {
               ...item,
+              mixedQuantities: undefined,
               variantLabel: isSame ? undefined : variant.label,
               variantCode: isSame ? undefined : variant.code,
             }
@@ -228,8 +321,32 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
     )
   }
 
+  const setMixedQuantity = (product: Product, partIndex: number, nextQuantity: number) => {
+    const existing = selectedById.get(product.id)
+    if (!existing?.mixedQuantities?.length) return
+
+    const quantity = Math.min(9999, Math.max(0, Math.round(nextQuantity)))
+    const mixedQuantities = existing.mixedQuantities.map((part, index) =>
+      index === partIndex ? { ...part, quantity } : part,
+    )
+    const total = mixedQuantities.reduce((sum, part) => sum + part.quantity, 0)
+    onChange(
+      selected.map((item) =>
+        item.productId === product.id ? { ...item, quantity: total, mixedQuantities } : item,
+      ),
+    )
+  }
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      const cleaned = selected.filter((item) => !item.mixedQuantities?.length || item.quantity > 0)
+      if (cleaned.length !== selected.length) onChange(cleaned)
+    }
+    onOpenChange(nextOpen)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="gap-4 p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader className="text-start">
           <div className="flex items-center gap-3 pr-10">
@@ -279,7 +396,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           <div
             role="group"
             aria-label={t("draftPicker.viewToggle")}
-            className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-card p-1"
+            className="flex shrink-0 items-center gap-1 rounded-xl border-2 border-border bg-secondary/60 p-1 shadow-sm"
           >
             <button
               type="button"
@@ -288,13 +405,14 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               title={t("draftPicker.viewGrid")}
               onClick={() => setViewMode("grid")}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
+                "flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-extrabold transition-colors sm:px-3",
                 viewMode === "grid"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-card hover:text-foreground",
               )}
             >
-              <LayoutGrid className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              <LayoutGrid className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+              <span>{t("draftPicker.gridShort")}</span>
             </button>
             <button
               type="button"
@@ -303,13 +421,14 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               title={t("draftPicker.viewList")}
               onClick={() => setViewMode("list")}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
+                "flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-extrabold transition-colors sm:px-3",
                 viewMode === "list"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-card hover:text-foreground",
               )}
             >
-              <ListIcon className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              <ListIcon className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+              <span>{t("draftPicker.listShort")}</span>
             </button>
           </div>
         </div>
@@ -387,54 +506,112 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 <ul className={cn(viewMode === "grid" ? "grid grid-cols-2 gap-2" : "space-y-2")}>
                   {items.map((product) => {
                     const selectedItem = selectedById.get(product.id)
+                    const isMixed = Boolean(selectedItem?.mixedQuantities?.length)
                     const quantity = selectedItem?.quantity ?? 0
                     const variantOptions = getBrushVariantOptions(product)
                     const allVariantOptions: DraftCodeVariantOption[] =
                       variantOptions.length > 0
-                        ? [...variantOptions, { label: t("draftPicker.brushOther") }]
+                        ? [
+                            ...variantOptions,
+                            { label: t("draftPicker.brushOther") },
+                            { label: t("draftPicker.brushMixed"), mixed: true },
+                          ]
                         : []
                     const isGrid = viewMode === "grid"
+
+                    const removeButton = (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        onClick={() => setQuantity(product, 0)}
+                        aria-label={`${t("draftPicker.removeItem")} ${product.name}`}
+                      >
+                        <X className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                      </Button>
+                    )
+
+                    const quantityControls = selectedItem ? (
+                      isMixed ? (
+                        <div className={cn("flex items-center gap-1.5", isGrid && "w-full justify-between")}>
+                          <span className="numeric text-sm font-extrabold text-primary">
+                            × {quantity}
+                          </span>
+                          {removeButton}
+                        </div>
+                      ) : (
+                        <div className={cn("flex items-center gap-1", isGrid && "w-full justify-between gap-0.5")}>
+                          <QuantityStepper
+                            value={quantity}
+                            onChange={(next) => setQuantity(product, next)}
+                            decreaseLabel={`${t("draftPicker.decrease")} ${product.name}`}
+                            increaseLabel={`${t("draftPicker.increase")} ${product.name}`}
+                            inputLabel={`${t("draftPicker.quantity")} ${product.name}`}
+                            compact
+                          />
+                          {removeButton}
+                        </div>
+                      )
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className={cn("gap-1.5 font-bold", isGrid && "mt-auto w-full")}
+                        onClick={() => setQuantity(product, 1)}
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={2.75} aria-hidden="true" />
+                        {t("draftPicker.add")}
+                      </Button>
+                    )
+
                     return (
                       <li
                         key={product.id}
                         className={cn(
-                          "rounded-xl border px-3 py-2.5 transition-colors",
-                          isGrid ? "flex flex-col gap-2" : "flex flex-wrap items-center justify-between gap-2",
-                          selectedItem
-                            ? "border-primary/40 bg-primary/[0.04]"
-                            : "border-border/70 bg-card",
+                          "flex flex-col gap-2 rounded-xl border px-3 py-2.5 transition-colors",
+                          selectedItem ? "border-primary/40 bg-primary/[0.04]" : "border-border/70 bg-card",
                         )}
                       >
-                        <div className={cn("min-w-0", isGrid ? "w-full" : "flex-1 basis-40")}>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {product.code && (
-                              <span className="numeric shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs font-bold text-secondary-foreground">
-                                {product.code}
-                              </span>
-                            )}
-                            <p
-                              className={cn(
-                                "min-w-0 text-sm font-bold leading-snug text-card-foreground",
-                                isGrid ? "line-clamp-2" : "truncate",
+                        <div
+                          className={cn(
+                            "flex gap-2",
+                            isGrid ? "flex-col" : "flex-wrap items-center justify-between",
+                          )}
+                        >
+                          <div className={cn("min-w-0", isGrid ? "w-full" : "flex-1 basis-44")}>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {product.code && (
+                                <span className="numeric shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-xs font-bold text-secondary-foreground">
+                                  {product.code}
+                                </span>
                               )}
-                              dir="auto"
-                            >
-                              {product.name}
-                            </p>
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted-foreground">
-                            <span>
-                              {t("draftPicker.referencePrice")}:{" "}
-                              <span className="numeric font-bold" dir="ltr">
-                                {formatReferencePrice(product.price)} DL
-                              </span>
-                            </span>
-                            {product.unit && (
+                              <p
+                                className={cn(
+                                  "min-w-0 text-sm font-bold leading-snug text-card-foreground",
+                                  isGrid ? "line-clamp-2" : "truncate",
+                                )}
+                                dir="auto"
+                              >
+                                {product.name}
+                              </p>
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted-foreground">
                               <span>
-                                {t("draftPicker.unit")}: {product.unit}
+                                {t("draftPicker.referencePrice")}:{" "}
+                                <span className="numeric font-bold" dir="ltr">
+                                  {formatReferencePrice(product.price)} DL
+                                </span>
                               </span>
-                            )}
+                              {product.unit && (
+                                <span>
+                                  {t("draftPicker.unit")}: {product.unit}
+                                </span>
+                              )}
+                            </div>
                           </div>
+                          {!isGrid && quantityControls}
                         </div>
 
                         {allVariantOptions.length > 0 && (
@@ -443,12 +620,14 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                               {t("draftPicker.brushType")}:
                             </span>
                             {allVariantOptions.map((option) => {
-                              const isActive =
-                                selectedItem?.variantLabel === option.label &&
-                                selectedItem?.variantCode === option.code
+                              const isActive = option.mixed
+                                ? isMixed
+                                : !isMixed &&
+                                  selectedItem?.variantLabel === option.label &&
+                                  selectedItem?.variantCode === option.code
                               return (
                                 <button
-                                  key={option.label}
+                                  key={option.mixed ? "mixed" : option.label}
                                   type="button"
                                   dir="ltr"
                                   aria-pressed={isActive}
@@ -462,79 +641,52 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                                   )}
                                 >
                                   {option.label}
-                                  {option.code && (
+                                  {option.mixed ? (
+                                    <span className="numeric font-mono text-[11px] font-bold opacity-80">
+                                      {variantOptions
+                                        .map((variantOption) => variantOption.code)
+                                        .filter(Boolean)
+                                        .join("+")}
+                                    </span>
+                                  ) : option.code ? (
                                     <span className="numeric font-mono text-[11px] font-bold opacity-80">
                                       {option.code}
                                     </span>
-                                  )}
+                                  ) : null}
                                 </button>
                               )
                             })}
                           </div>
                         )}
 
-                        {selectedItem ? (
-                          <div
-                            className={cn(
-                              "flex items-center gap-1",
-                              isGrid && "mt-auto w-full justify-between gap-0.5",
-                            )}
-                          >
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="outline"
-                              className={cn("h-8 w-8", isGrid && "h-7 w-7")}
-                              onClick={() => setQuantity(product, quantity - 1)}
-                              aria-label={`${t("draftPicker.decrease")} ${product.name}`}
-                            >
-                              <Minus className="h-3.5 w-3.5" strokeWidth={2.75} aria-hidden="true" />
-                            </Button>
-                            <span
-                              className={cn(
-                                "numeric text-center font-extrabold text-primary",
-                                isGrid ? "min-w-5 text-sm" : "w-8 text-base",
-                              )}
-                              aria-live="polite"
-                            >
-                              {quantity}
-                            </span>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="outline"
-                              className={cn("h-8 w-8", isGrid && "h-7 w-7")}
-                              onClick={() => setQuantity(product, quantity + 1)}
-                              aria-label={`${t("draftPicker.increase")} ${product.name}`}
-                            >
-                              <Plus className="h-3.5 w-3.5" strokeWidth={2.75} aria-hidden="true" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className={cn(
-                                "h-8 w-8 text-muted-foreground hover:text-destructive",
-                                isGrid && "h-7 w-7",
-                              )}
-                              onClick={() => setQuantity(product, 0)}
-                              aria-label={`${t("draftPicker.removeItem")} ${product.name}`}
-                            >
-                              <X className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-                            </Button>
+                        {isMixed && selectedItem?.mixedQuantities && (
+                          <div className="grid w-full grid-cols-1 gap-1.5 sm:grid-cols-2">
+                            {selectedItem.mixedQuantities.map((part, index) => (
+                              <label
+                                key={`${part.code ?? part.label}-${index}`}
+                                className="flex flex-col gap-1 rounded-lg border border-primary/25 bg-background/80 px-2 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-1.5 sm:py-1"
+                              >
+                                <span className="flex min-w-0 items-center gap-1 text-[11px] font-bold text-foreground">
+                                  <span className="truncate">{part.label}</span>
+                                  {part.code && (
+                                    <span className="numeric shrink-0 font-mono text-[10px] font-bold text-primary" dir="ltr">
+                                      {part.code}
+                                    </span>
+                                  )}
+                                </span>
+                                <QuantityInput
+                                  value={part.quantity}
+                                  onChange={(next) => setMixedQuantity(product, index, next)}
+                                  min={0}
+                                  ariaLabel={`${t("draftPicker.quantity")} ${part.label} ${part.code ?? product.name}`}
+                                  className="h-8 w-full px-1 text-center text-xs font-extrabold sm:h-7 sm:w-11"
+                                />
+                              </label>
+                            ))}
                           </div>
-                        ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className={cn("gap-1.5 font-bold", isGrid && "mt-auto w-full")}
-                            onClick={() => setQuantity(product, 1)}
-                          >
-                            <Plus className="h-4 w-4" strokeWidth={2.75} aria-hidden="true" />
-                            {t("draftPicker.add")}
-                          </Button>
                         )}
+
+                        {isGrid && quantityControls}
                       </li>
                     )
                   })}
@@ -556,7 +708,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               </Button>
             )}
           </div>
-          <Button type="button" className="font-bold" onClick={() => onOpenChange(false)}>
+          <Button type="button" className="font-bold" onClick={() => handleOpenChange(false)}>
             {t("draftPicker.done")}
           </Button>
         </DialogFooter>
