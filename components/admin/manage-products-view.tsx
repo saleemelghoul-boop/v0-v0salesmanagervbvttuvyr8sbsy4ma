@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { db, type Product, type ProductGroup } from "@/lib/database"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,7 +22,15 @@ import {
   LayoutGrid,
   List,
   BookOpen,
+  Loader2,
 } from "lucide-react"
+import {
+  buildOrderImagePath,
+  createOrderImageKey,
+  deleteOrderImageByPath,
+  getOrderImagePathFromUrl,
+  uploadOrderImageWithFallback,
+} from "@/lib/order-image-upload"
 import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
 import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
 import { ProductDialog } from "@/components/admin/product-dialog"
@@ -40,6 +48,8 @@ export function ManageProductsView() {
   const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set())
   const [viewMode, setViewMode] = useState<ProductViewMode>("grid")
   const [groupForm, setGroupForm] = useState({ name: "", description: "", image: "" })
+  const [isProcessingGroupImage, setIsProcessingGroupImage] = useState(false)
+  const groupUploadKeyRef = useRef("")
 
   useEffect(() => {
     loadData()
@@ -64,26 +74,41 @@ export function ManageProductsView() {
   }
 
   const startEditGroup = (group: ProductGroup) => {
+    groupUploadKeyRef.current = `group-${group.id}`
     setEditingGroup(group)
     setGroupForm({ name: group.name, description: group.description || "", image: group.image || "" })
     setIsGroupDialogOpen(true)
   }
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ""
     if (!file) return
 
+    if (!file.type.startsWith("image/")) {
+      alert("يرجى اختيار ملف صورة صالح")
+      return
+    }
     if (file.size > 5 * 1024 * 1024) {
       alert("حجم الصورة يجب أن يكون أقل من 5 ميجابايت")
       return
     }
 
-    const reader = new FileReader()
-    reader.onloadend = () => {
-      const base64String = reader.result as string
-      setGroupForm({ ...groupForm, image: base64String })
+    if (!groupUploadKeyRef.current) {
+      groupUploadKeyRef.current = editingGroup ? `group-${editingGroup.id}` : createOrderImageKey("group")
     }
-    reader.readAsDataURL(file)
+
+    setIsProcessingGroupImage(true)
+    try {
+      const path = buildOrderImagePath("catalog/groups", groupUploadKeyRef.current)
+      const imageUrl = await uploadOrderImageWithFallback(file, path)
+      setGroupForm((previous) => ({ ...previous, image: imageUrl }))
+    } catch (error) {
+      console.error("[v0] Error uploading group image:", error)
+      alert("فشل رفع الصورة. جرّب صورة أخرى.")
+    } finally {
+      setIsProcessingGroupImage(false)
+    }
   }
 
   const openAddProduct = () => {
@@ -98,6 +123,7 @@ export function ManageProductsView() {
 
   const handleAddGroup = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isProcessingGroupImage) return
     try {
       if (editingGroup) {
         await db.updateProductGroup(editingGroup.id, {
@@ -105,6 +131,13 @@ export function ManageProductsView() {
           description: groupForm.description,
           image: groupForm.image,
         })
+        if (editingGroup.image && editingGroup.image !== groupForm.image) {
+          const previousPath = getOrderImagePathFromUrl(editingGroup.image)
+          const nextPath = getOrderImagePathFromUrl(groupForm.image)
+          if (previousPath && previousPath !== nextPath) {
+            await deleteOrderImageByPath(previousPath)
+          }
+        }
         alert("تم تعديل المجموعة بنجاح!")
       } else {
         await db.addProductGroup({
@@ -116,6 +149,7 @@ export function ManageProductsView() {
       }
       setGroupForm({ name: "", description: "", image: "" })
       setEditingGroup(null)
+      groupUploadKeyRef.current = ""
       setIsGroupDialogOpen(false)
       await loadData()
     } catch (error) {
@@ -225,9 +259,14 @@ export function ManageProductsView() {
               open={isGroupDialogOpen}
               onOpenChange={(open) => {
                 setIsGroupDialogOpen(open)
+                if (open && !editingGroup) {
+                  groupUploadKeyRef.current = createOrderImageKey("group")
+                }
                 if (!open) {
                   setEditingGroup(null)
                   setGroupForm({ name: "", description: "", image: "" })
+                  groupUploadKeyRef.current = ""
+                  setIsProcessingGroupImage(false)
                 }
               }}
             >
@@ -272,8 +311,15 @@ export function ManageProductsView() {
                         accept="image/*"
                         capture="environment"
                         onChange={handleImageUpload}
+                        disabled={isProcessingGroupImage}
                         className="flex-1"
                       />
+                      {isProcessingGroupImage && (
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          جاري الرفع...
+                        </span>
+                      )}
                     </div>
                     {groupForm.image && (
                       <div className="relative mt-2">
@@ -287,6 +333,7 @@ export function ManageProductsView() {
                           size="sm"
                           variant="destructive"
                           onClick={() => setGroupForm({ ...groupForm, image: "" })}
+                          disabled={isProcessingGroupImage}
                           className="absolute left-2 top-2"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -294,8 +341,16 @@ export function ManageProductsView() {
                       </div>
                     )}
                   </div>
-                  <Button type="submit" className="w-full shadow-[0_0_0_2px_oklch(0.7_0.15_60)]">
-                    {editingGroup ? "حفظ التعديلات" : "إضافة المجموعة"}
+                  <Button
+                    type="submit"
+                    disabled={isProcessingGroupImage}
+                    className="w-full shadow-[0_0_0_2px_oklch(0.7_0.15_60)]"
+                  >
+                    {isProcessingGroupImage
+                      ? "جاري رفع الصورة..."
+                      : editingGroup
+                        ? "حفظ التعديلات"
+                        : "إضافة المجموعة"}
                   </Button>
                 </form>
               </DialogContent>

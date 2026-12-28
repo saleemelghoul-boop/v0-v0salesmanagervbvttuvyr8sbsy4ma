@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react"
 import { AlertCircle, ImageIcon, Loader2, Upload } from "lucide-react"
 import { db, type Product, type ProductGroup } from "@/lib/database"
-import { compressImage } from "@/lib/image-compressor"
+import {
+  buildOrderImagePath,
+  createOrderImageKey,
+  deleteOrderImageByPath,
+  getOrderImagePathFromUrl,
+  uploadOrderImageWithFallback,
+} from "@/lib/order-image-upload"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -75,10 +81,12 @@ export function ProductDialog({ open, onOpenChange, groups, editingProduct, onSa
   const [isProcessingImage, setIsProcessingImage] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const uploadKeyRef = useRef("")
 
   useEffect(() => {
     if (!open) return
 
+    uploadKeyRef.current = editingProduct ? `product-${editingProduct.id}` : createOrderImageKey("product")
     setForm(
       editingProduct
         ? {
@@ -124,10 +132,14 @@ export function ProductDialog({ open, onOpenChange, groups, editingProduct, onSa
     setFormError("")
     setIsProcessingImage(true)
     try {
-      const compressed = await compressImage(file, { maxWidthOrHeight: 560, maxSizeKB: 120, quality: 0.72 })
-      updateField("image_url", compressed)
+      if (!uploadKeyRef.current) {
+        uploadKeyRef.current = editingProduct ? `product-${editingProduct.id}` : createOrderImageKey("product")
+      }
+      const path = buildOrderImagePath("catalog/products", uploadKeyRef.current)
+      const imageUrl = await uploadOrderImageWithFallback(file, path)
+      updateField("image_url", imageUrl)
     } catch (error) {
-      console.error("[v0] Error compressing product image:", error)
+      console.error("[v0] Error uploading product image:", error)
       setFormError("تعذر تجهيز الصورة. جرّب صورة أخرى أو استخدم رابط صورة.")
     } finally {
       setIsProcessingImage(false)
@@ -181,6 +193,13 @@ export function ProductDialog({ open, onOpenChange, groups, editingProduct, onSa
           updates.image_url = null
         }
         await db.updateProduct(editingProduct.id, updates)
+        if (editingProduct.image_url && editingProduct.image_url !== (imageUrl ?? "")) {
+          const previousPath = getOrderImagePathFromUrl(editingProduct.image_url)
+          const nextPath = getOrderImagePathFromUrl(imageUrl ?? "")
+          if (previousPath && previousPath !== nextPath) {
+            await deleteOrderImageByPath(previousPath)
+          }
+        }
         await onSaved()
         onOpenChange(false)
         alert("تم تعديل الصنف بنجاح!")

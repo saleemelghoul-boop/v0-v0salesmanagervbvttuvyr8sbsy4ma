@@ -9,6 +9,10 @@ export interface CompressionOptions {
   quality?: number
 }
 
+export interface BlobCompressionOptions extends CompressionOptions {
+  minQuality?: number
+}
+
 const DEFAULT_OPTIONS: Required<CompressionOptions> = {
   maxWidthOrHeight: 1080,
   maxSizeKB: 500,
@@ -194,6 +198,147 @@ export async function compressImages(
  */
 export function isValidImageFile(file: File): boolean {
   return file.type.startsWith("image/")
+}
+
+const DEFAULT_BLOB_OPTIONS: Required<BlobCompressionOptions> = {
+  maxWidthOrHeight: 1280,
+  maxSizeKB: 1024,
+  quality: 0.85,
+  minQuality: 0.7,
+}
+
+function loadImageFile(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+
+    reader.onload = (event) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => reject(new Error("Failed to load image"))
+      img.src = event.target?.result as string
+    }
+
+    reader.onerror = () => {
+      reject(new Error("Failed to read file"))
+    }
+
+    reader.readAsDataURL(file)
+  })
+}
+
+function getScaledDimensions(width: number, height: number, maxDimension: number) {
+  if (width <= maxDimension && height <= maxDimension) {
+    return { width, height }
+  }
+
+  if (width > height) {
+    return { width: maxDimension, height: Math.round((height * maxDimension) / width) }
+  }
+
+  return { width: Math.round((width * maxDimension) / height), height: maxDimension }
+}
+
+function encodeCanvasToJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob)
+        } else {
+          reject(new Error("Failed to encode image"))
+        }
+      },
+      "image/jpeg",
+      quality,
+    )
+  })
+}
+
+function drawImageToCanvas(
+  img: HTMLImageElement,
+  width: number,
+  height: number,
+): HTMLCanvasElement {
+  const canvas = document.createElement("canvas")
+  const ctx = canvas.getContext("2d")
+
+  if (!ctx) {
+    throw new Error("Failed to get canvas context")
+  }
+
+  canvas.width = width
+  canvas.height = height
+  // White background keeps transparent PNGs readable once converted to JPEG.
+  ctx.fillStyle = "#ffffff"
+  ctx.fillRect(0, 0, width, height)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = "high"
+  ctx.drawImage(img, 0, 0, width, height)
+
+  return canvas
+}
+
+/**
+ * Compresses an image file into a JPEG blob while keeping a minimum quality
+ * floor so text and handwritten numbers stay readable.
+ */
+export async function compressImageToBlob(
+  file: File,
+  options: BlobCompressionOptions = {},
+): Promise<Blob> {
+  if (!isValidImageFile(file)) {
+    throw new Error("Invalid image file")
+  }
+
+  const opts = { ...DEFAULT_BLOB_OPTIONS, ...options }
+  const img = await loadImageFile(file)
+  const dimensions = getScaledDimensions(img.width, img.height, opts.maxWidthOrHeight)
+  let canvas = drawImageToCanvas(img, dimensions.width, dimensions.height)
+
+  let quality = opts.quality
+  let blob = await encodeCanvasToJpeg(canvas, quality)
+
+  while (blob.size / 1024 > opts.maxSizeKB && quality > opts.minQuality) {
+    quality = Math.max(opts.minQuality, Number((quality - 0.05).toFixed(2)))
+    blob = await encodeCanvasToJpeg(canvas, quality)
+  }
+
+  if (blob.size / 1024 > opts.maxSizeKB) {
+    const scale = Math.max(0.5, Math.sqrt(opts.maxSizeKB / (blob.size / 1024)))
+    canvas = drawImageToCanvas(
+      img,
+      Math.max(1, Math.round(dimensions.width * scale)),
+      Math.max(1, Math.round(dimensions.height * scale)),
+    )
+    blob = await encodeCanvasToJpeg(canvas, opts.minQuality)
+  }
+
+  return blob
+}
+
+/**
+ * Compresses an image file and returns a JPEG File ready for upload.
+ */
+export async function compressImageFile(
+  file: File,
+  options: BlobCompressionOptions = {},
+): Promise<File> {
+  const blob = await compressImageToBlob(file, options)
+  const baseName = file.name.replace(/\.[^/.]+$/, "") || "image"
+
+  return new File([blob], `${baseName}.jpg`, {
+    type: "image/jpeg",
+    lastModified: Date.now(),
+  })
+}
+
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(new Error("Failed to read image"))
+    reader.readAsDataURL(blob)
+  })
 }
 
 /**
