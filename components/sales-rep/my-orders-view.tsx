@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { useToast } from "@/hooks/use-toast"
+import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
 
 // Skeleton component for loading state
 const OrderSkeleton = memo(function OrderSkeleton() {
@@ -96,7 +97,7 @@ const OrderCard = memo(function OrderCard({
                 <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
-                    {new Date(order.created_at).toLocaleDateString("ar-SA")}
+                    <span className="numeric">{formatOrderDate(order.created_at)}</span>
                   </span>
                   {order.total > 0 && (
                     <span className="flex items-center gap-1 numeric">
@@ -457,7 +458,7 @@ export function MyOrdersView() {
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">التاريخ:</span>
-                  <span className="font-medium">{new Date(selectedOrder.created_at).toLocaleString("ar-SA")}</span>
+                  <span className="font-medium numeric">{formatOrderDateTime(selectedOrder.created_at)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">الحالة:</span>
