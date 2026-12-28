@@ -495,7 +495,7 @@ export function DraftImportDialog({ open, onOpenChange, groups, products, onImpo
                                   </div>
                                   <div className="shrink-0 whitespace-nowrap">
                                     <span className="numeric text-sm font-semibold">{item.price.toFixed(2)}</span>
-                                    <span className="ms-1 text-xs text-muted-foreground">د.ع</span>
+                                    <span className="ms-1 text-xs text-muted-foreground">DL</span>
                                   </div>
                                 </li>
                               )

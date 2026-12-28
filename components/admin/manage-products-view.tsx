@@ -9,10 +9,22 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, FolderPlus, Package, Edit, Trash2, ChevronDown, ChevronUp, FileUp } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Plus,
+  FolderPlus,
+  Package,
+  Edit,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  FileUp,
+  LayoutGrid,
+  List,
+} from "lucide-react"
 import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
+import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
+import { ProductDialog } from "@/components/admin/product-dialog"
 
 export function ManageProductsView() {
   const [groups, setGroups] = useState<ProductGroup[]>([])
@@ -24,8 +36,9 @@ export function ManageProductsView() {
   const [editingGroup, setEditingGroup] = useState<ProductGroup | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set())
+  const [viewMode, setViewMode] = useState<ProductViewMode>("grid")
   const [groupForm, setGroupForm] = useState({ name: "", description: "", image: "" })
-  const [productForm, setProductForm] = useState({ name: "", code: "", price: "", unit: "", group_id: "" })
 
   useEffect(() => {
     loadData()
@@ -37,27 +50,11 @@ export function ManageProductsView() {
 
   const loadData = async () => {
     try {
-      console.log("[v0] 📦 Loading product groups and products")
-      const loadedGroups = await db.getProductGroups()
-      const loadedProducts = await db.getProducts()
-
-      if (!Array.isArray(loadedGroups)) {
-        console.error("[v0] ❌ Groups is not an array:", loadedGroups)
-        setGroups([])
-      } else {
-        console.log("[v0] ✅ Loaded groups:", loadedGroups.length)
-        setGroups(loadedGroups)
-      }
-
-      if (!Array.isArray(loadedProducts)) {
-        console.error("[v0] ❌ Products is not an array:", loadedProducts)
-        setProducts([])
-      } else {
-        console.log("[v0] ✅ Loaded products:", loadedProducts.length)
-        setProducts(loadedProducts)
-      }
+      const [loadedGroups, loadedProducts] = await Promise.all([db.getProductGroups(), db.getProducts()])
+      setGroups(Array.isArray(loadedGroups) ? loadedGroups : [])
+      setProducts(Array.isArray(loadedProducts) ? loadedProducts : [])
     } catch (error) {
-      console.error("[v0] ❌ Error loading data:", error)
+      console.error("[v0] Error loading draft catalog:", error)
       setGroups([])
       setProducts([])
     } finally {
@@ -84,20 +81,17 @@ export function ManageProductsView() {
     reader.onloadend = () => {
       const base64String = reader.result as string
       setGroupForm({ ...groupForm, image: base64String })
-      console.log("[v0] 📸 Image uploaded successfully")
     }
     reader.readAsDataURL(file)
   }
 
+  const openAddProduct = () => {
+    setEditingProduct(null)
+    setIsProductDialogOpen(true)
+  }
+
   const startEditProduct = (product: Product) => {
     setEditingProduct(product)
-    setProductForm({
-      name: product.name,
-      code: product.code || "",
-      price: product.price.toString(),
-      unit: product.unit || "",
-      group_id: product.group_id,
-    })
     setIsProductDialogOpen(true)
   }
 
@@ -124,51 +118,8 @@ export function ManageProductsView() {
       setIsGroupDialogOpen(false)
       await loadData()
     } catch (error) {
-      console.error("[v0] ❌ Error saving group:", error)
+      console.error("[v0] Error saving group:", error)
       alert("حدث خطأ أثناء حفظ المجموعة")
-    }
-  }
-
-  const handleAddProduct = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    console.log("[v0] 📦 Saving product:", productForm)
-
-    if (!productForm.group_id) {
-      alert("الرجاء اختيار المجموعة أولاً")
-      return
-    }
-
-    try {
-      if (editingProduct) {
-        console.log("[v0] ✏️ Updating product:", editingProduct.id)
-        await db.updateProduct(editingProduct.id, {
-          group_id: productForm.group_id,
-          name: productForm.name,
-          code: productForm.code,
-          price: productForm.price ? Number.parseFloat(productForm.price) : 0,
-          unit: productForm.unit,
-        })
-        alert("تم تعديل الصنف بنجاح!")
-      } else {
-        console.log("[v0] ➕ Adding new product")
-        const newProduct = await db.addProduct({
-          group_id: productForm.group_id,
-          name: productForm.name,
-          code: productForm.code,
-          price: productForm.price ? Number.parseFloat(productForm.price) : 0,
-          unit: productForm.unit,
-        })
-        console.log("[v0] ✅ Product added:", newProduct)
-        alert("تم إضافة الصنف بنجاح!")
-      }
-      setProductForm({ name: "", code: "", price: "", unit: "", group_id: "" })
-      setEditingProduct(null)
-      setIsProductDialogOpen(false)
-      await loadData()
-    } catch (error) {
-      console.error("[v0] ❌ Error saving product:", error)
-      alert("حدث خطأ أثناء حفظ الصنف: " + (error as Error).message)
     }
   }
 
@@ -194,15 +145,43 @@ export function ManageProductsView() {
 
   const toggleGroupExpansion = (groupId: string) => {
     setExpandedGroups((prev) => {
-      const newSet = new Set(prev)
-      if (newSet.has(groupId)) {
-        newSet.delete(groupId)
+      const next = new Set(prev)
+      if (next.has(groupId)) {
+        next.delete(groupId)
       } else {
-        newSet.add(groupId)
+        next.add(groupId)
       }
-      return newSet
+      return next
     })
   }
+
+  const toggleProductExpansion = (productId: string) => {
+    setExpandedProducts((prev) => {
+      const next = new Set(prev)
+      if (next.has(productId)) {
+        next.delete(productId)
+      } else {
+        next.add(productId)
+      }
+      return next
+    })
+  }
+
+  const renderProductCollection = (groupProducts: Product[], gridClassName = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4") => (
+    <div className={viewMode === "grid" ? gridClassName : "flex flex-col gap-2"}>
+      {groupProducts.map((product) => (
+        <ProductCard
+          key={product.id}
+          product={product}
+          viewMode={viewMode}
+          expanded={expandedProducts.has(product.id)}
+          onToggle={() => toggleProductExpansion(product.id)}
+          onEdit={() => startEditProduct(product)}
+          onDelete={() => handleDeleteProduct(product.id)}
+        />
+      ))}
+    </div>
+  )
 
   if (loading) {
     return (
@@ -356,7 +335,7 @@ export function ManageProductsView() {
                           {group.description && (
                             <p className="mt-1 text-sm text-muted-foreground">{group.description}</p>
                           )}
-                          <p className="mt-2 text-xs text-muted-foreground numeric">
+                          <p className="numeric mt-2 text-xs text-muted-foreground">
                             عدد الأصناف: {groupProducts.length}
                           </p>
                         </div>
@@ -381,59 +360,9 @@ export function ManageProductsView() {
                       </div>
 
                       {isExpanded && groupProducts.length > 0 && (
-                        <div className="mt-4 space-y-2 border-t pt-4">
-                          <h4 className="text-sm font-semibold text-primary">الأصناف:</h4>
-                          {groupProducts.map((product) => (
-                            <Card key={product.id} className="bg-muted/30">
-                              <CardContent className="p-3">
-                                <div className="flex items-start justify-between">
-                                  <div className="flex-1">
-                                    <h4 className="font-medium" dir="auto">
-                                      {product.name}
-                                    </h4>
-                                    {product.code && (
-                                      <p className="text-xs text-muted-foreground">
-                                        كود: <span dir="auto">{product.code}</span>
-                                      </p>
-                                    )}
-                                    {product.description && (
-                                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground" dir="auto">
-                                        {product.description}
-                                      </p>
-                                    )}
-                                    <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                                      {product.price > 0 && <span className="numeric">{product.price} د.ع</span>}
-                                      {product.unit && <span>{product.unit}</span>}
-                                    </div>
-                                  </div>
-                                  <div className="flex gap-1">
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        startEditProduct(product)
-                                      }}
-                                      className="shadow-[0_0_0_1px_oklch(0.7_0.15_60)]"
-                                    >
-                                      <Edit className="h-3 w-3" />
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        handleDeleteProduct(product.id)
-                                      }}
-                                      className="shadow-[0_0_0_1px_oklch(0.7_0.15_60)]"
-                                    >
-                                      <Trash2 className="h-3 w-3 text-red-500" />
-                                    </Button>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
-                          ))}
+                        <div className="mt-4 border-t pt-4">
+                          <h4 className="mb-2 text-sm font-semibold text-primary">الأصناف:</h4>
+                          {renderProductCollection(groupProducts, "grid grid-cols-2 gap-2 sm:grid-cols-3")}
                         </div>
                       )}
 
@@ -451,97 +380,44 @@ export function ManageProductsView() {
         </TabsContent>
 
         <TabsContent value="products" className="space-y-4">
-          <div className="flex justify-end">
-            <Dialog
-              open={isProductDialogOpen}
-              onOpenChange={(open) => {
-                setIsProductDialogOpen(open)
-                if (!open) {
-                  setEditingProduct(null)
-                  setProductForm({ name: "", code: "", price: "", unit: "", group_id: "" })
-                }
-              }}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label="طريقة عرض الأصناف"
+              className="inline-flex items-center gap-1 rounded-xl border border-border bg-card p-1"
             >
-              <DialogTrigger asChild>
-                <Button size="sm" disabled={groups.length === 0} className="shadow-[0_0_0_2px_oklch(0.7_0.15_60)]">
-                  <Plus className="ml-2 h-4 w-4" />
-                  إضافة صنف
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>{editingProduct ? "تعديل الصنف" : "إضافة صنف جديد"}</DialogTitle>
-                </DialogHeader>
-                <form onSubmit={handleAddProduct} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="product_group">المجموعة</Label>
-                    <Select
-                      value={productForm.group_id}
-                      onValueChange={(value) => setProductForm({ ...productForm, group_id: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="اختر المجموعة" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {groups.map((group) => (
-                          <SelectItem key={group.id} value={group.id}>
-                            {group.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="product_name">اسم الصنف</Label>
-                    <Input
-                      id="product_name"
-                      placeholder="مثال: أسبرين 100 ملغ"
-                      value={productForm.name}
-                      onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                      required
-                      className="text-right"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="product_code">الكود</Label>
-                    <Input
-                      id="product_code"
-                      placeholder="مثال: ASP-100"
-                      value={productForm.code}
-                      onChange={(e) => setProductForm({ ...productForm, code: e.target.value })}
-                      className="text-right"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="product_price">السعر</Label>
-                      <Input
-                        id="product_price"
-                        type="number"
-                        step="0.01"
-                        placeholder="0.00"
-                        value={productForm.price}
-                        onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
-                        className="text-right numeric"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="product_unit">الوحدة</Label>
-                      <Input
-                        id="product_unit"
-                        placeholder="علبة، قطعة..."
-                        value={productForm.unit}
-                        onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}
-                        className="text-right"
-                      />
-                    </div>
-                  </div>
-                  <Button type="submit" className="w-full shadow-[0_0_0_2px_oklch(0.7_0.15_60)]">
-                    {editingProduct ? "حفظ التعديلات" : "إضافة الصنف"}
-                  </Button>
-                </form>
-              </DialogContent>
-            </Dialog>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "grid" ? "default" : "ghost"}
+                aria-pressed={viewMode === "grid"}
+                onClick={() => setViewMode("grid")}
+                className="h-8 gap-1.5 px-2.5 text-xs"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                شبكة
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "list" ? "default" : "ghost"}
+                aria-pressed={viewMode === "list"}
+                onClick={() => setViewMode("list")}
+                className="h-8 gap-1.5 px-2.5 text-xs"
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                قائمة
+              </Button>
+            </div>
+            <Button
+              size="sm"
+              disabled={groups.length === 0}
+              onClick={openAddProduct}
+              className="shadow-[0_0_0_2px_oklch(0.7_0.15_60)]"
+            >
+              <Plus className="ml-1 h-4 w-4" />
+              إضافة صنف
+            </Button>
           </div>
 
           {groups.length === 0 ? (
@@ -558,58 +434,38 @@ export function ManageProductsView() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {groups.map((group) => {
                 const groupProducts = products.filter((p) => p.group_id === group.id)
                 if (groupProducts.length === 0) return null
 
                 return (
-                  <div key={group.id} className="space-y-2">
-                    <h3 className="font-semibold text-primary">{group.name}</h3>
-                    <div className="space-y-2">
-                      {groupProducts.map((product) => (
-                        <Card key={product.id}>
-                          <CardContent className="p-3">
-                            <div className="flex items-start justify-between">
-                              <div className="flex-1">
-                                <h4 className="font-medium" dir="auto">
-                                {product.name}
-                              </h4>
-                                {product.code && (
-                                  <p className="text-xs text-muted-foreground">
-                                    كود: <span dir="auto">{product.code}</span>
-                                  </p>
-                                )}
-                                {product.description && (
-                                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground" dir="auto">
-                                    {product.description}
-                                  </p>
-                                )}
-                                <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                                  {product.price > 0 && <span className="numeric">{product.price} د.ع</span>}
-                                  {product.unit && <span>{product.unit}</span>}
-                                </div>
-                              </div>
-                              <div className="flex gap-1">
-                                <Button size="sm" variant="ghost" onClick={() => startEditProduct(product)}>
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button size="sm" variant="ghost" onClick={() => handleDeleteProduct(product.id)}>
-                                  <Trash2 className="h-4 w-4 text-red-500" />
-                                </Button>
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
+                  <section key={group.id} className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-primary">{group.name}</h3>
+                      <span className="numeric shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">
+                        {groupProducts.length}
+                      </span>
                     </div>
-                  </div>
+                    {renderProductCollection(groupProducts)}
+                  </section>
                 )
               })}
             </div>
           )}
         </TabsContent>
       </Tabs>
+
+      <ProductDialog
+        open={isProductDialogOpen}
+        onOpenChange={(open) => {
+          setIsProductDialogOpen(open)
+          if (!open) setEditingProduct(null)
+        }}
+        groups={groups}
+        editingProduct={editingProduct}
+        onSaved={loadData}
+      />
 
       <DraftImportDialog
         open={isImportDialogOpen}
