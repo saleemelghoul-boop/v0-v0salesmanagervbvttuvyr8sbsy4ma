@@ -9,9 +9,10 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, FolderPlus, Package, Edit, Trash2, ChevronDown, ChevronUp } from "lucide-react"
+import { Plus, FolderPlus, Package, Edit, Trash2, ChevronDown, ChevronUp, FileUp } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
 
 export function ManageProductsView() {
   const [groups, setGroups] = useState<ProductGroup[]>([])
@@ -19,6 +20,7 @@ export function ManageProductsView() {
   const [loading, setLoading] = useState(true)
   const [isGroupDialogOpen, setIsGroupDialogOpen] = useState(false)
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false)
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<ProductGroup | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
@@ -91,9 +93,9 @@ export function ManageProductsView() {
     setEditingProduct(product)
     setProductForm({
       name: product.name,
-      code: product.code,
+      code: product.code || "",
       price: product.price.toString(),
-      unit: product.unit,
+      unit: product.unit || "",
       group_id: product.group_id,
     })
     setIsProductDialogOpen(true)
@@ -215,11 +217,15 @@ export function ManageProductsView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">إدارة الدرافت</h2>
           <p className="text-sm text-muted-foreground">المجموعات والأصناف</p>
         </div>
+        <Button size="sm" onClick={() => setIsImportDialogOpen(true)}>
+          <FileUp className="h-4 w-4" />
+          استيراد من PDF
+        </Button>
       </div>
 
       <Tabs defaultValue="groups" className="w-full">
@@ -382,9 +388,18 @@ export function ManageProductsView() {
                               <CardContent className="p-3">
                                 <div className="flex items-start justify-between">
                                   <div className="flex-1">
-                                    <h4 className="font-medium">{product.name}</h4>
+                                    <h4 className="font-medium" dir="auto">
+                                      {product.name}
+                                    </h4>
                                     {product.code && (
-                                      <p className="text-xs text-muted-foreground">كود: {product.code}</p>
+                                      <p className="text-xs text-muted-foreground">
+                                        كود: <span dir="auto">{product.code}</span>
+                                      </p>
+                                    )}
+                                    {product.description && (
+                                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground" dir="auto">
+                                        {product.description}
+                                      </p>
                                     )}
                                     <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                                       {product.price > 0 && <span className="numeric">{product.price} د.ع</span>}
@@ -557,8 +572,19 @@ export function ManageProductsView() {
                           <CardContent className="p-3">
                             <div className="flex items-start justify-between">
                               <div className="flex-1">
-                                <h4 className="font-medium">{product.name}</h4>
-                                {product.code && <p className="text-xs text-muted-foreground">كود: {product.code}</p>}
+                                <h4 className="font-medium" dir="auto">
+                                {product.name}
+                              </h4>
+                                {product.code && (
+                                  <p className="text-xs text-muted-foreground">
+                                    كود: <span dir="auto">{product.code}</span>
+                                  </p>
+                                )}
+                                {product.description && (
+                                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground" dir="auto">
+                                    {product.description}
+                                  </p>
+                                )}
                                 <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                                   {product.price > 0 && <span className="numeric">{product.price} د.ع</span>}
                                   {product.unit && <span>{product.unit}</span>}
@@ -584,6 +610,14 @@ export function ManageProductsView() {
           )}
         </TabsContent>
       </Tabs>
+
+      <DraftImportDialog
+        open={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+        groups={groups}
+        products={products}
+        onImported={loadData}
+      />
     </div>
   )
 }
