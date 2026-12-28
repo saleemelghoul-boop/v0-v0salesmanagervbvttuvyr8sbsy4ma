@@ -1,4 +1,4 @@
-import { blobToDataUrl, compressImageToBlob, type BlobCompressionOptions } from "@/lib/image-compressor"
+import { compressImageToBlob, type BlobCompressionOptions } from "@/lib/image-compressor"
 import { supabase } from "@/lib/supabase-client"
 
 export const ORDER_IMAGES_BUCKET = "order-images"
@@ -10,6 +10,46 @@ export const ORDER_IMAGE_COMPRESSION_OPTIONS: BlobCompressionOptions = {
   maxSizeKB: 1024,
   quality: ORDER_IMAGE_JPEG_QUALITY,
   minQuality: 0.7,
+}
+
+export class OrderImageUploadError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "OrderImageUploadError"
+  }
+}
+
+const ORDER_IMAGES_POLICY_HINT =
+  "الصلاحيات المطلوبة: حاوية عامة (Public) باسم order-images في Supabase Storage مع سياسات على storage.objects تسمح للمستخدمين المسجلين بالرفع والتعديل (INSERT و UPDATE) وقراءة الصور (SELECT)."
+
+function describeOrderImageUploadError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : typeof error === "string" ? error : ""
+  const message = raw.trim() || "تعذر الاتصال بالتخزين"
+  const lower = message.toLowerCase()
+
+  if (lower.includes("bucket not found")) {
+    return `فشل رفع الصورة: الحاوية order-images غير موجودة في Supabase Storage. أنشئ الحاوية واجعلها عامة (Public) ثم أعد المحاولة.\n${ORDER_IMAGES_POLICY_HINT}`
+  }
+
+  if (
+    lower.includes("row-level security") ||
+    lower.includes("row level security") ||
+    lower.includes("security policy") ||
+    lower.includes("unauthorized") ||
+    lower.includes("not authorized") ||
+    lower.includes("forbidden")
+  ) {
+    return `فشل رفع الصورة: الصلاحيات الحالية لا تسمح بالرفع إلى حاوية order-images.\n${ORDER_IMAGES_POLICY_HINT}\nتفاصيل الخطأ: ${message}`
+  }
+
+  return `فشل رفع الصورة إلى حاوية order-images: ${message}\n${ORDER_IMAGES_POLICY_HINT}`
+}
+
+export function getOrderImageUploadErrorMessage(error: unknown): string {
+  if (error instanceof OrderImageUploadError) return error.message
+  if (error instanceof Error && error.message) return error.message
+  if (typeof error === "string" && error) return error
+  return "فشل رفع الصورة إلى التخزين. تحقق من الاتصال ثم أعد المحاولة."
 }
 
 function sanitizeSegment(value: string): string {
@@ -113,25 +153,26 @@ export async function deleteOrderImageByUrl(url: string | null | undefined): Pro
   }
 }
 
-export async function uploadOrderImage(file: File, path: string): Promise<string> {
-  const blob = await compressImageToBlob(file, ORDER_IMAGE_COMPRESSION_OPTIONS)
-  return uploadCompressedImage(blob, path)
-}
-
 /**
- * Uploads a compressed JPEG to the shared order-images bucket. If storage is
- * unavailable, it falls back to a compressed data URL so the form still works.
+ * Compresses an image (max 1280px, JPEG) and uploads it directly to the shared
+ * order-images bucket, overwriting the same path (upsert). Throws
+ * OrderImageUploadError when the upload does not complete; there is no data URL
+ * fallback so a failed upload is never persisted into order or catalog records.
  */
-export async function uploadOrderImageWithFallback(
-  file: File,
-  path: string,
-): Promise<string> {
-  const blob = await compressImageToBlob(file, ORDER_IMAGE_COMPRESSION_OPTIONS)
+export async function uploadOrderImage(file: File, path: string): Promise<string> {
+  let blob: Blob
+
+  try {
+    blob = await compressImageToBlob(file, ORDER_IMAGE_COMPRESSION_OPTIONS)
+  } catch (error) {
+    console.error("[v0] order-images compression failed:", error)
+    throw new OrderImageUploadError("تعذر تجهيز الصورة للرفع. تأكد أن الملف صورة صالحة ثم أعد المحاولة.")
+  }
 
   try {
     return await uploadCompressedImage(blob, path)
   } catch (error) {
-    console.error("[v0] order-images upload failed; storing compressed image instead:", error)
-    return blobToDataUrl(blob)
+    console.error("[v0] order-images upload failed:", error)
+    throw new OrderImageUploadError(describeOrderImageUploadError(error))
   }
 }

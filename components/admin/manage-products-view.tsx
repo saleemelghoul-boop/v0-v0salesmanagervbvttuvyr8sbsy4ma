@@ -29,7 +29,8 @@ import {
   createOrderImageKey,
   deleteOrderImageByPath,
   getOrderImagePathFromUrl,
-  uploadOrderImageWithFallback,
+  getOrderImageUploadErrorMessage,
+  uploadOrderImage,
 } from "@/lib/order-image-upload"
 import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
 import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
@@ -101,11 +102,11 @@ export function ManageProductsView() {
     setIsProcessingGroupImage(true)
     try {
       const path = buildOrderImagePath("catalog/groups", groupUploadKeyRef.current)
-      const imageUrl = await uploadOrderImageWithFallback(file, path)
+      const imageUrl = await uploadOrderImage(file, path)
       setGroupForm((previous) => ({ ...previous, image: imageUrl }))
     } catch (error) {
       console.error("[v0] Error uploading group image:", error)
-      alert("فشل رفع الصورة. جرّب صورة أخرى.")
+      alert(getOrderImageUploadErrorMessage(error))
     } finally {
       setIsProcessingGroupImage(false)
     }
