@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 import useSWR from "swr"
 import { db, type Order } from "@/lib/database"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { useGlobalUsers } from "@/lib/data-cache"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Trophy, Award, TrendingUp, ShoppingCart } from "lucide-react"
@@ -38,7 +39,7 @@ export function TopSalesReps() {
   )
 
   const topReps = useMemo(() => {
-    const reps = users.filter((u) => u.role === "sales_rep" && u.is_active)
+    const reps = users.filter((u) => u.role === "sales_rep" && u.is_active && !isDentalCenterAccount(u))
 
     // حساب أداء كل مندوب
     const repPerformance = reps.map((rep) => {

@@ -3,16 +3,19 @@
 import { useEffect, useState } from "react"
 import useSWR from "swr"
 import { useAuth } from "@/lib/auth-context"
-import { db, type Customer } from "@/lib/database"
+import { db, type Customer, type Order, type OrderLineItem } from "@/lib/database"
+import { formatDl, getIndicativeTotal, parseCenterOrderItems } from "@/lib/dental-center"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check, Phone, MapPin, BookOpen, X } from "lucide-react"
+import { Send, RefreshCw, Camera, Upload, Save, Trash2, Loader2, Check, Phone, MapPin, BookOpen, X, Building2 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { useLanguage } from "@/lib/language-context"
 import { compressImage, compressImages, getFileSizeInfo } from "@/lib/image-compressor"
 import { CustomerSearch } from "@/components/customer-search"
 import { CustomerQuickStats } from "@/components/sales-rep/customer-quick-stats"
+import { CenterInvoiceSummary } from "@/components/dental-center/center-invoice-summary"
 import {
   DraftReferencePicker,
   formatDraftReferenceLine,
@@ -20,18 +23,36 @@ import {
   type DraftReferenceItem,
 } from "@/components/sales-rep/draft-reference-picker"
 import { QuantityInput, QuantityStepper } from "@/components/sales-rep/quantity-stepper"
+import { toast } from "sonner"
 
-export function CreateOrderView() {
+interface CreateOrderViewProps {
+  variant?: "sales_rep" | "dental_center"
+  editingOrder?: Order | null
+  onDone?: () => void
+  onSubmitted?: (order: Order) => void
+}
+
+export function CreateOrderView({
+  variant = "sales_rep",
+  editingOrder = null,
+  onDone,
+  onSubmitted,
+}: CreateOrderViewProps = {}) {
   const { user } = useAuth()
   const { t, language } = useLanguage()
+  const isCenter = variant === "dental_center"
+  const centerName = user?.full_name || user?.username || ""
   const [selectedCustomerId, setSelectedCustomerId] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const [attachedImages, setAttachedImages] = useState<string[]>([])
-  const [textOrder, setTextOrder] = useState("")
-  const [draftItems, setDraftItems] = useState<DraftReferenceItem[]>([])
+  const [attachedImages, setAttachedImages] = useState<string[]>(() => editingOrder?.images ?? [])
+  const [textOrder, setTextOrder] = useState(() => editingOrder?.notes ?? "")
+  const [draftItems, setDraftItems] = useState<DraftReferenceItem[]>(() =>
+    isCenter ? (parseCenterOrderItems(editingOrder?.items) as DraftReferenceItem[]) : [],
+  )
   const [draftPickerOpen, setDraftPickerOpen] = useState(false)
   const [compressing, setCompressing] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState({ completed: 0, total: 0 })
+  const [summary, setSummary] = useState<{ items: OrderLineItem[]; total: number; note?: string } | null>(null)
 
   // Use SWR for caching customers data efficiently
   const { 
@@ -39,7 +60,7 @@ export function CreateOrderView() {
     isLoading: customersLoading,
     mutate: refreshCustomers
   } = useSWR(
-    user?.id ? `customers-${user.id}` : null,
+    !isCenter && user?.id ? `customers-${user.id}` : null,
     async () => {
       const allCustomers = await db.getCustomers()
       return allCustomers.filter((c) => c.sales_rep_id === user?.id) || []
@@ -52,9 +73,9 @@ export function CreateOrderView() {
     }
   )
 
-  // Fetch all orders once (cached)
+  // Fetch all orders once (cached) - only sales reps need customer order stats
   const { data: orders = [] } = useSWR(
-    user?.id ? "all-orders" : null,
+    !isCenter && user?.id ? "all-orders" : null,
     async () => {
       return await db.getOrders() || []
     },
@@ -67,6 +88,7 @@ export function CreateOrderView() {
 
   // Pre-select customer and/or open the draft catalog when sent from the customers list
   useEffect(() => {
+    if (isCenter) return
     const preSelectedId = sessionStorage.getItem("selectedCustomerId")
     if (preSelectedId) {
       setSelectedCustomerId(preSelectedId)
@@ -76,7 +98,7 @@ export function CreateOrderView() {
       sessionStorage.removeItem("openDraftCatalog")
       setDraftPickerOpen(true)
     }
-  }, [])
+  }, [isCenter])
 
   const handleCameraCapture = () => {
     const input = document.createElement("input")
@@ -184,6 +206,8 @@ export function CreateOrderView() {
   }
 
   const hasDraftItems = draftItems.some((item) => item.quantity > 0)
+  const indicativeItems: OrderLineItem[] = isCenter ? draftItems.filter((item) => item.quantity > 0) : []
+  const indicativeTotal = getIndicativeTotal(indicativeItems)
 
   // Draft selections are attached to the order as a readable reference only;
   // pricing, final sale, and printing stay in the admin orders management screen.
@@ -194,11 +218,24 @@ export function CreateOrderView() {
     if (hasDraftItems) {
       const lines = draftItems
         .filter((item) => item.quantity > 0)
-        .map((item) => formatDraftReferenceLine(item, t))
+        .map((item) => formatDraftReferenceLine(item, t, isCenter ? { includePrice: true } : undefined))
       parts.push([t("createOrderView.draftReferenceBlockTitle"), ...lines].join("\n"))
     }
     return parts.join("\n\n")
   }
+
+  const buildCenterOrderPayload = (status: "draft" | "pending", customerId: string): Partial<Order> => ({
+    sales_rep_id: user!.id,
+    customer_id: customerId,
+    customer_name: centerName || "مركز أسنان",
+    status,
+    total: 0,
+    total_price: indicativeTotal,
+    items: indicativeItems,
+    notes: textOrder.trim() || undefined,
+    text_order: buildOrderText() || undefined,
+    images: attachedImages,
+  })
 
   const resetOrderForm = () => {
     setSelectedCustomerId("")
@@ -208,6 +245,38 @@ export function CreateOrderView() {
   }
 
   const handleSaveDraft = async () => {
+    if (isCenter) {
+      if (submitting) return
+      if (attachedImages.length === 0 && !textOrder.trim() && !hasDraftItems) {
+        alert("الرجاء إضافة صور أو كتابة نص الطلبية أو اختيار أصناف من الدرافت")
+        return
+      }
+
+      setSubmitting(true)
+      try {
+        const customerId = await db.ensureCenterCustomer(user!)
+        const payload = buildCenterOrderPayload("draft", customerId)
+        if (editingOrder) {
+          const updated = await db.updateOwnDraftOrder(editingOrder.id, user!.id, payload)
+          if (!updated) throw new Error(t("center.draftNotEditable"))
+          toast.success(t("center.saveDraftUpdateSuccess"))
+          resetOrderForm()
+          onDone?.()
+        } else {
+          const savedOrder = await db.addOrder(payload)
+          resetOrderForm()
+          toast.success(t("center.saveDraftSuccess"))
+          onSubmitted?.(savedOrder)
+        }
+      } catch (error) {
+        console.error("[v0] Error saving center draft:", error)
+        toast.error(error instanceof Error && error.message ? error.message : t("center.saveOrderError"))
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
     if (!selectedCustomerId && attachedImages.length === 0 && !textOrder.trim() && !hasDraftItems) {
       alert("الرجاء اختيار العميل أو إضافة صور أو كتابة نص الطلبية أو اختيار أصناف من الدرافت")
       return
@@ -234,6 +303,44 @@ export function CreateOrderView() {
   }
 
   const handleSendToManager = async () => {
+    if (isCenter) {
+      if (submitting) return
+      if (attachedImages.length === 0 && !textOrder.trim() && !hasDraftItems) {
+        alert("الرجاء إضافة صور أو كتابة نص الطلبية أو اختيار أصناف من الدرافت")
+        return
+      }
+
+      setSubmitting(true)
+      try {
+        const customerId = await db.ensureCenterCustomer(user!)
+        const payload = buildCenterOrderPayload("pending", customerId)
+        let savedOrder: Order | null
+
+        if (editingOrder) {
+          savedOrder = await db.updateOwnDraftOrder(editingOrder.id, user!.id, payload)
+          if (!savedOrder) throw new Error(t("center.draftNotEditable"))
+        } else {
+          savedOrder = await db.addOrder(payload)
+        }
+        if (!savedOrder) throw new Error(t("center.sendError"))
+
+        await db.notifyAdminsForCenterOrder(savedOrder.id, centerName)
+        setSummary({
+          items: indicativeItems,
+          total: indicativeTotal,
+          note: payload.notes ?? undefined,
+        })
+        resetOrderForm()
+        onSubmitted?.(savedOrder)
+      } catch (error) {
+        console.error("[v0] Error sending center order:", error)
+        toast.error(error instanceof Error && error.message ? error.message : t("center.sendError"))
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
     if (attachedImages.length === 0 && !textOrder.trim() && !hasDraftItems) {
       alert("⚠️ الرجاء إضافة صور أو كتابة نص الطلبية أو اختيار أصناف من الدرافت")
       return
@@ -280,7 +387,7 @@ export function CreateOrderView() {
     }
   }
 
-  if (customersLoading) {
+  if (!isCenter && customersLoading) {
     return (
       <div className="flex items-center justify-center py-8">
         <div className="text-center">
@@ -295,15 +402,40 @@ export function CreateOrderView() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-semibold">{t("createOrderView.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("createOrderView.description")}</p>
+          <h2 className="text-xl font-semibold">
+            {isCenter
+              ? editingOrder
+                ? t("center.editOrder")
+                : t("center.newOrder")
+              : t("createOrderView.title")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {isCenter ? t("center.createOrderDescription") : t("createOrderView.description")}
+          </p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => refreshCustomers()} disabled={customersLoading}>
-          <RefreshCw className={`ml-2 h-4 w-4 ${customersLoading ? "animate-spin" : ""}`} />
-          {t("createOrderView.refresh")}
-        </Button>
+        {!isCenter && (
+          <Button size="sm" variant="outline" onClick={() => refreshCustomers()} disabled={customersLoading}>
+            <RefreshCw className={`ml-2 h-4 w-4 ${customersLoading ? "animate-spin" : ""}`} />
+            {t("createOrderView.refresh")}
+          </Button>
+        )}
       </div>
 
+      {isCenter && (
+        <Card className="border-primary/20 bg-primary/[0.03]">
+          <CardContent className="flex items-center gap-3 p-4">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
+              <Building2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-muted-foreground">{t("center.requestingCenter")}</p>
+              <p className="truncate text-sm font-bold text-foreground">{centerName}</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isCenter && (
       <Card>
         <CardContent className="p-4">
           <div className="space-y-3">
@@ -373,6 +505,7 @@ export function CreateOrderView() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       <Card className="border-primary/20 bg-primary/[0.03]">
         <CardContent className="space-y-3 p-4">
@@ -438,6 +571,13 @@ export function CreateOrderView() {
                           ) : null}
                           <span className="numeric font-bold">× {item.quantity}</span>
                           {item.unit && <span className="truncate">- {item.unit}</span>}
+                          {typeof item.price === "number" && Number.isFinite(item.price) && (
+                            <span className="w-full text-start">
+                              <span className="numeric font-bold text-primary" dir="ltr">
+                                {formatDl(item.price)} × {item.quantity} = {formatDl(item.price * item.quantity)}
+                              </span>
+                            </span>
+                          )}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
@@ -496,6 +636,15 @@ export function CreateOrderView() {
             </ul>
           ) : (
             <p className="text-xs text-muted-foreground">{t("createOrderView.noDraftSelected")}</p>
+          )}
+
+          {isCenter && hasDraftItems && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.04] px-3 py-2 text-sm font-bold">
+              <span>{t("center.indicativeTotal")}</span>
+              <span className="numeric text-primary" dir="ltr">
+                {formatDl(indicativeTotal)}
+              </span>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -565,6 +714,45 @@ export function CreateOrderView() {
         selected={draftItems}
         onChange={setDraftItems}
       />
+
+      {isCenter && (
+        <Dialog
+          open={Boolean(summary)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setSummary(null)
+              onDone?.()
+            }
+          }}
+        >
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" dir="rtl">
+            <DialogHeader>
+              <DialogTitle>{t("center.orderDetails")}</DialogTitle>
+            </DialogHeader>
+            {summary && (
+              <div className="space-y-4">
+                <CenterInvoiceSummary centerName={centerName} items={summary.items} total={summary.total} />
+                {summary.note && (
+                  <div className="rounded-xl border border-border bg-secondary/40 p-3">
+                    <p className="mb-1 text-xs font-bold text-muted-foreground">{t("center.orderNote")}</p>
+                    <p className="whitespace-pre-wrap text-sm text-foreground">{summary.note}</p>
+                  </div>
+                )}
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={() => {
+                    setSummary(null)
+                    onDone?.()
+                  }}
+                >
+                  {t("center.viewMyOrders")}
+                </Button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

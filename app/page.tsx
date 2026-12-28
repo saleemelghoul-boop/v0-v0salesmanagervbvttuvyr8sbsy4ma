@@ -1,9 +1,11 @@
 "use client"
 
 import { useAuth } from "@/lib/auth-context"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { LoginScreen } from "@/components/login-screen"
 import { AdminDashboard } from "@/components/admin-dashboard"
 import { SalesRepDashboard } from "@/components/sales-rep-dashboard"
+import { DentalCenterDashboard } from "@/components/dental-center-dashboard"
 
 export default function HomePage() {
   const { user, loading } = useAuth()
@@ -18,6 +20,10 @@ export default function HomePage() {
 
   if (!user) {
     return <LoginScreen />
+  }
+
+  if (isDentalCenterAccount(user)) {
+    return <DentalCenterDashboard />
   }
 
   return user.role === "admin" ? <AdminDashboard /> : <SalesRepDashboard />

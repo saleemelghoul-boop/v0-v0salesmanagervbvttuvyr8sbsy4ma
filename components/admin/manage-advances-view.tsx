@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { db, type User, type Advance, type AdvancePayment } from "@/lib/database"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -72,7 +73,7 @@ export function ManageAdvancesView() {
     setLoading(true)
     try {
       const allUsers = await db.getUsers()
-      setUsers(allUsers.filter((u) => u.role === "sales_rep" && u.is_active))
+      setUsers(allUsers.filter((u) => u.role === "sales_rep" && u.is_active && !isDentalCenterAccount(u)))
       await loadAllAdvances()
     } catch (error) {
       console.error("Error loading data:", error)

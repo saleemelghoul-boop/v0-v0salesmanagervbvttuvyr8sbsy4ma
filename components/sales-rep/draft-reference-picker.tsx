@@ -43,6 +43,8 @@ export interface DraftReferenceItem {
   code?: string
   unit?: string
   quantity: number
+  /** Indicative catalog price snapshot in DL */
+  price?: number
   /** Brush type picked for dual-code items (Soft / Medium ...) */
   variantLabel?: string
   /** Single catalog code matching the picked type, e.g. 526 for Medium */
@@ -123,14 +125,19 @@ function formatReferencePrice(price: number) {
 export function formatDraftReferenceLine(
   item: DraftReferenceItem,
   t: (key: string) => string,
+  options?: { includePrice?: boolean },
 ): string {
   const unit = item.unit ? ` - ${item.unit}` : ""
+  const priceNote =
+    options?.includePrice && typeof item.price === "number" && Number.isFinite(item.price)
+      ? ` — ${formatReferencePrice(item.price)} DL = ${formatReferencePrice(item.price * item.quantity)} DL`
+      : ""
   const mixedParts = (item.mixedQuantities ?? []).filter((part) => part.quantity > 0)
   if (mixedParts.length > 0) {
     const details = mixedParts
       .map((part) => `${part.code ? `${part.code} ` : ""}${part.label}: ${part.quantity}`)
       .join(", ")
-    return `• ${item.name} (${details})${unit}`
+    return `• ${item.name} (${details})${unit}${priceNote}`
   }
 
   const hasMultipleCodes = parseMultiCodes(item.code).length >= 2
@@ -141,7 +148,29 @@ export function formatDraftReferenceLine(
     : hasMultipleCodes
       ? ` — ${t("draftPicker.typeUnspecified")}`
       : ""
-  return `• ${item.name}${code}${variantNote}${unit} × ${item.quantity}`
+  return `• ${item.name}${code}${variantNote}${unit} × ${item.quantity}${priceNote}`
+}
+
+function DraftProductImage({ product, isGrid }: { product: Product; isGrid: boolean }) {
+  const [failed, setFailed] = useState(false)
+  const imageUrl = product.image_url?.trim()
+
+  if (!imageUrl || failed) return null
+
+  return (
+    <img
+      src={imageUrl}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={cn(
+        "shrink-0 rounded-xl border border-border/70 bg-muted object-cover",
+        isGrid ? "aspect-[4/3] w-full" : "h-14 w-14",
+      )}
+    />
+  )
 }
 
 async function fetchDraftCatalog(): Promise<DraftCatalog> {
@@ -250,7 +279,9 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
     if (existing) {
       onChange(
         selected.map((item) =>
-          item.productId === product.id ? { ...item, quantity, mixedQuantities: undefined } : item,
+          item.productId === product.id
+            ? { ...item, price: item.price ?? product.price, quantity, mixedQuantities: undefined }
+            : item,
         ),
       )
       return
@@ -264,6 +295,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
         code: product.code || undefined,
         unit: product.unit || undefined,
         quantity,
+        price: product.price,
       },
     ])
   }
@@ -278,6 +310,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             item.productId === product.id
               ? {
                   ...item,
+                  price: item.price ?? product.price,
                   mixedQuantities: undefined,
                   variantLabel: undefined,
                   variantCode: undefined,
@@ -312,6 +345,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             item.productId === product.id
               ? {
                   ...item,
+                  price: item.price ?? product.price,
                   mixedQuantities,
                   variantLabel: undefined,
                   variantCode: undefined,
@@ -331,6 +365,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           code: product.code || undefined,
           unit: product.unit || undefined,
           quantity,
+          price: product.price,
           mixedQuantities,
         },
       ])
@@ -346,6 +381,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           code: product.code || undefined,
           unit: product.unit || undefined,
           quantity: 1,
+          price: product.price,
           variantLabel: variant.label,
           variantCode: variant.code,
         },
@@ -362,6 +398,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
         item.productId === product.id
           ? {
               ...item,
+              price: item.price ?? product.price,
               mixedQuantities: undefined,
               variantLabel: isSame ? undefined : variant.label,
               variantCode: isSame ? undefined : variant.code,
@@ -746,6 +783,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                             isGrid ? "flex-col" : "flex-wrap items-center justify-between",
                           )}
                         >
+                          <DraftProductImage product={product} isGrid={isGrid} />
                           <div className={cn("min-w-0", isGrid ? "w-full" : "flex-1 basis-44")}>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {product.code && (

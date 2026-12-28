@@ -2,6 +2,7 @@
 
 import useSWR, { mutate as globalMutate } from "swr"
 import { db, type User, type Order, type BroadcastMessage } from "./database"
+import { isDentalCenterAccount } from "./dental-center"
 
 // Cache keys
 export const CACHE_KEYS = {
@@ -37,7 +38,7 @@ const fetchUsers = async (): Promise<User[]> => {
 const fetchSalesReps = async (): Promise<User[]> => {
   try {
     const users = await db.getUsers()
-    return users.filter((u) => u.role === "sales_rep")
+    return users.filter((u) => u.role === "sales_rep" && !isDentalCenterAccount(u))
   } catch (error) {
     console.error("[v0] Error fetching sales reps:", error)
     return []

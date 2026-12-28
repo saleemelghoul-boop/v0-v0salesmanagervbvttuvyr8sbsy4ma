@@ -4,6 +4,7 @@ import type React from "react"
 import { useState, useCallback, memo } from "react"
 import useSWR from "swr"
 import { db, type User } from "@/lib/database"
+import { isDentalCenterAccount } from "@/lib/dental-center"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -34,7 +35,7 @@ const RepSkeleton = memo(function RepSkeleton() {
 // Fetcher for SWR
 const fetchReps = async (): Promise<User[]> => {
   const users = await db.getUsers()
-  return users.filter((u) => u.role === "sales_rep")
+  return users.filter((u) => u.role === "sales_rep" && !isDentalCenterAccount(u))
 }
 
 export function ManageRepsView() {
