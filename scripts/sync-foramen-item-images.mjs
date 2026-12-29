@@ -122,6 +122,74 @@ const MANIFEST = [
     source: "https://foramen.es/wp-content/uploads/2023/12/cajitaWax.jpg",
     page: "https://foramen.es/es/productos/cera-ortodoncias/",
   },
+  // Whitening
+  {
+    code: "302",
+    name: "Whitening Dental Cream 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-2.png",
+    page: "https://foramen.es/es/productos/dentifricos/crema-dental-blanqueadora/",
+  },
+  {
+    code: "307",
+    name: "Whitening 2 in 1 100 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-14.png",
+    page: "https://foramen.es/es/productos/dentifricos/2en1-whitening/",
+  },
+  {
+    code: "006",
+    name: "Whitening M.W. 500 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/2.png",
+    page: "https://foramen.es/es/productos/enjuagues/enjuague-bucal-whitening/",
+  },
+  {
+    code: "577",
+    name: "Whitening Filaments T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/F-WhiteningBlister.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/foramen-whitening/",
+  },
+  {
+    code: "464",
+    name: "Whitening Pen",
+    source: "https://foramen.es/wp-content/uploads/2025/08/Pincel2Blister.webp",
+    page: "https://foramen.es/es/productos/blanqueamiento-dental/pincel-blanqueador-always-white/",
+  },
+  // Sensitive
+  {
+    code: "351",
+    name: "Repair & Protect Dental Cream 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/1-1.png",
+    page: "https://foramen.es/es/productos/dentifricos/crema-dentifrica-reparaprotege/",
+  },
+  {
+    code: "303",
+    name: "Sensitive & Whitening Dental Cream 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/303_CD_Sens.jpg",
+    page: "https://foramen.es/es/productos/dentifricos/crema-dental-dientes-sensibles-blanqueador/",
+  },
+  {
+    code: "017",
+    name: "Sensitive M.W. 250 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-23.png",
+    page: "https://foramen.es/es/productos/enjuagues/enjuague-bucal-sensitive/",
+  },
+  {
+    code: "559",
+    name: "Pharma Line Sensitive T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/09/pharma-sensor-imagen.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/linea-pharma/foramen-pharma-sensor/",
+  },
+  {
+    code: "609",
+    name: "Foramen Pharma Mini Sensor T.B.",
+    source: "https://foramen.es/wp-content/uploads/2025/02/PharmaMINI-Sensor-blister.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/pharma-mini/cepillo-sensor-ultrafino/",
+  },
+  {
+    code: "126",
+    name: "Bamboo Sensitive Natural T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/CepBamboo_S.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/bamboo-charcoal/",
+  },
 ]
 
 const args = process.argv.slice(2)

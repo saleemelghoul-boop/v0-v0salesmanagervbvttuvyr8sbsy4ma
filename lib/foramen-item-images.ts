@@ -30,6 +30,19 @@ export const FORAMEN_ITEM_IMAGES: Readonly<Record<string, string>> = {
   "472": `${ITEM_IMAGE_BASE}/472.webp`,
   "454": `${ITEM_IMAGE_BASE}/454.webp`,
   "455": `${ITEM_IMAGE_BASE}/455.webp`,
+  // Whitening
+  "302": `${ITEM_IMAGE_BASE}/302.webp`,
+  "307": `${ITEM_IMAGE_BASE}/307.webp`,
+  "006": `${ITEM_IMAGE_BASE}/006.webp`,
+  "577": `${ITEM_IMAGE_BASE}/577.webp`,
+  "464": `${ITEM_IMAGE_BASE}/464.webp`,
+  // Sensitive
+  "351": `${ITEM_IMAGE_BASE}/351.webp`,
+  "303": `${ITEM_IMAGE_BASE}/303.webp`,
+  "017": `${ITEM_IMAGE_BASE}/017.webp`,
+  "559": `${ITEM_IMAGE_BASE}/559.webp`,
+  "609": `${ITEM_IMAGE_BASE}/609.webp`,
+  "126": `${ITEM_IMAGE_BASE}/126.webp`,
 }
 
 function normalizeCode(code?: string | null): string {
