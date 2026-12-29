@@ -16,7 +16,9 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import {
   createDefaultDraftHighlights,
   DRAFT_HIGHLIGHT_DESCRIPTION_MAX_LENGTH,
@@ -172,16 +174,36 @@ export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighli
               if (!card) return null
               const FixedIcon = slot.fixedKind ? DRAFT_HIGHLIGHT_ICONS[slot.fixedKind] : null
               return (
-                <div key={slot.id} className="rounded-2xl border border-border bg-card p-3 sm:p-4">
+                <div
+                  key={slot.id}
+                  className={cn(
+                    "rounded-2xl border border-border bg-card p-3 transition-colors sm:p-4",
+                    !card.active && "border-dashed bg-muted/30",
+                  )}
+                >
                   <div className="flex gap-3">
-                    <div className="w-[68px] shrink-0 sm:w-24">
+                    <div className={cn("w-[68px] shrink-0 sm:w-28", !card.active && "opacity-60")}>
                       <DraftHighlightTile card={card} />
                     </div>
                     <div className="min-w-0 flex-1 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-muted-foreground">
-                          {t("draftHighlights.admin.slot")} {index + 1}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-extrabold text-muted-foreground">
+                            {t("draftHighlights.admin.slot")} {index + 1}
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                              card.active
+                                ? "bg-primary/10 text-primary"
+                                : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            {card.active
+                              ? t("draftHighlights.admin.badgeActive")
+                              : t("draftHighlights.admin.badgeInactive")}
+                          </span>
+                        </div>
                         {slot.fixedKind && FixedIcon ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-extrabold text-secondary-foreground">
                             <FixedIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -286,6 +308,23 @@ export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighli
                             {t("draftHighlights.admin.removeImage")}
                           </Button>
                         )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 px-3 py-2">
+                        <Label
+                          htmlFor={`draft-highlight-active-${slot.id}`}
+                          className="cursor-pointer text-xs font-bold leading-relaxed text-foreground"
+                        >
+                          {card.active
+                            ? t("draftHighlights.admin.active")
+                            : t("draftHighlights.admin.inactive")}
+                        </Label>
+                        <Switch
+                          id={`draft-highlight-active-${slot.id}`}
+                          checked={card.active}
+                          onCheckedChange={(checked) => updateCard(slot.id, { active: checked })}
+                          disabled={isBusy}
+                        />
                       </div>
                     </div>
                   </div>

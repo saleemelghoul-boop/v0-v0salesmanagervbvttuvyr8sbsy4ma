@@ -57,7 +57,7 @@ export function DraftHighlightViewer({ open, card, onClose }: DraftHighlightView
     >
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.85rem)] sm:px-6">
         <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-brand-white/25 bg-brand-white/10 px-3.5 py-2 text-xs font-extrabold text-brand-white backdrop-blur-md sm:text-sm">
-          <Icon className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+          <Icon className="h-5 w-5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
           <span id="draft-highlight-viewer-title" className="truncate">
             {label}
           </span>
@@ -86,8 +86,8 @@ export function DraftHighlightViewer({ open, card, onClose }: DraftHighlightView
               />
             ) : (
               <div className="flex w-full flex-col items-center justify-center gap-3 rounded-[1.5rem] bg-brand-navy-deep/30 px-6 py-14 text-center sm:py-20">
-                <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-white/15 text-brand-white ring-1 ring-brand-white/35">
-                  <Icon className="h-8 w-8" strokeWidth={2} aria-hidden="true" />
+                <span className="flex h-20 w-20 items-center justify-center rounded-[1.75rem] bg-brand-white/15 text-brand-white ring-2 ring-brand-white/45">
+                  <Icon className="h-10 w-10 sm:h-11 sm:w-11" strokeWidth={2.1} aria-hidden="true" />
                 </span>
                 <p className="max-w-xs text-sm font-bold leading-relaxed text-brand-white/80">
                   {t("draftHighlights.noImage")}

@@ -10,6 +10,8 @@ export interface DraftHighlightCard {
   kind: DraftHighlightKind
   imageUrl: string
   description: string
+  /** Only active cards are shown on the Draft page; inactive ones stay in the admin dialog */
+  active: boolean
 }
 
 export interface DraftHighlightSlotDefinition {
@@ -54,6 +56,7 @@ export function createDefaultDraftHighlights(): DraftHighlightCard[] {
     kind: slot.defaultKind,
     imageUrl: "",
     description: "",
+    active: true,
   }))
 }
 
@@ -71,8 +74,14 @@ export function normalizeDraftHighlights(input: unknown): DraftHighlightCard[] {
       kind,
       imageUrl: normalizeImageUrl(raw?.imageUrl),
       description: description.slice(0, DRAFT_HIGHLIGHT_DESCRIPTION_MAX_LENGTH),
+      // Older saved configs have no `active` field: keep those cards visible.
+      active: raw?.active === false ? false : true,
     }
   })
+}
+
+export function getActiveDraftHighlights(cards: DraftHighlightCard[]): DraftHighlightCard[] {
+  return cards.filter((card) => card.active)
 }
 
 function getConfigPublicUrl() {
