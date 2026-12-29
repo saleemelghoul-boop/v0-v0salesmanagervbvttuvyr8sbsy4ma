@@ -207,9 +207,9 @@ export function ManageProductsView() {
   const renderProductCollection = (
     groupProducts: Product[],
     groupName: string,
-    gridClassName = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4",
+    gridClassName = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4",
   ) => (
-    <div className={viewMode === "grid" ? gridClassName : "flex flex-col gap-2"}>
+    <div className={viewMode === "grid" ? gridClassName : "flex flex-col gap-2.5"}>
       {groupProducts.map((product) => (
         <ProductCard
           key={product.id}
@@ -329,11 +329,11 @@ export function ManageProductsView() {
                       )}
                     </div>
                     {groupForm.image && (
-                      <div className="relative mt-2">
+                      <div className="relative mt-2 overflow-hidden rounded-xl border border-border bg-muted/50 dark:bg-brand-white">
                         <img
                           src={groupForm.image || "/placeholder.svg"}
                           alt="Preview"
-                          className="h-32 w-full rounded-lg object-cover"
+                          className="aspect-[4/3] w-full object-contain p-3 mix-blend-multiply"
                         />
                         <Button
                           type="button"
@@ -365,7 +365,7 @@ export function ManageProductsView() {
           </div>
 
           {groups.length === 0 ? (
-            <Card>
+            <Card className="rounded-2xl border-dashed border-border bg-muted/20 shadow-none hover:shadow-none">
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <FolderPlus className="mb-4 h-12 w-12 text-muted-foreground" />
                 <p className="text-center text-muted-foreground">لا توجد مجموعات</p>
@@ -378,13 +378,19 @@ export function ManageProductsView() {
                 const isExpanded = expandedGroups.has(group.id)
 
                 return (
-                  <Card key={group.id}>
+                  <Card key={group.id} className="overflow-hidden rounded-2xl border-border bg-card">
                     <CardContent className="p-4">
                       <div
                         className="flex cursor-pointer items-start gap-3"
                         onClick={() => toggleGroupExpansion(group.id)}
                       >
-                        <DraftGroupVisual groupName={group.name} imageUrl={group.image} size="list" />
+                        <DraftGroupVisual
+                          groupName={group.name}
+                          imageUrl={group.image}
+                          size="list"
+                          frameClassName="rounded-xl bg-muted/50 ring-border dark:bg-brand-white"
+                          imageClassName="p-1.5 mix-blend-multiply"
+                        />
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
                             <h3 className="font-semibold">{group.name}</h3>
@@ -427,7 +433,7 @@ export function ManageProductsView() {
                           {renderProductCollection(
                             groupProducts,
                             group.name,
-                            "grid grid-cols-2 gap-2 sm:grid-cols-3",
+                            "grid grid-cols-2 gap-3 sm:grid-cols-3",
                           )}
                         </div>
                       )}
@@ -487,13 +493,13 @@ export function ManageProductsView() {
           </div>
 
           {groups.length === 0 ? (
-            <Card>
+            <Card className="rounded-2xl border-dashed border-border bg-muted/20 shadow-none hover:shadow-none">
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <p className="text-center text-muted-foreground">قم بإضافة مجموعة أولاً</p>
               </CardContent>
             </Card>
           ) : products.length === 0 ? (
-            <Card>
+            <Card className="rounded-2xl border-dashed border-border bg-muted/20 shadow-none hover:shadow-none">
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <Package className="mb-4 h-12 w-12 text-muted-foreground" />
                 <p className="text-center text-muted-foreground">لا توجد أصناف</p>
@@ -509,7 +515,13 @@ export function ManageProductsView() {
                   <section key={group.id} className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <DraftGroupVisual groupName={group.name} imageUrl={group.image} size="sm" />
+                        <DraftGroupVisual
+                          groupName={group.name}
+                          imageUrl={group.image}
+                          size="sm"
+                          frameClassName="rounded-lg bg-muted/50 ring-border dark:bg-brand-white"
+                          imageClassName="p-1 mix-blend-multiply"
+                        />
                         <h3 className="truncate text-sm font-semibold text-primary">{group.name}</h3>
                       </div>
                       <span className="numeric shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">

@@ -38,7 +38,7 @@ export function ProductCard({
   return (
     <Card
       className={cn(
-        "gap-0 overflow-hidden rounded-xl border-border/80 py-0 shadow-sm hover:shadow-md",
+        "gap-0 overflow-hidden rounded-2xl border-border bg-card py-0 shadow-sm hover:shadow-md",
         expanded && "ring-1 ring-primary/25",
       )}
     >
@@ -53,11 +53,23 @@ export function ProductCard({
         )}
       >
         {viewMode === "grid" ? (
-          <span className="block w-full p-2 pb-0">
-            <DraftProductVisual product={product} groupName={groupName} size="grid" />
+          <span className="block w-full p-2.5 pb-0">
+            <DraftProductVisual
+              product={product}
+              groupName={groupName}
+              size="grid"
+              frameClassName="aspect-[4/3] rounded-xl bg-muted/50 ring-border dark:bg-brand-white"
+              imageClassName="p-3 mix-blend-multiply"
+            />
           </span>
         ) : (
-          <DraftProductVisual product={product} groupName={groupName} size="list" />
+          <DraftProductVisual
+            product={product}
+            groupName={groupName}
+            size="list"
+            frameClassName="rounded-xl bg-muted/50 ring-border dark:bg-brand-white"
+            imageClassName="p-1.5 mix-blend-multiply"
+          />
         )}
         <span
           className={cn(
@@ -102,7 +114,7 @@ export function ProductCard({
       </button>
 
       {expanded && (
-        <div id={detailsId} className="border-t border-border/70 bg-muted/20 px-2.5 pb-2.5 pt-2">
+        <div id={detailsId} className="border-t border-border/70 bg-muted/30 px-3 pb-3 pt-2.5">
           {product.description && (
             <p className="text-xs leading-relaxed text-muted-foreground" dir="auto">
               {product.description}
