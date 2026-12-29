@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
+import { useHistoryOverlay } from "@/lib/history-navigation"
 import { CenterInvoiceSummary } from "@/components/dental-center/center-invoice-summary"
 import { toast } from "sonner"
 import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-image-upload"
@@ -60,6 +61,9 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
   const [detailsLoading, setDetailsLoading] = useState(false)
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
   const [fullScreenImage, setFullScreenImage] = useState<string | null>(null)
+
+  useHistoryOverlay(selectedOrder !== null, () => setSelectedOrder(null), "center-order-details")
+  useHistoryOverlay(fullScreenImage !== null, () => setFullScreenImage(null), "center-order-image")
 
   const centerName = user?.full_name || user?.username || ""
 

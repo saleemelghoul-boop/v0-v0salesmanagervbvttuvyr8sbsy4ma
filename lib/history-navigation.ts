@@ -1,0 +1,378 @@
+"use client"
+
+import { useCallback, useEffect, useRef } from "react"
+import { toast } from "sonner"
+
+const NAV_STATE_KEY = "__foramenNavigation"
+const EXIT_HINT_TOAST_ID = "foramen-exit-hint"
+
+type NavEntryKind = "tab" | "guard" | "overlay"
+
+type ForamenNavState = {
+  [NAV_STATE_KEY]: true
+  entryId: string
+  kind: NavEntryKind
+  variant?: string
+  scope?: string | null
+  tab?: string
+  root?: boolean
+  overlayId?: string
+}
+
+let entrySequence = 0
+const createEntryId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${++entrySequence}`
+
+// In-memory mirror of the app-owned history entries from the base entry upward.
+// Overlay entries are pushed above tab entries, so closing a lower overlay can
+// unwind every entry above it in one history.go() call.
+let trail: ForamenNavState[] = []
+let trailIndex = -1
+let traversalPending = false
+let traversalTimer: number | null = null
+
+function readNavState(): ForamenNavState | null {
+  if (typeof window === "undefined") return null
+  const state: unknown = window.history.state
+  if (state && typeof state === "object" && (state as Record<string, unknown>)[NAV_STATE_KEY] === true) {
+    return state as ForamenNavState
+  }
+  return null
+}
+
+function clearTraversalPending() {
+  traversalPending = false
+  if (traversalTimer !== null) {
+    window.clearTimeout(traversalTimer)
+    traversalTimer = null
+  }
+}
+
+function markTraversalPending() {
+  traversalPending = true
+  if (traversalTimer !== null) window.clearTimeout(traversalTimer)
+  // Fallback in case the browser ignores history.go() (for example after a
+  // full reload with a single entry).
+  traversalTimer = window.setTimeout(() => {
+    traversalPending = false
+    traversalTimer = null
+  }, 600)
+}
+
+function syncTrailFromHistory(): { previous: ForamenNavState | null; current: ForamenNavState | null } {
+  const previous = trailIndex >= 0 ? trail[trailIndex] ?? null : null
+  const current = readNavState()
+  clearTraversalPending()
+  if (!current) {
+    trail = []
+    trailIndex = -1
+    return { previous, current: null }
+  }
+  const index = trail.findIndex((entry) => entry.entryId === current.entryId)
+  if (index >= 0) {
+    trailIndex = index
+  } else {
+    trail = [current]
+    trailIndex = 0
+  }
+  return { previous, current }
+}
+
+function recordPush(state: ForamenNavState) {
+  const base = readNavState()
+  if (trailIndex < 0) {
+    const current = base
+    trail = current ? [current] : []
+    trailIndex = trail.length - 1
+  }
+  trail = trail.slice(0, trailIndex + 1)
+  trail.push(state)
+  trailIndex = trail.length - 1
+}
+
+function pushOverlayEntry(entryId: string, overlayId: string) {
+  const base = readNavState()
+  const next: ForamenNavState = {
+    [NAV_STATE_KEY]: true,
+    entryId,
+    kind: "overlay",
+    variant: base?.variant,
+    scope: base?.scope ?? null,
+    tab: base?.tab,
+    overlayId,
+  }
+  window.history.pushState(next, "", window.location.href)
+  recordPush(next)
+}
+
+function popEntriesAbove(entryId: string) {
+  if (typeof window === "undefined" || traversalPending) return
+  const current = readNavState()
+  if (!current) return
+
+  if (trailIndex < 0 || trail[trailIndex]?.entryId !== current.entryId) {
+    const fallbackIndex = trail.findIndex((entry) => entry.entryId === current.entryId)
+    if (fallbackIndex >= 0) trailIndex = fallbackIndex
+    else {
+      trail = [current]
+      trailIndex = 0
+    }
+  }
+
+  const entryIndex = trail.findIndex((entry) => entry.entryId === entryId)
+  if (entryIndex < 0 || entryIndex > trailIndex) return
+
+  const targetIndex = entryIndex - 1
+  if (targetIndex < 0) return
+
+  const steps = trailIndex - targetIndex
+  if (steps <= 0) return
+
+  markTraversalPending()
+  window.history.go(-steps)
+}
+
+type SetupOptions = {
+  variant: string
+  scope?: string | null
+  rootTab: string
+  validTabs: readonly string[]
+}
+
+function setupTabHistory({ variant, scope = null, rootTab, validTabs }: SetupOptions): string {
+  const existing = readNavState()
+  const sameSession = Boolean(existing && existing.variant === variant && (existing.scope ?? null) === scope)
+
+  if (sameSession && existing) {
+    clearTraversalPending()
+    if (existing.kind === "overlay") {
+      // The overlay UI is not restored after a reload, so collapse its entry
+      // back into the underlying tab entry instead of leaving a dead layer.
+      const restoredTab = existing.tab && validTabs.includes(existing.tab) ? existing.tab : rootTab
+      const repaired: ForamenNavState = {
+        [NAV_STATE_KEY]: true,
+        entryId: existing.entryId,
+        kind: "tab",
+        variant,
+        scope,
+        tab: restoredTab,
+        root: restoredTab === rootTab,
+      }
+      window.history.replaceState(repaired, "", window.location.href)
+      trail = [repaired]
+      trailIndex = 0
+      return restoredTab
+    }
+
+    trail = [existing]
+    trailIndex = 0
+
+    if (existing.kind === "tab" && existing.root) {
+      // Landed back on the root base entry (for example after reloading at the
+      // dashboard root). Re-add the absorbing guard so the next back press does
+      // not immediately leave the app.
+      const guard: ForamenNavState = {
+        [NAV_STATE_KEY]: true,
+        entryId: createEntryId("guard"),
+        kind: "guard",
+        variant,
+        scope,
+        tab: rootTab,
+        root: true,
+      }
+      window.history.pushState(guard, "", window.location.href)
+      trail.push(guard)
+      trailIndex = 1
+    }
+
+    return existing.tab && validTabs.includes(existing.tab) ? existing.tab : rootTab
+  }
+
+  clearTraversalPending()
+  const base: ForamenNavState = {
+    [NAV_STATE_KEY]: true,
+    entryId: createEntryId("tab"),
+    kind: "tab",
+    variant,
+    scope,
+    tab: rootTab,
+    root: true,
+  }
+  window.history.replaceState(base, "", window.location.href)
+
+  const guard: ForamenNavState = {
+    [NAV_STATE_KEY]: true,
+    entryId: createEntryId("guard"),
+    kind: "guard",
+    variant,
+    scope,
+    tab: rootTab,
+    root: true,
+  }
+  window.history.pushState(guard, "", window.location.href)
+
+  trail = [base, guard]
+  trailIndex = 1
+  return rootTab
+}
+
+type UseTabHistoryOptions<T extends string> = {
+  variant: string
+  scope?: string | null
+  tabs: readonly T[]
+  rootTab: T
+  activeTab: T
+  setActiveTab: (tab: T) => void
+  exitHint: string
+}
+
+export function useTabHistory<T extends string>({
+  variant,
+  scope = null,
+  tabs,
+  rootTab,
+  activeTab,
+  setActiveTab,
+  exitHint,
+}: UseTabHistoryOptions<T>) {
+  const activeTabRef = useRef(activeTab)
+  activeTabRef.current = activeTab
+  const setTabRef = useRef(setActiveTab)
+  setTabRef.current = setActiveTab
+  const tabsRef = useRef(tabs)
+  tabsRef.current = tabs
+  const rootTabRef = useRef(rootTab)
+  rootTabRef.current = rootTab
+  const exitHintRef = useRef(exitHint)
+  exitHintRef.current = exitHint
+
+  useEffect(() => {
+    const restoredTab = setupTabHistory({
+      variant,
+      scope,
+      rootTab: rootTabRef.current,
+      validTabs: tabsRef.current,
+    })
+    if (restoredTab !== activeTabRef.current && tabsRef.current.includes(restoredTab as T)) {
+      activeTabRef.current = restoredTab as T
+      setTabRef.current(restoredTab as T)
+    }
+
+    const handlePopState = () => {
+      const { previous, current } = syncTrailFromHistory()
+      if (!current) return
+
+      if (current.variant !== variant || (current.scope ?? null) !== scope) {
+        // Stale entry from an earlier dashboard session: keep the current
+        // dashboard on its own root instead of applying the old tab.
+        if (activeTabRef.current !== rootTabRef.current) {
+          activeTabRef.current = rootTabRef.current
+          setTabRef.current(rootTabRef.current)
+        }
+        return
+      }
+
+      const nextTab =
+        current.tab && tabsRef.current.includes(current.tab as T) ? (current.tab as T) : rootTabRef.current
+
+      if (previous?.kind === "guard" && current.kind === "tab" && current.root) {
+        // Back press at the dashboard root: absorb it, close any transient
+        // dialog, and ask for another press before leaving the app.
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true }),
+        )
+        toast(exitHintRef.current, { id: EXIT_HINT_TOAST_ID })
+        return
+      }
+
+      if (nextTab !== activeTabRef.current) {
+        activeTabRef.current = nextTab
+        setTabRef.current(nextTab)
+      }
+    }
+
+    window.addEventListener("popstate", handlePopState)
+    return () => window.removeEventListener("popstate", handlePopState)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variant, scope])
+
+  const navigateToTab = useCallback(
+    (nextTab: T, options: { replace?: boolean } = {}) => {
+      if (!tabsRef.current.includes(nextTab)) return
+
+      if (options.replace) {
+        const current = readNavState()
+        const entryId = current?.entryId ?? createEntryId("tab")
+        const nextState: ForamenNavState = {
+          [NAV_STATE_KEY]: true,
+          entryId,
+          kind: "tab",
+          variant,
+          scope,
+          tab: nextTab,
+          root: nextTab === rootTabRef.current,
+        }
+        window.history.replaceState(nextState, "", window.location.href)
+        if (trailIndex >= 0 && trail[trailIndex]?.entryId === entryId) {
+          trail[trailIndex] = nextState
+        } else {
+          trail = [nextState]
+          trailIndex = 0
+        }
+        activeTabRef.current = nextTab
+        setTabRef.current(nextTab)
+        return
+      }
+
+      if (nextTab === activeTabRef.current) return
+
+      const nextState: ForamenNavState = {
+        [NAV_STATE_KEY]: true,
+        entryId: createEntryId("tab"),
+        kind: "tab",
+        variant,
+        scope,
+        tab: nextTab,
+        root: nextTab === rootTabRef.current,
+      }
+      window.history.pushState(nextState, "", window.location.href)
+      recordPush(nextState)
+      activeTabRef.current = nextTab
+      setTabRef.current(nextTab)
+    },
+    [variant, scope],
+  )
+
+  return { navigateToTab }
+}
+
+export function useHistoryOverlay(open: boolean, onDismiss: () => void, overlayId = "overlay") {
+  const activeEntryRef = useRef<string | null>(null)
+  const dismissRef = useRef(onDismiss)
+  dismissRef.current = onDismiss
+
+  useEffect(() => {
+    if (!open) return
+
+    const entryId = createEntryId(overlayId)
+    activeEntryRef.current = entryId
+    pushOverlayEntry(entryId, overlayId)
+
+    const handlePopState = () => {
+      const activeEntryId = activeEntryRef.current
+      if (!activeEntryId) return
+      const current = readNavState()
+      if (current?.entryId === activeEntryId) return
+      activeEntryRef.current = null
+      dismissRef.current()
+    }
+
+    window.addEventListener("popstate", handlePopState)
+
+    return () => {
+      window.removeEventListener("popstate", handlePopState)
+      const entryToRemove = activeEntryRef.current
+      activeEntryRef.current = null
+      if (entryToRemove) popEntriesAbove(entryToRemove)
+    }
+  }, [open, overlayId])
+}

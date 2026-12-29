@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 import { LogOut, Moon, Package, Plus, Sun } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
@@ -12,9 +12,12 @@ import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { Button } from "@/components/ui/button"
 import { CenterOrdersView } from "@/components/dental-center/center-orders-view"
 import { CreateOrderView } from "@/components/sales-rep/create-order-view"
+import { useTabHistory } from "@/lib/history-navigation"
 import { cn } from "@/lib/utils"
 
 type CenterTab = "orders" | "create-order"
+
+const CENTER_TABS: CenterTab[] = ["orders", "create-order"]
 
 function BrandedFooter() {
   return (
@@ -28,12 +31,23 @@ export function DentalCenterDashboard() {
   const { user, logout, checkUserStatus } = useAuth()
   const { t, language } = useLanguage()
   const { theme, setTheme } = useTheme()
-  const [activeTab, setActiveTab] = useState<CenterTab>("orders")
+  const [activeTab, setActiveTabState] = useState<CenterTab>("orders")
   const [editingOrder, setEditingOrder] = useState<Order | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const previousTabRef = useRef<CenterTab>(activeTab)
 
   const centerName = user?.full_name || user?.username || ""
   const profile = parseCenterProfile(user?.email)
+
+  const { navigateToTab } = useTabHistory<CenterTab>({
+    variant: "dental-center",
+    scope: user?.id ?? null,
+    tabs: CENTER_TABS,
+    rootTab: "orders",
+    activeTab,
+    setActiveTab: setActiveTabState,
+    exitHint: t("nav.exitHint"),
+  })
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -42,6 +56,14 @@ export function DentalCenterDashboard() {
     return () => clearInterval(interval)
   }, [checkUserStatus])
 
+  useEffect(() => {
+    if (previousTabRef.current !== "orders" && activeTab === "orders") {
+      setEditingOrder(null)
+      setRefreshKey((key) => key + 1)
+    }
+    previousTabRef.current = activeTab
+  }, [activeTab])
+
   const tabs: { id: CenterTab; label: string; icon: typeof Package }[] = [
     { id: "orders", label: t("center.myOrders"), icon: Package },
     { id: "create-order", label: t("center.newOrder"), icon: Plus },
@@ -49,7 +71,7 @@ export function DentalCenterDashboard() {
 
   const openNewOrder = () => {
     setEditingOrder(null)
-    setActiveTab("create-order")
+    navigateToTab("create-order")
   }
 
   return (
@@ -111,11 +133,13 @@ export function DentalCenterDashboard() {
                   key={id}
                   type="button"
                   onClick={() => {
-                    if (id === "create-order") openNewOrder()
-                    else {
+                    if (id === "create-order") {
+                      openNewOrder()
+                    } else if (activeTab === "orders") {
                       setEditingOrder(null)
                       setRefreshKey((key) => key + 1)
-                      setActiveTab("orders")
+                    } else {
+                      navigateToTab("orders")
                     }
                   }}
                   aria-current={isActive ? "page" : undefined}
@@ -141,7 +165,7 @@ export function DentalCenterDashboard() {
             refreshKey={refreshKey}
             onEditOrder={(order) => {
               setEditingOrder(order)
-              setActiveTab("create-order")
+              navigateToTab("create-order")
             }}
             onCreateOrder={openNewOrder}
           />
@@ -153,8 +177,7 @@ export function DentalCenterDashboard() {
             onSubmitted={() => setRefreshKey((key) => key + 1)}
             onDone={() => {
               setEditingOrder(null)
-              setActiveTab("orders")
-              setRefreshKey((key) => key + 1)
+              navigateToTab("orders", { replace: true })
             }}
           />
         )}
