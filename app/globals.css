@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* The app toggles dark mode by adding .dark on <html> (next-themes attribute="class"),
+   so dark: utilities must follow that class instead of the OS color scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html {
     color-scheme: light dark;
