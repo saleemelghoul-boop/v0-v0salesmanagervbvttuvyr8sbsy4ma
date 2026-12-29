@@ -1,9 +1,8 @@
 "use client"
 
-import { Users, Package, ShoppingCart, Bell, TrendingDown, MessageSquare, Settings, Wallet, Landmark, BookOpen, Building2 } from "lucide-react"
+import { Users, Package, ShoppingCart, Bell, MessageSquare, Settings, Wallet, Landmark, BookOpen } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/lib/language-context"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 type AdminTab =
   | "orders"
@@ -26,6 +25,7 @@ interface BottomNavProps {
   hasFullPermission?: boolean
   unreadNotifications?: number
   unreadMessages?: number
+  onOpenManagement?: () => void
 }
 
 export function BottomNav({
@@ -35,10 +35,11 @@ export function BottomNav({
   hasFullPermission = true,
   unreadNotifications = 0,
   unreadMessages = 0,
+  onOpenManagement,
 }: BottomNavProps) {
   const { t, language } = useLanguage()
 
-  const isManagementTab = ["stats", "reps", "admins", "bank_transfers", "centers"].includes(activeTab)
+  const isManagementTab = ["stats", "reps", "admins", "centers", "advances"].includes(activeTab)
 
   const adminTabs = [
     { id: "orders", label: t("admin.orders"), icon: Bell },
@@ -48,7 +49,7 @@ export function BottomNav({
           { id: "broadcast", label: t("admin.messages"), icon: MessageSquare, badge: unreadMessages },
           { id: "bank_transfers", label: language === "ar" ? "الحوالات" : "Transfers", icon: Landmark },
           { id: "advances", label: t("admin.advances"), icon: Wallet },
-          { id: "management", label: language === "ar" ? "الإدارة" : "Management", icon: Settings, isDropdown: true },
+          { id: "management", label: language === "ar" ? "الإدارة" : "Management", icon: Settings },
         ]
       : []),
   ]
@@ -70,52 +71,11 @@ export function BottomNav({
           const Icon = tab.icon
           const isActive = tab.id === "management" ? isManagementTab : activeTab === tab.id
           const badge = (tab as any).badge || 0
-          const isDropdown = (tab as any).isDropdown
-
-          if (isDropdown) {
-            return (
-              <DropdownMenu key={tab.id}>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all px-1 relative",
-                      isActive ? "text-accent-strong" : "text-muted-foreground hover:text-primary",
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "flex items-center justify-center w-11 h-7 rounded-xl transition-colors",
-                        isActive && "bg-accent/15",
-                      )}
-                    >
-                      <Icon
-                        className={cn("w-5 h-5 shrink-0 transition-all", isActive ? "text-accent-strong" : "")}
-                        strokeWidth={isActive ? 2.4 : 1.7}
-                      />
-                    </div>
-                    <span className={cn("text-[10px] truncate max-w-full", isActive ? "font-bold" : "font-medium")}>
-                      {tab.label}
-                    </span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" side="top" className="mb-2 w-40 rounded-xl border-border">
-                  <DropdownMenuItem onClick={() => onTabChange("targets")}>{t("admin.targets")}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onTabChange("stats")}>{t("admin.stats")}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onTabChange("reps")}>{t("admin.reps")}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onTabChange("admins")}>{t("admin.admins")}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onTabChange("centers")}>
-                    <Building2 className="ml-2 h-4 w-4" aria-hidden="true" />
-                    {t("center.adminNav")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )
-          }
 
           return (
             <button
               key={tab.id}
-              onClick={() => onTabChange(tab.id)}
+              onClick={() => (tab.id === "management" ? onOpenManagement?.() : onTabChange(tab.id))}
               className={cn(
                 "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all px-1 relative",
                 isActive ? "text-accent-strong" : "text-muted-foreground hover:text-primary",

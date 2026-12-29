@@ -4,25 +4,7 @@ import { useState, useEffect } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { Button } from "@/components/ui/button"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
-import {
-  LogOut,
-  Users,
-  Package,
-  Bell,
-  Shield,
-  BarChart,
-  Moon,
-  Sun,
-  MessageSquare,
-  TrendingDown,
-  Wallet,
-  Settings,
-  ChevronDown,
-  Star,
-  CreditCard,
-  BookOpen,
-  Building2,
-} from "lucide-react"
+import { LogOut, Bell, Moon, Sun, MessageSquare, TrendingDown, Settings, CreditCard, BookOpen } from "lucide-react"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
 import { ManageProductsView } from "@/components/admin/manage-products-view"
 import { OrdersManagementView } from "@/components/admin/orders-management-view"
@@ -33,19 +15,13 @@ import { ManageTargetDeductionsView } from "@/components/admin/manage-target-ded
 import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
 import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
 import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
+import { ManagementHubDialog, type ManagementHubTab } from "@/components/admin/management-hub-dialog"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { useLanguage } from "@/lib/language-context"
 import { useTabHistory } from "@/lib/history-navigation"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu"
 
 type AdminTab =
   | "reps"
@@ -84,6 +60,7 @@ function BrandedFooter() {
 export function AdminDashboard() {
   const { user, logout, checkUserStatus } = useAuth()
   const [activeTab, setActiveTabState] = useState<AdminTab>("orders")
+  const [isHubOpen, setIsHubOpen] = useState(false)
   const { theme, setTheme } = useTheme()
   const { t, language } = useLanguage()
 
@@ -99,7 +76,12 @@ export function AdminDashboard() {
     exitHint: t("nav.exitHint"),
   })
 
-  const isManagementTab = ["stats", "reps", "admins", "centers"].includes(activeTab)
+  const isManagementTab = ["stats", "reps", "admins", "centers", "advances"].includes(activeTab)
+
+  const handleHubSelect = (tab: ManagementHubTab) => {
+    setIsHubOpen(false)
+    navigateToTab(tab)
+  }
 
   // Check user status periodically - removed from dependency array to prevent infinite loops
   useEffect(() => {
@@ -224,67 +206,20 @@ export function AdminDashboard() {
                 <span className="hidden sm:inline">{language === "ar" ? "الحوالات المصرفية" : "Bank Transfers"}</span>
               </button>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
-                      isManagementTab
-                        ? "border-accent bg-accent/10 text-accent-strong"
-                        : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
-                    }`}
-                  >
-                    <Settings className="h-5 w-5" strokeWidth={1.5} />
-                    <span className="hidden sm:inline">{language === "ar" ? "مركز الإدارة" : "Management Hub"}</span>
-                    <ChevronDown className="h-4 w-4" strokeWidth={1.5} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" className="w-48">
-                  <DropdownMenuItem
-                    onClick={() => navigateToTab("stats")}
-                    className={activeTab === "stats" ? "bg-accent/10 text-accent-strong" : ""}
-                  >
-                    <BarChart className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.stats")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => navigateToTab("reps")}
-                    className={activeTab === "reps" ? "bg-accent/10 text-accent-strong" : ""}
-                  >
-                    <Users className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.reps")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => navigateToTab("admins")}
-                    className={activeTab === "admins" ? "bg-accent/10 text-accent-strong" : ""}
-                  >
-                    <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("admin.admins")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => navigateToTab("centers")}
-                    className={activeTab === "centers" ? "bg-accent/10 text-accent-strong" : ""}
-                  >
-                    <Building2 className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    {t("center.adminNav")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => navigateToTab("advances")}
-                    className={activeTab === "advances" ? "bg-accent/10 text-accent-strong" : ""}
-                  >
-                    <Wallet className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    السلف
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => navigateToTab("bank_transfers")}
-                    className={activeTab === "bank_transfers" ? "bg-accent/10 text-accent-strong" : ""}
-                  >
-                    <CreditCard className="h-4 w-4 mr-2" strokeWidth={1.5} />
-                    الحوالات المصرفية
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <button
+                type="button"
+                onClick={() => setIsHubOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={isHubOpen}
+                className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
+                  isManagementTab
+                    ? "border-accent bg-accent/10 text-accent-strong"
+                    : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
+                }`}
+              >
+                <Settings className="h-5 w-5" strokeWidth={1.5} />
+                <span className="hidden sm:inline">{language === "ar" ? "مركز الإدارة" : "Management Hub"}</span>
+              </button>
             </>
           )}
         </div>
@@ -308,9 +243,19 @@ export function AdminDashboard() {
       <BottomNav
         activeTab={activeTab}
         onTabChange={(tab) => navigateToTab(tab as AdminTab)}
+        onOpenManagement={() => setIsHubOpen(true)}
         variant="admin"
         hasFullPermission={hasFullPermission}
       />
+
+      {hasFullPermission && (
+        <ManagementHubDialog
+          open={isHubOpen}
+          onOpenChange={setIsHubOpen}
+          activeTab={activeTab}
+          onSelect={handleHubSelect}
+        />
+      )}
     </div>
   )
 }

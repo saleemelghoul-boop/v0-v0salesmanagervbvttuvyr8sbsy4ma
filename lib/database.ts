@@ -268,7 +268,7 @@ class Database {
   async getUsers(): Promise<User[]> {
     const { data } = await supabase
       .from("users")
-      .select("id, username, full_name, role, is_active, admin_permission, phone, email")
+      .select("id, username, full_name, role, is_active, admin_permission, phone, email, created_at")
     return data || []
   }
 
@@ -584,6 +584,242 @@ class Database {
     }
     if (!deleted) {
       throw new Error("تعذر العثور على حساب المركز")
+    }
+
+    return { deletedOrders: orderIds.length }
+  }
+
+  /* ---------- Sales reps ---------- */
+
+  private async getManagedSalesRep(
+    repId: string,
+  ): Promise<Pick<User, "id" | "username" | "full_name" | "phone" | "role" | "email"> | null> {
+    const { data, error } = await supabase
+      .from("users")
+      .select("id, username, full_name, phone, role, email")
+      .eq("id", repId)
+      .eq("role", "sales_rep")
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error loading sales rep:", error)
+      throw new Error("تعذر قراءة بيانات المندوب")
+    }
+    if (!data || isDentalCenterAccount(data)) return null
+    return data
+  }
+
+  async setSalesRepActive(repId: string, isActive: boolean): Promise<boolean> {
+    const rep = await this.getManagedSalesRep(repId)
+    if (!rep) return false
+
+    const { error } = await supabase
+      .from("users")
+      .update({ is_active: isActive })
+      .eq("id", repId)
+      .eq("role", "sales_rep")
+
+    if (error) {
+      console.error("[v0] Error updating sales rep status:", error)
+      return false
+    }
+    return true
+  }
+
+  async updateSalesRep(
+    repId: string,
+    input: { fullName: string; username: string; phone?: string },
+  ): Promise<User> {
+    const fullName = input.fullName.trim()
+    const username = input.username.trim()
+    const rawPhone = (input.phone || "").trim()
+    const digits = rawPhone ? normalizePhone(rawPhone) : ""
+
+    if (!fullName || !username) {
+      throw new Error("الرجاء إكمال جميع الحقول المطلوبة")
+    }
+    if (rawPhone && !isValidPhoneDigits(digits)) {
+      throw new Error("الرجاء إدخال رقم هاتف صحيح")
+    }
+
+    const rep = await this.getManagedSalesRep(repId)
+    if (!rep) {
+      throw new Error("تعذر العثور على حساب المندوب")
+    }
+
+    const { data: usernameMatch, error: usernameError } = await supabase
+      .from("users")
+      .select("id")
+      .eq("username", username)
+      .neq("id", repId)
+      .limit(1)
+
+    if (usernameError) {
+      console.error("[v0] Error checking sales rep username:", usernameError)
+      throw new Error("تعذر تحديث بيانات المندوب")
+    }
+    if (usernameMatch && usernameMatch.length > 0) {
+      throw new Error("اسم الدخول مسجل مسبقاً")
+    }
+
+    if (digits) {
+      const { data: phoneMatch, error: phoneError } = await supabase
+        .from("users")
+        .select("id")
+        .eq("phone", digits)
+        .neq("id", repId)
+        .limit(1)
+
+      if (phoneError) {
+        console.error("[v0] Error checking sales rep phone:", phoneError)
+        throw new Error("تعذر تحديث بيانات المندوب")
+      }
+      if (phoneMatch && phoneMatch.length > 0) {
+        throw new Error("رقم الهاتف مسجل مسبقاً")
+      }
+    }
+
+    const { data, error } = await supabase
+      .from("users")
+      .update({
+        full_name: fullName,
+        username,
+        phone: digits || null,
+      })
+      .eq("id", repId)
+      .eq("role", "sales_rep")
+      .select("id, username, full_name, role, is_active, admin_permission, phone, created_at")
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error updating sales rep:", error)
+      if ((error as any).code === "23505") {
+        throw new Error("اسم الدخول أو رقم الهاتف مسجل مسبقاً")
+      }
+      throw new Error("تعذر تحديث بيانات المندوب")
+    }
+    if (!data) {
+      throw new Error("تعذر العثور على حساب المندوب")
+    }
+
+    return data as User
+  }
+
+  async resetSalesRepPassword(repId: string, newPassword: string): Promise<void> {
+    const password = newPassword.trim()
+    if (password.length < 6) {
+      throw new Error("كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+    }
+
+    const rep = await this.getManagedSalesRep(repId)
+    if (!rep) {
+      throw new Error("تعذر العثور على حساب المندوب")
+    }
+
+    const hashedPassword = await hashPassword(password)
+    const { data, error } = await supabase
+      .from("users")
+      .update({ password: hashedPassword })
+      .eq("id", repId)
+      .eq("role", "sales_rep")
+      .select("id")
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error resetting sales rep password:", error)
+      throw new Error("تعذر إعادة تعيين كلمة المرور")
+    }
+    if (!data) {
+      throw new Error("تعذر العثور على حساب المندوب")
+    }
+  }
+
+  async getSalesRepDeleteSummary(repId: string): Promise<{ orders: number; customers: number }> {
+    const [ordersResult, customersResult] = await Promise.all([
+      supabase.from("orders").select("id", { count: "exact", head: true }).eq("sales_rep_id", repId),
+      supabase.from("customers").select("id", { count: "exact", head: true }).eq("sales_rep_id", repId),
+    ])
+
+    if (ordersResult.error || customersResult.error) {
+      console.error("[v0] Error loading sales rep delete summary:", ordersResult.error, customersResult.error)
+      throw new Error("تعذر قراءة بيانات المندوب")
+    }
+
+    return {
+      orders: ordersResult.count ?? 0,
+      customers: customersResult.count ?? 0,
+    }
+  }
+
+  async deleteSalesRep(repId: string): Promise<{ deletedOrders: number }> {
+    const rep = await this.getManagedSalesRep(repId)
+    if (!rep) {
+      throw new Error("تعذر العثور على حساب المندوب")
+    }
+
+    const { data: orderRows, error: ordersReadError } = await supabase
+      .from("orders")
+      .select("id")
+      .eq("sales_rep_id", repId)
+
+    if (ordersReadError) {
+      console.error("[v0] Error fetching sales rep orders:", ordersReadError)
+      throw new Error("تعذر قراءة طلبيات المندوب")
+    }
+
+    const orderIds = (orderRows || []).map((row: { id: string }) => row.id)
+
+    if (orderIds.length > 0) {
+      const { error: itemsError } = await supabase.from("order_items").delete().in("order_id", orderIds)
+      if (itemsError) {
+        console.error("[v0] Error deleting sales rep order items:", itemsError)
+      }
+
+      const { error: ordersError } = await supabase.from("orders").delete().in("id", orderIds)
+      if (ordersError) {
+        console.error("[v0] Error deleting sales rep orders:", ordersError)
+        throw new Error("تعذر حذف طلبيات المندوب المرتبطة")
+      }
+    }
+
+    const { error: notificationError } = await supabase.from("notifications").delete().eq("user_id", repId)
+    if (notificationError) {
+      console.error("[v0] Error deleting sales rep notifications:", notificationError)
+    }
+
+    const { error: customerError } = await supabase.from("customers").delete().eq("sales_rep_id", repId)
+    if (customerError) {
+      console.error("[v0] Error deleting sales rep customers:", customerError)
+      throw new Error("تعذر حذف عملاء المندوب المرتبطين")
+    }
+
+    const relatedCleanup = [
+      supabase.from("advances").delete().eq("user_id", repId),
+      supabase.from("yearly_targets").delete().eq("sales_rep_id", repId),
+      supabase.from("target_deductions").delete().eq("sales_rep_id", repId),
+      supabase.from("bank_transfers").delete().eq("sales_rep_id", repId),
+    ]
+    const cleanupResults = await Promise.all(relatedCleanup)
+    cleanupResults.forEach((result) => {
+      if (result.error) {
+        console.error("[v0] Error deleting sales rep related data:", result.error)
+      }
+    })
+
+    const { data: deleted, error: deleteError } = await supabase
+      .from("users")
+      .delete()
+      .eq("id", repId)
+      .eq("role", "sales_rep")
+      .select("id")
+      .maybeSingle()
+
+    if (deleteError) {
+      console.error("[v0] Error permanently deleting sales rep:", deleteError)
+      throw new Error("تعذر حذف المندوب نهائياً")
+    }
+    if (!deleted) {
+      throw new Error("تعذر العثور على حساب المندوب")
     }
 
     return { deletedOrders: orderIds.length }
