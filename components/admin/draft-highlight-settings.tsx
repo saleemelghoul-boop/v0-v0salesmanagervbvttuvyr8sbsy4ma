@@ -87,13 +87,7 @@ export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighli
   }, [open])
 
   const updateCard = (id: DraftHighlightSlotId, patch: Partial<DraftHighlightCard>) => {
-    setCards((previous) =>
-      previous.map((card) => {
-        if (card.id === id) return { ...card, ...patch }
-        // Only one card is ever active: activating a card hides the others.
-        return patch.active === true ? { ...card, active: false } : card
-      }),
-    )
+    setCards((previous) => previous.map((card) => (card.id === id ? { ...card, ...patch } : card)))
   }
 
   const handleImageSelect = async (id: DraftHighlightSlotId, event: React.ChangeEvent<HTMLInputElement>) => {

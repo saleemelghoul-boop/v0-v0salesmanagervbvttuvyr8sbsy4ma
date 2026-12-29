@@ -56,20 +56,17 @@ export function createDefaultDraftHighlights(): DraftHighlightCard[] {
     kind: slot.defaultKind,
     imageUrl: "",
     description: "",
-    active: slot.id === "slot-1",
+    active: true,
   }))
 }
 
 export function normalizeDraftHighlights(input: unknown): DraftHighlightCard[] {
   const source = Array.isArray(input) ? input : []
-  const findRaw = (id: DraftHighlightSlotId) =>
-    source.find(
+  return DRAFT_HIGHLIGHT_SLOTS.map((slot) => {
+    const raw = source.find(
       (item): item is Partial<Record<keyof DraftHighlightCard, unknown>> =>
-        Boolean(item) && typeof item === "object" && (item as { id?: unknown }).id === id,
+        Boolean(item) && typeof item === "object" && (item as { id?: unknown }).id === slot.id,
     )
-
-  const cards = DRAFT_HIGHLIGHT_SLOTS.map((slot) => {
-    const raw = findRaw(slot.id)
     const kind = slot.fixedKind ?? (isDraftHighlightKind(raw?.kind) ? raw.kind : slot.defaultKind)
     const description = typeof raw?.description === "string" ? raw.description.trim() : ""
     return {
@@ -77,21 +74,15 @@ export function normalizeDraftHighlights(input: unknown): DraftHighlightCard[] {
       kind,
       imageUrl: normalizeImageUrl(raw?.imageUrl),
       description: description.slice(0, DRAFT_HIGHLIGHT_DESCRIPTION_MAX_LENGTH),
+      // Each card is toggled independently. Configs saved before activation
+      // existed have no `active` field: keep those cards visible.
+      active: raw?.active === false ? false : true,
     }
   })
-
-  // Only one card may be active at a time. Configs saved before activation
-  // existed have no `active` field: feature the first card that has content.
-  const hasExplicitActive = cards.some((card) => typeof findRaw(card.id)?.active === "boolean")
-  const activeId = hasExplicitActive
-    ? cards.find((card) => findRaw(card.id)?.active === true)?.id ?? null
-    : (cards.find((card) => card.imageUrl || card.description) ?? cards[0])?.id ?? null
-
-  return cards.map((card) => ({ ...card, active: card.id === activeId }))
 }
 
 export function getActiveDraftHighlights(cards: DraftHighlightCard[]): DraftHighlightCard[] {
-  return cards.filter((card) => card.active).slice(0, 1)
+  return cards.filter((card) => card.active)
 }
 
 function getConfigPublicUrl() {
