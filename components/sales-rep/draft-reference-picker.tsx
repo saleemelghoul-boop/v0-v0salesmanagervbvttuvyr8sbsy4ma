@@ -155,7 +155,7 @@ function DraftProductVisual({ product, size }: { product: Product; size: "grid" 
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden bg-secondary/70",
+        "flex shrink-0 items-center justify-center overflow-hidden bg-brand-white ring-1 ring-primary/10",
         size === "grid"
           ? "aspect-square w-full rounded-[1.75rem]"
           : "h-[72px] w-[72px] rounded-2xl",
@@ -169,11 +169,11 @@ function DraftProductVisual({ product, size }: { product: Product; size: "grid" 
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className={cn("h-full w-full", size === "grid" ? "object-contain p-2" : "object-cover")}
+          className={cn("h-full w-full object-contain", size === "grid" ? "p-2" : "p-1")}
         />
       ) : (
         <Package
-          className={cn("text-primary/75", size === "grid" ? "h-9 w-9" : "h-7 w-7")}
+          className={cn("text-brand-navy/80", size === "grid" ? "h-9 w-9" : "h-7 w-7")}
           strokeWidth={1.8}
           aria-hidden="true"
         />
@@ -672,11 +672,14 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
     const itemCount = groupStats.counts.get(group.id) ?? 0
     const selectedCount = groupStats.selectedCounts.get(group.id) ?? 0
     const groupImage = getForamenGroupImage(group.name)
-    const selectedBadge =
+    const selectedBadge = (placement: "inset" | "corner") =>
       selectedCount > 0 ? (
         <span
           title={`${t("draftPicker.selected")}: ${selectedCount}`}
-          className="absolute start-1 top-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-navy px-1.5 text-white shadow-sm ring-2 ring-background"
+          className={cn(
+            "absolute z-10 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-navy px-1.5 text-white shadow-sm ring-2 ring-background",
+            placement === "inset" ? "start-1 top-1" : "-start-1.5 -top-1.5",
+          )}
         >
           <span className="sr-only">{t("draftPicker.selected")}: </span>
           <span className="numeric text-[11px] font-extrabold">{selectedCount}</span>
@@ -695,24 +698,27 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               focusRing,
             )}
           >
-            <span className="relative flex aspect-square w-full max-w-[104px] items-center justify-center rounded-[2rem] bg-brand-white ring-1 ring-primary/10 transition group-hover:ring-2 group-hover:ring-brand-sky/50">
+            <span className="relative flex aspect-square w-full items-center justify-center rounded-[2rem] bg-brand-white ring-1 ring-primary/10 transition group-hover:ring-2 group-hover:ring-brand-sky/50">
               {groupImage ? (
                 <span className="absolute inset-0 overflow-hidden rounded-[2rem]" aria-hidden="true">
                   <Image
                     src={groupImage}
                     alt=""
                     fill
-                    sizes="104px"
+                    sizes="(min-width: 1024px) 136px, (min-width: 640px) 152px, 33vw"
                     draggable={false}
                     className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 </span>
               ) : (
-                <Layers className="h-8 w-8 text-primary" strokeWidth={1.9} aria-hidden="true" />
+                <Layers className="h-8 w-8 text-brand-navy/80" strokeWidth={1.9} aria-hidden="true" />
               )}
-              {selectedBadge}
+              {selectedBadge("inset")}
             </span>
-            <span className="line-clamp-2 w-full text-[13px] font-bold leading-snug text-card-foreground" dir="auto">
+            <span
+              className="line-clamp-2 w-full break-words text-[13px] font-bold leading-snug text-card-foreground"
+              dir="auto"
+            >
               {group.name}
             </span>
             <span className="numeric text-[11px] font-semibold text-muted-foreground">
@@ -734,9 +740,21 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             focusRing,
           )}
         >
-          <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-secondary/70">
-            <Layers className="h-6 w-6 text-primary" strokeWidth={1.9} aria-hidden="true" />
-            {selectedBadge}
+          <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-white ring-1 ring-primary/10">
+            {groupImage ? (
+              <Image
+                src={groupImage}
+                alt=""
+                fill
+                sizes="56px"
+                draggable={false}
+                className="object-contain p-1"
+                aria-hidden="true"
+              />
+            ) : (
+              <Layers className="h-6 w-6 text-brand-navy/80" strokeWidth={1.9} aria-hidden="true" />
+            )}
+            {selectedBadge("corner")}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-extrabold text-card-foreground" dir="auto">
@@ -1126,7 +1144,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               <ul
                 className={cn(
                   isGrid
-                    ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6"
+                    ? "grid grid-cols-2 gap-x-3 gap-y-5 min-[360px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
                     : "space-y-2.5",
                 )}
               >
@@ -1148,7 +1166,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                   <ul
                     className={cn(
                       isGrid
-                        ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6"
+                        ? "grid grid-cols-2 gap-x-3 gap-y-5 min-[360px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
                         : "space-y-2.5",
                     )}
                   >
