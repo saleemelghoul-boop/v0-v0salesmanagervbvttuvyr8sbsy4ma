@@ -148,7 +148,50 @@ export function formatDraftReferenceLine(
   return `• ${item.name}${code}${variantNote}${unit} × ${item.quantity}${priceNote}`
 }
 
-function DraftProductVisual({
+type DraftVisualSize = "grid" | "list" | "sm"
+
+function DraftVisual({ candidates, size }: { candidates: string[]; size: DraftVisualSize }) {
+  const [failedUrls, setFailedUrls] = useState<string[]>([])
+  const imageUrl = candidates.find((url) => !failedUrls.includes(url))
+
+  return (
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center overflow-hidden bg-brand-white ring-1 ring-primary/10",
+        size === "grid"
+          ? "aspect-square w-full rounded-[1.75rem]"
+          : size === "list"
+            ? "h-[72px] w-[72px] rounded-2xl"
+            : "h-10 w-10 rounded-xl",
+      )}
+    >
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() =>
+            setFailedUrls((previous) => (previous.includes(imageUrl) ? previous : [...previous, imageUrl]))
+          }
+          className={cn("h-full w-full object-contain", size === "grid" ? "p-2" : "p-1")}
+        />
+      ) : (
+        <Package
+          className={cn(
+            "text-brand-navy/80",
+            size === "grid" ? "h-9 w-9" : size === "list" ? "h-7 w-7" : "h-5 w-5",
+          )}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
+      )}
+    </span>
+  )
+}
+
+export function DraftProductVisual({
   product,
   groupName,
   size,
@@ -166,37 +209,28 @@ function DraftProductVisual({
       ].filter((url): url is string => Boolean(url)),
     [product.image_url, product.code, groupName],
   )
-  const [candidateIndex, setCandidateIndex] = useState(0)
-  const imageUrl = candidates[candidateIndex]
 
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden bg-brand-white ring-1 ring-primary/10",
-        size === "grid"
-          ? "aspect-square w-full rounded-[1.75rem]"
-          : "h-[72px] w-[72px] rounded-2xl",
-      )}
-    >
-      {imageUrl ? (
-        <img
-          src={imageUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setCandidateIndex((index) => index + 1)}
-          className={cn("h-full w-full object-contain", size === "grid" ? "p-2" : "p-1")}
-        />
-      ) : (
-        <Package
-          className={cn("text-brand-navy/80", size === "grid" ? "h-9 w-9" : "h-7 w-7")}
-          strokeWidth={1.8}
-          aria-hidden="true"
-        />
-      )}
-    </span>
+  return <DraftVisual candidates={candidates} size={size} />
+}
+
+export function DraftGroupVisual({
+  groupName,
+  imageUrl,
+  size = "grid",
+}: {
+  groupName?: string | null
+  imageUrl?: string | null
+  size?: DraftVisualSize
+}) {
+  const candidates = useMemo(
+    () =>
+      [imageUrl?.trim(), getForamenGroupImage(groupName)].filter((url): url is string =>
+        Boolean(url),
+      ),
+    [imageUrl, groupName],
   )
+
+  return <DraftVisual candidates={candidates} size={size} />
 }
 
 function GridQuantityControl({

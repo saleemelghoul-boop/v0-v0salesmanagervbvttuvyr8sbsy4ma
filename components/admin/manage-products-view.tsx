@@ -35,6 +35,7 @@ import {
 import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
 import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
 import { ProductDialog } from "@/components/admin/product-dialog"
+import { DraftGroupVisual } from "@/components/sales-rep/draft-reference-picker"
 
 export function ManageProductsView() {
   const [groups, setGroups] = useState<ProductGroup[]>([])
@@ -203,12 +204,17 @@ export function ManageProductsView() {
     })
   }
 
-  const renderProductCollection = (groupProducts: Product[], gridClassName = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4") => (
+  const renderProductCollection = (
+    groupProducts: Product[],
+    groupName: string,
+    gridClassName = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4",
+  ) => (
     <div className={viewMode === "grid" ? gridClassName : "flex flex-col gap-2"}>
       {groupProducts.map((product) => (
         <ProductCard
           key={product.id}
           product={product}
+          groupName={groupName}
           viewMode={viewMode}
           expanded={expandedProducts.has(product.id)}
           onToggle={() => toggleProductExpansion(product.id)}
@@ -378,13 +384,7 @@ export function ManageProductsView() {
                         className="flex cursor-pointer items-start gap-3"
                         onClick={() => toggleGroupExpansion(group.id)}
                       >
-                        {group.image && (
-                          <img
-                            src={group.image || "/placeholder.svg"}
-                            alt={group.name}
-                            className="h-16 w-16 rounded-lg object-cover shadow-[0_0_0_2px_oklch(0.7_0.15_60)]"
-                          />
-                        )}
+                        <DraftGroupVisual groupName={group.name} imageUrl={group.image} size="list" />
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
                             <h3 className="font-semibold">{group.name}</h3>
@@ -424,7 +424,11 @@ export function ManageProductsView() {
                       {isExpanded && groupProducts.length > 0 && (
                         <div className="mt-4 border-t pt-4">
                           <h4 className="mb-2 text-sm font-semibold text-primary">الأصناف:</h4>
-                          {renderProductCollection(groupProducts, "grid grid-cols-2 gap-2 sm:grid-cols-3")}
+                          {renderProductCollection(
+                            groupProducts,
+                            group.name,
+                            "grid grid-cols-2 gap-2 sm:grid-cols-3",
+                          )}
                         </div>
                       )}
 
@@ -504,12 +508,15 @@ export function ManageProductsView() {
                 return (
                   <section key={group.id} className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-primary">{group.name}</h3>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <DraftGroupVisual groupName={group.name} imageUrl={group.image} size="sm" />
+                        <h3 className="truncate text-sm font-semibold text-primary">{group.name}</h3>
+                      </div>
                       <span className="numeric shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">
                         {groupProducts.length}
                       </span>
                     </div>
-                    {renderProductCollection(groupProducts)}
+                    {renderProductCollection(groupProducts, group.name)}
                   </section>
                 )
               })}
