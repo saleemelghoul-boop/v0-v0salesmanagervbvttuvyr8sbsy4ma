@@ -26,6 +26,7 @@ import { useHistoryOverlay } from "@/lib/history-navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { QuantityInput, QuantityStepper } from "@/components/sales-rep/quantity-stepper"
+import { DraftHighlightCards } from "@/components/sales-rep/draft-highlight-cards"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -1220,25 +1221,28 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               {t("draftPicker.noResults")}
             </div>
           ) : !isSearching && !activeGroup ? (
-            <section>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-[13px] font-extrabold tracking-wide text-primary">
-                  {t("draftPicker.groupsHeading")}
-                </h2>
-                <span className="numeric rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground">
-                  {groups.length}
-                </span>
-              </div>
-              <ul
-                className={cn(
-                  isGrid
-                    ? "grid grid-cols-2 gap-x-3 gap-y-5 min-[360px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
-                    : "space-y-2.5",
-                )}
-              >
-                {groups.map((group) => renderGroupTile(group))}
-              </ul>
-            </section>
+            <>
+              <DraftHighlightCards className="mb-6" />
+              <section>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 className="text-[13px] font-extrabold tracking-wide text-primary">
+                    {t("draftPicker.groupsHeading")}
+                  </h2>
+                  <span className="numeric rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground">
+                    {groups.length}
+                  </span>
+                </div>
+                <ul
+                  className={cn(
+                    isGrid
+                      ? "grid grid-cols-2 gap-x-3 gap-y-5 min-[360px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
+                      : "space-y-2.5",
+                  )}
+                >
+                  {groups.map((group) => renderGroupTile(group))}
+                </ul>
+              </section>
+            </>
           ) : (
             <>
               {isSearching && searchGroups.length > 0 && (
