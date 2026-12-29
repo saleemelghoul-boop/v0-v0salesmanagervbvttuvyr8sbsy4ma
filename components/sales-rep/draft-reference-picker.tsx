@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import Image from "next/image"
 import useSWR from "swr"
 import {
   BookOpen,
@@ -18,6 +19,7 @@ import {
   X,
 } from "lucide-react"
 import { db, type Product, type ProductGroup } from "@/lib/database"
+import { getForamenGroupImage } from "@/lib/foramen-group-images"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -669,6 +671,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
   const renderGroupTile = (group: ProductGroup) => {
     const itemCount = groupStats.counts.get(group.id) ?? 0
     const selectedCount = groupStats.selectedCounts.get(group.id) ?? 0
+    const groupImage = getForamenGroupImage(group.name)
     const selectedBadge =
       selectedCount > 0 ? (
         <span
@@ -692,8 +695,21 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               focusRing,
             )}
           >
-            <span className="relative flex aspect-square w-full max-w-[104px] items-center justify-center rounded-[2rem] bg-secondary/70 ring-1 ring-primary/[0.06] transition group-hover:ring-2 group-hover:ring-brand-sky/50">
-              <Layers className="h-8 w-8 text-primary" strokeWidth={1.9} aria-hidden="true" />
+            <span className="relative flex aspect-square w-full max-w-[104px] items-center justify-center rounded-[2rem] bg-brand-white ring-1 ring-primary/10 transition group-hover:ring-2 group-hover:ring-brand-sky/50">
+              {groupImage ? (
+                <span className="absolute inset-0 overflow-hidden rounded-[2rem]" aria-hidden="true">
+                  <Image
+                    src={groupImage}
+                    alt=""
+                    fill
+                    sizes="104px"
+                    draggable={false}
+                    className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-[1.04]"
+                  />
+                </span>
+              ) : (
+                <Layers className="h-8 w-8 text-primary" strokeWidth={1.9} aria-hidden="true" />
+              )}
               {selectedBadge}
             </span>
             <span className="line-clamp-2 w-full text-[13px] font-bold leading-snug text-card-foreground" dir="auto">

@@ -11,6 +11,7 @@
   --brand-navy: #292E81;
   --brand-navy-deep: #141A52;
   --brand-cyan: #00B0F0;
+  --brand-white: #FFFFFF;
 
   --background: #F4F8FB;
   --foreground: #0C1633;
@@ -53,6 +54,7 @@
   --brand-navy: #292E81;
   --brand-navy-deep: #0D1330;
   --brand-cyan: #00B0F0;
+  --brand-white: #FFFFFF;
 
   --background: #0B1120;
   --foreground: #E9F1FA;
@@ -98,6 +100,7 @@
   --color-brand-navy: var(--brand-navy);
   --color-brand-navy-deep: var(--brand-navy-deep);
   --color-brand-cyan: var(--brand-cyan);
+  --color-brand-white: var(--brand-white);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
