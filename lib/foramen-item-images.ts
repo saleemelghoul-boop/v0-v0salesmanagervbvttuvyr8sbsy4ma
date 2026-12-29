@@ -53,6 +53,58 @@ export const FORAMEN_ITEM_IMAGES: Readonly<Record<string, string>> = {
   "009": `${ITEM_IMAGE_BASE}/009.webp`,
   "325": `${ITEM_IMAGE_BASE}/325.webp`,
   "569-591": `${ITEM_IMAGE_BASE}/569-591.webp`,
+  // Gingival
+  "533": `${ITEM_IMAGE_BASE}/533.webp`,
+  "607": `${ITEM_IMAGE_BASE}/607.webp`,
+  // Post Surgery
+  "027": `${ITEM_IMAGE_BASE}/027.webp`,
+  "337": `${ITEM_IMAGE_BASE}/337.webp`,
+  "545": `${ITEM_IMAGE_BASE}/545.webp`,
+  "608": `${ITEM_IMAGE_BASE}/608.webp`,
+  "051": `${ITEM_IMAGE_BASE}/051.webp`,
+  // Orthodontic
+  "509": `${ITEM_IMAGE_BASE}/509.webp`,
+  // Junior & Kids
+  "362": `${ITEM_IMAGE_BASE}/362.webp`,
+  "312": `${ITEM_IMAGE_BASE}/312.webp`,
+  "329": `${ITEM_IMAGE_BASE}/329.webp`,
+  "354": `${ITEM_IMAGE_BASE}/354.webp`,
+  "024": `${ITEM_IMAGE_BASE}/024.webp`,
+  "012": `${ITEM_IMAGE_BASE}/012.webp`,
+  "315": `${ITEM_IMAGE_BASE}/315.webp`,
+  "550": `${ITEM_IMAGE_BASE}/550.webp`,
+  "557": `${ITEM_IMAGE_BASE}/557.webp`,
+  // Halitosis
+  "045": `${ITEM_IMAGE_BASE}/045.webp`,
+  "327": `${ITEM_IMAGE_BASE}/327.webp`,
+  "605-606": `${ITEM_IMAGE_BASE}/605-606.webp`,
+  // Anticaries
+  "361": `${ITEM_IMAGE_BASE}/361.webp`,
+  "015": `${ITEM_IMAGE_BASE}/015.webp`,
+  "301": `${ITEM_IMAGE_BASE}/301.webp`,
+  "517-518": `${ITEM_IMAGE_BASE}/517-518.webp`,
+  // Electrical Toothbrush
+  "598": `${ITEM_IMAGE_BASE}/598.webp`,
+  "505": `${ITEM_IMAGE_BASE}/505.webp`,
+  "506": `${ITEM_IMAGE_BASE}/506.webp`,
+  // Toothbrushes
+  "534-535": `${ITEM_IMAGE_BASE}/534-535.webp`,
+  // Junior Gifts
+  "592": `${ITEM_IMAGE_BASE}/592.webp`,
+  "576": `${ITEM_IMAGE_BASE}/576.webp`,
+  "524": `${ITEM_IMAGE_BASE}/524.webp`,
+  "578": `${ITEM_IMAGE_BASE}/578.webp`,
+  // Dental Flosses & Antiseptic
+  "468": `${ITEM_IMAGE_BASE}/468.webp`,
+  "408": `${ITEM_IMAGE_BASE}/408.webp`,
+  "421": `${ITEM_IMAGE_BASE}/421.webp`,
+  "422": `${ITEM_IMAGE_BASE}/422.webp`,
+  "423": `${ITEM_IMAGE_BASE}/423.webp`,
+  "469": `${ITEM_IMAGE_BASE}/469.webp`,
+  // Interdental Brushes
+  "459": `${ITEM_IMAGE_BASE}/459.webp`,
+  // Prosthesis
+  "444": `${ITEM_IMAGE_BASE}/444.webp`,
 }
 
 function normalizeCode(code?: string | null): string {

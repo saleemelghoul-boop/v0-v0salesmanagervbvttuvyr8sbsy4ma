@@ -240,6 +240,258 @@ const MANIFEST = [
     source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-26.png",
     page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/foramen-dual-flexi-tip/",
   },
+  // Gingival (Pharma Line / Pharma Mini reference codes are the middle digits of the site EAN)
+  {
+    code: "533",
+    name: "Pharma Line Extra Soft T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/09/PHsenibles.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/linea-pharma/foramen-pharma-extra-suave/",
+  },
+  {
+    code: "607",
+    name: "Foramen Pharma Mini Extra Soft T.B.",
+    source: "https://foramen.es/wp-content/uploads/2025/02/PharmaMINI-Sensitive-blister.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/pharma-mini/cepillo-encias-sensibles/",
+  },
+  // Post Surgery
+  {
+    code: "027",
+    name: "Hyaluronic Post-Surgery M.W. 250 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/09/EB_Hyaluronic_PH-26.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/enjuague-bucal-hyaluronic/",
+  },
+  {
+    code: "337",
+    name: "Repairing Gel Hyaluronic Acid 0.2% 15 ml",
+    source: "https://foramen.es/wp-content/uploads/2025/01/337_GD_Reparador.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/dentifrico-farmacia/gel-reparador/",
+  },
+  {
+    code: "545",
+    name: "Pharma Line Post Operative T.B. 0.1 mm",
+    source: "https://foramen.es/wp-content/uploads/2023/09/PHpost.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/linea-pharma/foramen-pharma-post-operatorio/",
+  },
+  {
+    code: "608",
+    name: "Foramen Pharma Line Mini Post Operative Care T.B.",
+    source: "https://foramen.es/wp-content/uploads/2025/02/PharmaMINI-Post-blister.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/pharma-mini/cepillo-post-cirugia/",
+  },
+  {
+    code: "051",
+    name: "Agua De Mar M.W. 500 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/09/EB_AguaMar.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/colutorios/enjuague-bucal-agua-de-mar/",
+  },
+  // Orthodontic
+  {
+    code: "509",
+    name: "Pharma Line Orthodontic T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/09/PHorto.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/foramen-pharma-ortodoncias/",
+  },
+  // Junior & Kids
+  {
+    code: "362",
+    name: "Natural Junior Dental Gel (Triple Action) Gluten Free",
+    source: "https://foramen.es/wp-content/uploads/2024/12/362_GD_Natural_Jr_50ml.webp",
+    page: "https://foramen.es/es/productos/dentifricos/gel-dental-natural-infantil/",
+  },
+  {
+    code: "312",
+    name: "Dental Gel Junior 50 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-9.png",
+    page: "https://foramen.es/es/productos/dentifricos/gel-dental-junior/",
+  },
+  {
+    code: "329",
+    name: "Dental Gel Junior 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-10.png",
+    page: "https://foramen.es/es/productos/dentifricos/gel-dental-kids/",
+  },
+  {
+    code: "354",
+    name: "Mint Dental Gel Junior 50 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/GD_JrMenta.jpg",
+    page: "https://foramen.es/es/productos/dentifricos/gel-dental-junior-menta/",
+  },
+  {
+    code: "024",
+    name: "Pre-Brushing Kids M.W. 500 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-21.png",
+    page: "https://foramen.es/es/productos/enjuagues/enjuague-bucal-pre-cepillado/",
+  },
+  {
+    code: "012",
+    name: "Junior M.W. 250 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-19.png",
+    page: "https://foramen.es/es/productos/enjuagues/enjuague-bucal-junior/",
+  },
+  {
+    code: "315",
+    name: "Junior 2 in 1 100 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-13.png",
+    page: "https://foramen.es/es/productos/dentifricos/2en1-junior/",
+  },
+  {
+    code: "550",
+    name: "12 Years X-Treme Junior T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/09/Diseno-sin-titulo-4.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-infantiles/foramen-junior-xtreme/",
+  },
+  {
+    code: "557",
+    name: "Baby Extra Soft T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/10/Diseno-sin-titulo-39.png",
+    page: "https://foramen.es/es/productos/cepillos/foramen-baby/",
+  },
+  // Halitosis
+  {
+    code: "045",
+    name: "Halitosis M.W. 500 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/09/EB_Halitosis_PH-26.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/enjuague-bucal-halitosis/",
+  },
+  {
+    code: "327",
+    name: "Dental Gel Ultra Fresh 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/327_GD_Fresh.jpg",
+    page: "https://foramen.es/es/productos/dentifricos/gel-dental-fresh/",
+  },
+  {
+    code: "605-606",
+    name: "Foramen Pharma Mini T.B.",
+    source: "https://foramen.es/wp-content/uploads/2025/02/PharmaMINI-Suave-blister.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/pharma-mini/cepillo-suave/",
+  },
+  // Anticaries
+  {
+    code: "361",
+    name: "Natural T.P. (Total Protection)",
+    source: "https://foramen.es/wp-content/uploads/2024/12/361_CD_Natural_75ml.webp",
+    page: "https://foramen.es/es/productos/dentifricos/crema-dental-natural/",
+  },
+  {
+    code: "015",
+    name: "Protection M.W. 500 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-22.png",
+    page: "https://foramen.es/es/productos/enjuagues/enjuague-bucal-proteccion/",
+  },
+  {
+    code: "301",
+    name: "Dental Cream Refreshing Mint 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/301_CD_Clasica.jpg",
+    page: "https://foramen.es/es/productos/dentifricos/crema-dental-clasica/",
+  },
+  {
+    code: "517-518",
+    name: "Pharma Line Anti-Plaque T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Cepillo-F92.png",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/foramen-f92/",
+  },
+  // Electrical Toothbrush
+  {
+    code: "598",
+    name: "Re-Chargeable Electric T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/RS6_USB_CEP1.webp",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-electricos/professional-electric-rs6/",
+  },
+  {
+    code: "505",
+    name: "Dynam Electric T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-30.png",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-electricos/foramen-dynam/",
+  },
+  {
+    code: "506",
+    name: "Dynam Replaceable Head Units",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Dynam_Recambio.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-electricos/foramen-dynam/",
+  },
+  // Toothbrushes
+  {
+    code: "534-535",
+    name: "Adapta Whitening T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-4.png",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/foramen-adapta/",
+  },
+  // Junior Gifts
+  {
+    code: "592",
+    name: "Junior T.B. LED Didactic",
+    source: "https://foramen.es/wp-content/uploads/2023/09/F-Infantil-Led-cepillo.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-infantiles/foramen-infantil-con-luz/",
+  },
+  {
+    code: "576",
+    name: "Baby Safety Ring T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/09/F-BabyGus-cepillo.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-infantiles/foramen-baby-gusano/",
+  },
+  {
+    code: "524",
+    name: "Junior Animal T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/09/Diseno-sin-titulo-2.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-infantiles/foramen-junior-kids/",
+  },
+  {
+    code: "578",
+    name: "Junior Safari T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/09/F-Safari_cepillo.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-infantiles/foramen-junior-safari/",
+  },
+  // Dental Flosses & Antiseptic
+  {
+    code: "468",
+    name: "Charcoal Dental Floss",
+    source: "https://foramen.es/wp-content/uploads/2023/10/Diseno-sin-titulo-43.png",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/arcos-con-hilo-dental-charcoal/",
+  },
+  {
+    code: "408",
+    name: "Dental Floss Picks",
+    source: "https://foramen.es/wp-content/uploads/2023/10/Diseno-sin-titulo-2.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/arcos-con-hilo-dental/",
+  },
+  {
+    code: "421",
+    name: "Dental Floss Tape 25 m",
+    source: "https://foramen.es/wp-content/uploads/2023/09/421_cintaPH.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/sedas/cinta-dental-extra-plana/",
+  },
+  {
+    code: "422",
+    name: "Waxed Dental Floss With Fluoride 50 m",
+    source: "https://foramen.es/wp-content/uploads/2023/09/422_hiloPH.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/sedas/hilo-dental-con-fluor-y-aloe/",
+  },
+  {
+    code: "423",
+    name: "Dental Super Floss 25 m",
+    source: "https://foramen.es/wp-content/uploads/2023/09/423-SedaMicroPH.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/sedas/hilo-dental-microfilamento-expansivo/",
+  },
+  {
+    code: "469",
+    name: "Charcoal Dental Floss 25 m",
+    source: "https://foramen.es/wp-content/uploads/2023/09/469-HiloCH.jpg",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/sedas/hilo-dental-charcoal/",
+  },
+  // Interdental Brushes
+  {
+    code: "459",
+    name: "Interdental Rubber Picks",
+    source: "https://foramen.es/wp-content/uploads/2023/10/Diseno-sin-titulo-45.png",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/cepillos-interdentales-de-goma-sin-alambre/",
+  },
+  // Prosthesis
+  {
+    code: "444",
+    name: "Denture Cleansing 16 Tablets",
+    source: "https://foramen.es/wp-content/uploads/2023/09/tabs.jpg",
+    page: "https://foramen.es/es/productos/protesis/dent-tabletas-limpiadoras-dentaduras-postizas/",
+  },
 ]
 
 const args = process.argv.slice(2)
