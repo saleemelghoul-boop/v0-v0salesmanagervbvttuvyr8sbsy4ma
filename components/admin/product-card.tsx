@@ -1,16 +1,18 @@
 "use client"
 
-import { useEffect, useId, useState } from "react"
+import { useId } from "react"
 import { ChevronDown, Edit, Trash2 } from "lucide-react"
 import type { Product } from "@/lib/database"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { DraftProductVisual } from "@/components/sales-rep/draft-reference-picker"
 
 export type ProductViewMode = "grid" | "list"
 
 interface ProductCardProps {
   product: Product
+  groupName?: string | null
   viewMode: ProductViewMode
   expanded: boolean
   onToggle: () => void
@@ -22,15 +24,16 @@ function formatPrice(price: number) {
   return Number.isFinite(price) ? price.toFixed(2) : "0.00"
 }
 
-export function ProductCard({ product, viewMode, expanded, onToggle, onEdit, onDelete }: ProductCardProps) {
-  const [imageFailed, setImageFailed] = useState(false)
+export function ProductCard({
+  product,
+  groupName,
+  viewMode,
+  expanded,
+  onToggle,
+  onEdit,
+  onDelete,
+}: ProductCardProps) {
   const detailsId = useId()
-  const imageUrl = product.image_url?.trim()
-  const showImage = Boolean(imageUrl) && !imageFailed
-
-  useEffect(() => {
-    setImageFailed(false)
-  }, [product.image_url])
 
   return (
     <Card
@@ -49,29 +52,12 @@ export function ProductCard({ product, viewMode, expanded, onToggle, onEdit, onD
           viewMode === "grid" ? "flex h-full flex-col" : "flex items-center gap-3 p-3",
         )}
       >
-        {showImage && viewMode === "grid" && (
-          <span className="block w-full overflow-hidden bg-muted">
-            <img
-              src={imageUrl}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setImageFailed(true)}
-              className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
+        {viewMode === "grid" ? (
+          <span className="block w-full p-2 pb-0">
+            <DraftProductVisual product={product} groupName={groupName} size="grid" />
           </span>
-        )}
-        {showImage && viewMode === "list" && (
-          <img
-            src={imageUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImageFailed(true)}
-            className="h-14 w-14 shrink-0 rounded-xl border border-border/70 bg-muted object-cover"
-          />
+        ) : (
+          <DraftProductVisual product={product} groupName={groupName} size="list" />
         )}
         <span
           className={cn(
