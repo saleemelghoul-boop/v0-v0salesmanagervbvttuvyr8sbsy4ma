@@ -14,6 +14,7 @@ import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { useToast } from "@/hooks/use-toast"
 import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
+import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-image-upload"
 
 // Skeleton component for loading state
 const OrderSkeleton = memo(function OrderSkeleton() {
@@ -229,8 +230,11 @@ export function MyOrdersView() {
       )
       setSelectedOrders(new Set())
 
+      const orderIds = Array.from(ordersToDelete)
       try {
-        await Promise.all(Array.from(ordersToDelete).map((orderId) => db.permanentDeleteOrder(orderId)))
+        const orderImages = await getOrderImagesForOrders(orderIds)
+        await Promise.all(orderIds.map((orderId) => db.permanentDeleteOrder(orderId)))
+        void deleteUnusedOrderImages(orderImages)
         toast({ title: "تم الحذف بنجاح", description: `تم حذف ${ordersToDelete.size} طلبية بنجاح` })
         mutate() // Revalidate
       } catch (error) {
@@ -309,7 +313,9 @@ export function MyOrdersView() {
       setSelectedOrder(null)
 
       try {
+        const orderImages = await getOrderImagesForOrders([orderId])
         await db.permanentDeleteOrder(orderId)
+        void deleteUnusedOrderImages(orderImages)
         mutate() // Revalidate after delete
         toast({ title: "تم الحذف بنجاح", description: "تم حذف الطلبية بنجاح" })
       } catch (error) {

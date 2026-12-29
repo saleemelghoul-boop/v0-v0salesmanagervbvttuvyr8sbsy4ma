@@ -17,6 +17,7 @@ import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { CenterInvoiceSummary } from "@/components/dental-center/center-invoice-summary"
 import { toast } from "sonner"
+import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-image-upload"
 
 const ORDERS_PER_PAGE = 10
 
@@ -131,8 +132,10 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
 
     setActionInProgress(orderId)
     try {
+      const orderImages = await getOrderImagesForOrders([orderId])
       const deleted = await db.deleteOwnDraftOrder(orderId, user.id)
       if (!deleted) throw new Error(t("center.draftNotEditable"))
+      void deleteUnusedOrderImages(orderImages)
       toast.success(t("center.deleteSuccess"))
       setSelectedOrder(null)
       if (orders.length === 1 && currentPage > 1) {

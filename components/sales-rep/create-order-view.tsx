@@ -15,7 +15,7 @@ import { useLanguage } from "@/lib/language-context"
 import {
   buildOrderImagePath,
   createOrderImageKey,
-  deleteOrderImageByPath,
+  deleteUnusedOrderImages,
   getOrderImagePathFromUrl,
   getOrderImageUploadErrorMessage,
   uploadOrderImage,
@@ -62,6 +62,13 @@ export function CreateOrderView({
   const uploadScopeRef = useRef(editingOrder?.id ? `order-${editingOrder.id}` : createOrderImageKey("order"))
   const removedImagePathsRef = useRef<Set<string>>(new Set())
   const reusableImagePathsRef = useRef<string[]>([])
+  const persistedImagePathsRef = useRef<Set<string>>(
+    new Set(
+      (editingOrder?.images ?? [])
+        .map((image) => getOrderImagePathFromUrl(image))
+        .filter((path): path is string => Boolean(path)),
+    ),
+  )
   const [summary, setSummary] = useState<{ items: OrderLineItem[]; total: number; note?: string } | null>(null)
 
   // Use SWR for caching customers data efficiently
@@ -219,9 +226,16 @@ export function CreateOrderView({
   const removeImage = (index: number) => {
     const removedPath = getOrderImagePathFromUrl(attachedImages[index])
     if (removedPath) {
-      removedImagePathsRef.current.add(removedPath)
-      if (!reusableImagePathsRef.current.includes(removedPath)) {
-        reusableImagePathsRef.current.push(removedPath)
+      if (persistedImagePathsRef.current.has(removedPath)) {
+        removedImagePathsRef.current.add(removedPath)
+        if (!reusableImagePathsRef.current.includes(removedPath)) {
+          reusableImagePathsRef.current.push(removedPath)
+        }
+      } else {
+        // Uploaded in this form and never saved, so the object is unreferenced
+        // and can be removed from storage right away.
+        reusableImagePathsRef.current = reusableImagePathsRef.current.filter((path) => path !== removedPath)
+        void deleteUnusedOrderImages([removedPath])
       }
     }
     setAttachedImages((prev) => prev.filter((_, i) => i !== index))
@@ -292,9 +306,9 @@ export function CreateOrderView({
     const paths = Array.from(removedImagePathsRef.current)
     removedImagePathsRef.current.clear()
     reusableImagePathsRef.current = []
-    paths.forEach((path) => {
-      void deleteOrderImageByPath(path)
-    })
+    if (paths.length > 0) {
+      void deleteUnusedOrderImages(paths)
+    }
   }
 
   const resetOrderForm = () => {

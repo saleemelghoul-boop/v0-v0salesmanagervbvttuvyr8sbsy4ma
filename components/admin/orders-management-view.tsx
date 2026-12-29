@@ -30,6 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
+import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-image-upload"
 
 type OrderWithRep = Order & {
   sales_rep?: SalesRep
@@ -227,19 +228,24 @@ export function OrdersManagementView() {
     
     // Defer the heavy database operation to not block UI thread
     requestAnimationFrame(() => {
-      db.updateOrder(orderId, { status: "deleted" })
-        .then(() => refreshOrders())
-        .then(() => {
+      void (async () => {
+        try {
+          const orderImages = await getOrderImagesForOrders([orderId])
+          await db.updateOrder(orderId, { status: "deleted" })
+          await refreshOrders()
+          // Soft-deleted orders keep their images column, so ignore this order
+          // when checking whether another order still references each path.
+          void deleteUnusedOrderImages(orderImages, { ignoreOrderIds: [orderId] })
           startTransition(() => {
             showBrandedToast.success("تم حذف الطلبية بنجاح")
             setActionInProgress(null)
           })
-        })
-        .catch((error) => {
+        } catch (error) {
           console.error("Error deleting order:", error)
           showBrandedToast.error("حدث خطأ أثناء حذف الطلبية")
           setActionInProgress(null)
-        })
+        }
+      })()
     })
   }, [refreshOrders])
 
@@ -255,17 +261,20 @@ export function OrdersManagementView() {
     
     // Defer the heavy database operations to not block UI thread
     requestAnimationFrame(() => {
-      Promise.all(ordersToDelete.map(orderId => db.updateOrder(orderId, { status: "deleted" })))
-        .then(() => refreshOrders())
-        .then(() => {
+      void (async () => {
+        try {
+          const orderImages = await getOrderImagesForOrders(ordersToDelete)
+          await Promise.all(ordersToDelete.map((orderId) => db.updateOrder(orderId, { status: "deleted" })))
+          await refreshOrders()
+          void deleteUnusedOrderImages(orderImages, { ignoreOrderIds: ordersToDelete })
           startTransition(() => {
             showBrandedToast.success(`تم حذف ${count} طلبية بنجاح`)
           })
-        })
-        .catch((error) => {
+        } catch (error) {
           console.error("Error bulk deleting orders:", error)
           showBrandedToast.error("حدث خطأ أثناء حذف الطلبيات")
-        })
+        }
+      })()
     })
   }, [selectedOrders, refreshOrders])
 
