@@ -266,6 +266,30 @@
   opacity: 0.16;
 }
 
+/* The caustics are screen-blended, so in dark mode they veil product artwork on dark tiles.
+   Keep the water surface for empty tiles, but leave image tiles clear. */
+.dark .water-tile-image::before {
+  display: none;
+}
+
+/* Scrim for image tiles: darkens only the bottom edge under the label, keeping the artwork visible */
+.draft-highlight-scrim {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--brand-navy-deep) 85%, transparent) 0%,
+    color-mix(in srgb, var(--brand-navy) 20%, transparent) 55%,
+    color-mix(in srgb, var(--brand-navy-deep) 10%, transparent) 100%
+  );
+}
+
+.dark .draft-highlight-scrim {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--brand-navy-deep) 82%, transparent) 0%,
+    transparent 46%
+  );
+}
+
 .water-tile-image:hover::before,
 .water-tile-image:focus-visible::before {
   opacity: 0.3;

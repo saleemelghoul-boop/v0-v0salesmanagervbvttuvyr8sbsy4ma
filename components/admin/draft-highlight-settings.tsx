@@ -182,7 +182,7 @@ export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighli
                   )}
                 >
                   <div className="flex gap-3">
-                    <div className={cn("w-[68px] shrink-0 sm:w-28", !card.active && "opacity-60")}>
+                    <div className={cn("w-24 shrink-0 sm:w-32", !card.active && "opacity-70")}>
                       <DraftHighlightTile card={card} />
                     </div>
                     <div className="min-w-0 flex-1 space-y-3">

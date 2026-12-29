@@ -48,7 +48,7 @@ export function DraftHighlightTile({
     "relative z-10 flex items-center justify-center backdrop-blur-sm transition-colors",
     isLarge ? "h-16 w-16 rounded-[1.4rem] sm:h-20 sm:w-20 sm:rounded-[1.75rem]" : "h-9 w-9 rounded-2xl sm:h-11 sm:w-11",
     showImage
-      ? "bg-brand-white/25 text-brand-white ring-2 ring-brand-white/70"
+      ? "bg-brand-white/25 text-brand-white ring-2 ring-brand-white/70 dark:bg-brand-navy-deep/60 dark:ring-brand-white/80"
       : "bg-card text-primary ring-2 ring-accent/60 shadow-sm",
   )
 
@@ -59,7 +59,9 @@ export function DraftHighlightTile({
     isLarge
       ? "px-3.5 py-1.5 text-xs sm:px-5 sm:py-2 sm:text-base"
       : "px-1.5 py-0.5 text-[10px] sm:whitespace-nowrap sm:px-2.5 sm:text-xs",
-    showImage ? "bg-brand-navy-deep/60 text-brand-white backdrop-blur-md" : "text-foreground",
+    showImage
+      ? "bg-brand-navy-deep/60 text-brand-white backdrop-blur-md dark:bg-brand-navy-deep/85"
+      : "text-foreground",
   )
 
   const body = (
@@ -75,12 +77,7 @@ export function DraftHighlightTile({
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
         />
       )}
-      {showImage && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-brand-navy-deep/85 via-brand-navy/20 to-brand-navy-deep/10"
-        />
-      )}
+      {showImage && <span aria-hidden="true" className="draft-highlight-scrim absolute inset-0" />}
       <span className={iconBadgeClassName}>
         <Icon className={iconClassName} strokeWidth={isLarge ? 2.1 : 2.25} aria-hidden="true" />
       </span>
