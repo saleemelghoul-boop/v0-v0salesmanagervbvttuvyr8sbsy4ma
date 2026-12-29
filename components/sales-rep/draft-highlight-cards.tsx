@@ -117,11 +117,11 @@ export function DraftHighlightCards({ className }: { className?: string }) {
     refreshInterval: 30000,
     keepPreviousData: true,
   })
-  const activeCards = getActiveDraftHighlights(cards)
-  const [activeCardId, setActiveCardId] = useState<string | null>(null)
-  const activeCard = activeCards.find((card) => card.id === activeCardId) ?? null
+  const activeCard = getActiveDraftHighlights(cards)[0] ?? null
+  const [openCardId, setOpenCardId] = useState<string | null>(null)
+  const openCard = activeCard && activeCard.id === openCardId ? activeCard : null
 
-  if (activeCards.length === 0) return null
+  if (!activeCard) return null
 
   return (
     <section className={cn(className)} aria-labelledby="draft-highlights-heading">
@@ -138,32 +138,9 @@ export function DraftHighlightCards({ className }: { className?: string }) {
         </span>
       </div>
 
-      {activeCards.length === 1 ? (
-        <DraftHighlightTile
-          size="large"
-          card={activeCards[0]}
-          onOpen={() => setActiveCardId(activeCards[0].id)}
-        />
-      ) : (
-        <ul
-          className={cn(
-            "grid gap-1.5 sm:gap-3",
-            activeCards.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3",
-          )}
-        >
-          {activeCards.map((card) => (
-            <li key={card.id} className="min-w-0">
-              <DraftHighlightTile card={card} onOpen={() => setActiveCardId(card.id)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <DraftHighlightTile size="large" card={activeCard} onOpen={() => setOpenCardId(activeCard.id)} />
 
-      <DraftHighlightViewer
-        open={Boolean(activeCard)}
-        card={activeCard}
-        onClose={() => setActiveCardId(null)}
-      />
+      <DraftHighlightViewer open={Boolean(openCard)} card={openCard} onClose={() => setOpenCardId(null)} />
     </section>
   )
 }
