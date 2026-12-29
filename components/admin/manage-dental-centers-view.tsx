@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { Building2, Calendar, Loader2, MapPin, Phone, Power, RefreshCw, Search, User } from "lucide-react"
+import { Building2, Calendar, KeyRound, Loader2, MapPin, Pencil, Phone, Power, RefreshCw, Search, Trash2, User } from "lucide-react"
 import { db, type User as CenterAccount } from "@/lib/database"
 import { parseCenterProfile } from "@/lib/dental-center"
 import { formatOrderDate } from "@/lib/format-date"
@@ -11,6 +11,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { CenterDeleteDialog } from "@/components/admin/center-delete-dialog"
+import { CenterEditDialog } from "@/components/admin/center-edit-dialog"
+import { CenterPasswordDialog } from "@/components/admin/center-password-dialog"
 import { toast } from "sonner"
 
 function CenterSkeleton() {
@@ -35,6 +38,9 @@ export function ManageDentalCentersView() {
   const { t } = useLanguage()
   const [search, setSearch] = useState("")
   const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [editCenter, setEditCenter] = useState<CenterAccount | null>(null)
+  const [passwordCenter, setPasswordCenter] = useState<CenterAccount | null>(null)
+  const [deleteCenter, setDeleteCenter] = useState<CenterAccount | null>(null)
 
   const { data: centers = [], isLoading, isValidating, mutate } = useSWR(
     "admin-dental-centers",
@@ -223,26 +229,90 @@ export function ManageDentalCentersView() {
                     </div>
                   </dl>
 
-                  <Button
-                    type="button"
-                    variant={isActive ? "outline" : "default"}
-                    className={isActive ? "w-full border-destructive/30 text-destructive hover:bg-destructive/10" : "w-full"}
-                    onClick={() => toggleCenter(center)}
-                    disabled={busy}
-                  >
-                    {busy ? (
-                      <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Power className="ml-2 h-4 w-4" aria-hidden="true" />
-                    )}
-                    {isActive ? t("center.suspend") : t("center.activate")}
-                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto min-h-9 whitespace-normal px-2 py-2 text-center leading-tight"
+                      onClick={() => setEditCenter(center)}
+                      disabled={busy}
+                    >
+                      <Pencil className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      {t("center.edit")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto min-h-9 whitespace-normal px-2 py-2 text-center leading-tight"
+                      onClick={() => setPasswordCenter(center)}
+                      disabled={busy}
+                    >
+                      <KeyRound className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      {t("center.resetPassword")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={isActive ? "outline" : "default"}
+                      size="sm"
+                      className={
+                        isActive
+                          ? "h-auto min-h-9 whitespace-normal border-destructive/30 px-2 py-2 text-center leading-tight text-destructive hover:bg-destructive/10"
+                          : "h-auto min-h-9 whitespace-normal px-2 py-2 text-center leading-tight"
+                      }
+                      onClick={() => toggleCenter(center)}
+                      disabled={busy}
+                    >
+                      {busy ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Power className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                      {isActive ? t("center.suspend") : t("center.activate")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto min-h-9 whitespace-normal border-destructive/30 px-2 py-2 text-center leading-tight text-destructive hover:bg-destructive/10"
+                      onClick={() => setDeleteCenter(center)}
+                      disabled={busy}
+                    >
+                      <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      {t("center.deletePermanent")}
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             )
           })}
         </div>
       )}
+
+      <CenterEditDialog
+        center={editCenter}
+        open={Boolean(editCenter)}
+        onOpenChange={(open) => {
+          if (!open) setEditCenter(null)
+        }}
+        onSaved={() => mutate()}
+      />
+      <CenterPasswordDialog
+        center={passwordCenter}
+        open={Boolean(passwordCenter)}
+        onOpenChange={(open) => {
+          if (!open) setPasswordCenter(null)
+        }}
+      />
+      <CenterDeleteDialog
+        center={deleteCenter}
+        open={Boolean(deleteCenter)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteCenter(null)
+        }}
+        onDeleted={() => mutate()}
+      />
     </div>
   )
 }

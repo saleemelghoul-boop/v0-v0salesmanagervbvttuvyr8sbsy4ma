@@ -1,4 +1,23 @@
 const HASH_PREFIX = "sha256$"
+const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+export function generatePassword(length = 10): string {
+  const alphabetLength = PASSWORD_ALPHABET.length
+  // Reject the byte range that would bias the modulo so every character is equally likely.
+  const maxUnbiasedByte = 256 - (256 % alphabetLength)
+  let password = ""
+
+  while (password.length < length) {
+    const bytes = crypto.getRandomValues(new Uint8Array(length * 2))
+    for (const byte of bytes) {
+      if (byte >= maxUnbiasedByte) continue
+      password += PASSWORD_ALPHABET[byte % alphabetLength]
+      if (password.length === length) break
+    }
+  }
+
+  return password
+}
 
 function toHex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer))
