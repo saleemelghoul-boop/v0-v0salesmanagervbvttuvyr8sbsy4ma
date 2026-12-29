@@ -1,11 +1,11 @@
 {
-  "name": "triaq-jadid",
-  "short_name": "triaq-jadid",
+  "name": "Foramen – نظام إدارة المبيعات",
+  "short_name": "Foramen",
   "description": "نظام متكامل لمتابعة نشاط مندوبي المبيعات",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "background_color": "#F4F8FB",
+  "theme_color": "#292E81",
   "orientation": "portrait",
   "icons": [
     {
@@ -21,7 +21,7 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/logo.png",
+      "src": "/brand/foramen-logo.png",
       "sizes": "any",
       "type": "image/png"
     }

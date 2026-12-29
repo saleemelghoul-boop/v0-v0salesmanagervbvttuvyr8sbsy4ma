@@ -36,7 +36,7 @@ import { ManageDentalCentersView } from "@/components/admin/manage-dental-center
 import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
-import Image from "next/image"
+import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { useLanguage } from "@/lib/language-context"
 import {
   DropdownMenu,
@@ -90,15 +90,14 @@ export function AdminDashboard() {
     <div className="min-h-screen bg-background pb-20 md:pb-0">
       <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80 shadow-lg">
         <div className="flex h-16 items-center justify-between px-4 md:px-6 max-w-7xl mx-auto">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg overflow-hidden">
-              <Image src="/logo.png" alt="Teriaq Jadid" width={48} height={48} className="object-contain" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground tracking-tight">
+          <div className="flex min-w-0 items-center gap-3">
+            <ForamenLogo className="h-9 w-auto shrink-0 sm:h-11" priority />
+            <span className="hidden h-9 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
+            <div className="hidden min-w-0 sm:block">
+              <h1 className="truncate text-base font-bold tracking-tight text-primary sm:text-lg">
                 {t("admin.welcome")} {user?.full_name || user?.username}
               </h1>
-              <p className="text-xs text-muted-foreground">{t("admin.dashboard")}</p>
+              <p className="truncate text-xs text-muted-foreground">{t("admin.dashboard")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -138,7 +137,7 @@ export function AdminDashboard() {
             onClick={() => setActiveTab("orders")}
             className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
               activeTab === "orders"
-                ? "border-primary text-primary bg-primary/5"
+                ? "border-accent bg-accent/10 text-accent-strong"
                 : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
             }`}
           >
@@ -152,14 +151,14 @@ export function AdminDashboard() {
                 aria-current={activeTab === "products" ? "page" : undefined}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "products"
-                    ? "border-primary text-primary bg-primary/5"
+                    ? "border-accent bg-accent/10 text-accent-strong"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                 }`}
               >
                 <span
                   className={`flex h-6 w-6 items-center justify-center rounded-lg transition-colors ${
                     activeTab === "products"
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-accent/15 text-accent-strong"
                       : "bg-muted text-muted-foreground"
                   }`}
                 >
@@ -171,7 +170,7 @@ export function AdminDashboard() {
                 onClick={() => setActiveTab("broadcast")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "broadcast"
-                    ? "border-primary text-primary bg-primary/5"
+                    ? "border-accent bg-accent/10 text-accent-strong"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                 }`}
               >
@@ -182,7 +181,7 @@ export function AdminDashboard() {
                 onClick={() => setActiveTab("targets")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "targets"
-                    ? "border-primary text-primary bg-primary/5"
+                    ? "border-accent bg-accent/10 text-accent-strong"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                 }`}
               >
@@ -193,7 +192,7 @@ export function AdminDashboard() {
                 onClick={() => setActiveTab("bank_transfers")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "bank_transfers"
-                    ? "border-primary text-primary bg-primary/5"
+                    ? "border-accent bg-accent/10 text-accent-strong"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                 }`}
               >
@@ -206,7 +205,7 @@ export function AdminDashboard() {
                   <button
                     className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                       isManagementTab
-                        ? "border-primary text-primary bg-primary/5"
+                        ? "border-accent bg-accent/10 text-accent-strong"
                         : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                     }`}
                   >
@@ -218,7 +217,7 @@ export function AdminDashboard() {
                 <DropdownMenuContent align="center" className="w-48">
                   <DropdownMenuItem
                     onClick={() => setActiveTab("stats")}
-                    className={activeTab === "stats" ? "bg-primary/10 text-primary" : ""}
+                    className={activeTab === "stats" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <BarChart className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.stats")}
@@ -226,21 +225,21 @@ export function AdminDashboard() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => setActiveTab("reps")}
-                    className={activeTab === "reps" ? "bg-primary/10 text-primary" : ""}
+                    className={activeTab === "reps" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Users className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.reps")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setActiveTab("admins")}
-                    className={activeTab === "admins" ? "bg-primary/10 text-primary" : ""}
+                    className={activeTab === "admins" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.admins")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setActiveTab("centers")}
-                    className={activeTab === "centers" ? "bg-primary/10 text-primary" : ""}
+                    className={activeTab === "centers" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Building2 className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("center.adminNav")}
@@ -248,14 +247,14 @@ export function AdminDashboard() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => setActiveTab("advances")}
-                    className={activeTab === "advances" ? "bg-primary/10 text-primary" : ""}
+                    className={activeTab === "advances" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Wallet className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     السلف
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setActiveTab("bank_transfers")}
-                    className={activeTab === "bank_transfers" ? "bg-primary/10 text-primary" : ""}
+                    className={activeTab === "bank_transfers" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <CreditCard className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     الحوالات المصرفية

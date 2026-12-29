@@ -98,7 +98,7 @@ export function MessagingHub() {
                 const rep = repsWithPhone[i]
                 const whatsappLink = getWhatsAppLink(
                   (rep as any).phone,
-                  `📢 ${typeLabels[messageType]}\n\n${message.trim()}\n\n- إدارة ترياق جديد`,
+                  `📢 ${typeLabels[messageType]}\n\n${message.trim()}\n\n- إدارة Foramen`,
                 )
                 window.open(whatsappLink, "_blank")
                 if (i < repsWithPhone.length - 1) {
@@ -137,7 +137,7 @@ export function MessagingHub() {
           if (sendWhatsApp && (selectedRep as any).phone) {
             const whatsappLink = getWhatsAppLink(
               (selectedRep as any).phone,
-              `📩 رسالة خاصة - ${typeLabels[messageType]}\n\n${message.trim()}\n\n- إدارة ترياق جديد`,
+              `📩 رسالة خاصة - ${typeLabels[messageType]}\n\n${message.trim()}\n\n- إدارة Foramen`,
             )
             window.open(whatsappLink, "_blank")
           } else if (sendWhatsApp && !(selectedRep as any).phone) {

@@ -2,7 +2,8 @@
 
 import type React from "react"
 import { useState } from "react"
-import { AlertTriangle, Building2, Loader2 } from "lucide-react"
+import { AlertTriangle, Loader2 } from "lucide-react"
+import { ForamenMark } from "@/components/brand/foramen-logo"
 import { useAuth } from "@/lib/auth-context"
 import { db } from "@/lib/database"
 import { isValidPhoneDigits, normalizePhone } from "@/lib/phone"
@@ -103,17 +104,19 @@ export function RegisterCenterDialog({ open, onOpenChange }: RegisterCenterDialo
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg" dir="rtl">
-        <DialogHeader>
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Building2 className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+        <DialogHeader className="space-y-3">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary ring-1 ring-border">
+            <ForamenMark className="h-9 w-9" />
+          </span>
+          <div className="space-y-1.5">
+            <DialogTitle className="text-center text-xl font-bold">{t("center.registerTitle")}</DialogTitle>
+            <DialogDescription className="text-center">{t("center.registerDescription")}</DialogDescription>
           </div>
-          <DialogTitle className="text-center text-xl font-extrabold">{t("center.registerTitle")}</DialogTitle>
-          <DialogDescription className="text-center">{t("center.registerDescription")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/[0.05] px-3 py-2.5 text-sm font-semibold leading-relaxed text-foreground">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={2} aria-hidden="true" />
+          <div className="flex items-start gap-2.5 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2.5 text-sm font-semibold leading-relaxed text-foreground">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-strong" strokeWidth={2} aria-hidden="true" />
             <span className="min-w-0 flex-1">{t("center.passwordWarning")}</span>
           </div>
 

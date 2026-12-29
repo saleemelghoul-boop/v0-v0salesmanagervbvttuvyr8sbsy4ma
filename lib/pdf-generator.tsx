@@ -89,9 +89,8 @@ export async function generateMonthlyReport(reps: RepReport[], year: number, log
         color: #111827;
       ">
         <div style="text-align: center; margin-bottom: 30px;">
-          ${logoUrl ? `<img src="${logoUrl}" alt="Logo" style="width: 100px; height: auto; margin-bottom: 10px;" crossorigin="anonymous" />` : ""}
-          <h1 style="margin: 0; font-size: 24px; color: #006666; font-weight: bold;">تريـــاق جديد</h1>
-          <p style="margin: 5px 0 0 0; font-size: 12px; color: #6b7280;">مستلزمات طبية وصيدلانية</p>
+          ${logoUrl ? `<img src="${logoUrl}" alt="Foramen" style="width: 140px; height: auto; margin-bottom: 10px;" crossorigin="anonymous" />` : `<h1 style="margin: 0; font-size: 24px; color: #292E81; font-weight: bold;">Foramen</h1>`}
+          <p style="margin: 5px 0 0 0; font-size: 12px; color: #52637A;">نظام إدارة المبيعات — Oral Hygiene Since 1918</p>
         </div>
         
         <div style="text-align: center; margin-bottom: 25px;">
@@ -101,7 +100,7 @@ export async function generateMonthlyReport(reps: RepReport[], year: number, log
         
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; border: 1px solid #e5e7eb;">
           <thead>
-            <tr style="background-color: #006666;">
+            <tr style="background-color: #292E81;">
               <th style="padding: 14px 16px; text-align: right; color: #ffffff; font-weight: 600; font-size: 14px;">اسم المندوب</th>
               <th style="padding: 14px 16px; text-align: center; color: #ffffff; font-weight: 600; font-size: 14px;">التارقت</th>
               <th style="padding: 14px 16px; text-align: center; color: #ffffff; font-weight: 600; font-size: 14px;">المحسوم</th>
@@ -115,7 +114,7 @@ export async function generateMonthlyReport(reps: RepReport[], year: number, log
         </table>
         
         <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e5e7eb;">
-          <h3 style="margin: 0 0 15px 0; font-size: 16px; color: #374151; border-bottom: 2px solid #006666; padding-bottom: 8px; display: inline-block;">ملخص التقرير</h3>
+          <h3 style="margin: 0 0 15px 0; font-size: 16px; color: #292E81; border-bottom: 2px solid #00B0F0; padding-bottom: 8px; display: inline-block;">ملخص التقرير</h3>
           <div style="display: flex; flex-wrap: wrap; gap: 12px;">
             <div style="font-size: 13px; color: #4b5563; width: 48%;">
               <span style="color: #9ca3af;">إجمالي المندوبين:</span> ${reps.length}
@@ -136,7 +135,7 @@ export async function generateMonthlyReport(reps: RepReport[], year: number, log
         </div>
         
         <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-          <p style="margin: 0; font-size: 10px; color: #9ca3af;">تم إنشاء هذا التقرير بواسطة نظام إدارة المبيعات - تريـاق جديد</p>
+          <p style="margin: 0; font-size: 10px; color: #9ca3af;">تم إنشاء هذا التقرير بواسطة نظام إدارة المبيعات - Foramen</p>
         </div>
       </div>
     </body>
@@ -182,7 +181,7 @@ export async function generateMonthlyReport(reps: RepReport[], year: number, log
     const imgY = 0
 
     pdf.addImage(imgData, "PNG", imgX, imgY, imgWidth * ratio, imgHeight * ratio)
-    pdf.save(`triaq-jadid-report-${year}.pdf`)
+    pdf.save(`foramen-report-${year}.pdf`)
   } finally {
     document.body.removeChild(iframe)
   }

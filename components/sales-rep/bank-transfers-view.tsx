@@ -219,7 +219,7 @@ export function BankTransfersView() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl p-4 shadow-sm">
         <div>
-          <h2 className="text-lg font-bold text-[#1E2785] dark:text-sky-300">
+          <h2 className="text-lg font-bold text-[#292E81] dark:text-sky-300">
             {language === "ar" ? "الحوالات المصرفية" : "Bank Transfers"}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -228,14 +228,14 @@ export function BankTransfersView() {
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto gap-2 bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl h-11 px-5 font-semibold shadow-sm">
+            <Button className="w-full sm:w-auto gap-2 bg-[#292E81] hover:bg-[#292E81]/90 text-white rounded-xl h-11 px-5 font-semibold shadow-sm">
               <Plus className="h-4 w-4" strokeWidth={2.5} />
               {language === "ar" ? "إضافة حوالة جديدة" : "New Transfer"}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
             <DialogHeader>
-              <DialogTitle className="text-[#1E2785] dark:text-sky-300">
+              <DialogTitle className="text-[#292E81] dark:text-sky-300">
                 {language === "ar" ? "حوالة مصرفية جديدة" : "New Bank Transfer"}
               </DialogTitle>
             </DialogHeader>
@@ -255,7 +255,7 @@ export function BankTransfersView() {
                 <button
                   type="button"
                   onClick={() => setBankDropdownOpen((prev) => !prev)}
-                  className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white dark:bg-card hover:border-[#00AEEF] transition-colors text-right"
+                  className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white dark:bg-card hover:border-[#00B0F0] transition-colors text-right"
                 >
                   <span className={formData.bank_name ? "text-slate-900 dark:text-white font-medium" : "text-slate-400"}>
                     {formData.bank_name || (language === "ar" ? "اختر المصرف أو ابحث بالاسم..." : "Select or search bank...")}
@@ -287,7 +287,7 @@ export function BankTransfersView() {
                             }}
                             className={`w-full text-right px-3 py-2 text-sm rounded-lg transition-colors ${
                               formData.bank_name === bank.name
-                                ? "bg-[#1E2785]/10 text-[#1E2785] font-semibold"
+                                ? "bg-[#292E81]/10 text-[#292E81] font-semibold"
                                 : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
                             }`}
                           >
@@ -302,7 +302,7 @@ export function BankTransfersView() {
                             setBankSearch("")
                             setBankDropdownOpen(false)
                           }}
-                          className="w-full text-right px-3 py-2 text-sm rounded-lg bg-[#00AEEF]/10 text-[#1E2785] font-medium"
+                          className="w-full text-right px-3 py-2 text-sm rounded-lg bg-[#00B0F0]/10 text-[#292E81] font-medium"
                         >
                           استخدام: «{bankSearch.trim()}»
                         </button>
@@ -365,7 +365,7 @@ export function BankTransfersView() {
                     </div>
                   ) : (
                     <label className="cursor-pointer">
-                      <Upload className="h-8 w-8 mx-auto text-[#00AEEF] mb-2" />
+                      <Upload className="h-8 w-8 mx-auto text-[#00B0F0] mb-2" />
                       <p className="text-sm text-slate-600">انقر لاختيار صورة الحوالة</p>
                       <input
                         type="file"
@@ -405,7 +405,7 @@ export function BankTransfersView() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70">
             <Clock className="h-4 w-4" strokeWidth={2.2} />
           </div>
-          <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric leading-none">{pendingCount}</p>
+          <p className="text-xl font-bold text-[#292E81] dark:text-sky-300 numeric leading-none">{pendingCount}</p>
           <p className="text-[11px] font-medium text-slate-500">قيد الانتظار</p>
         </div>
 
@@ -413,7 +413,7 @@ export function BankTransfersView() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70">
             <Check className="h-4 w-4" strokeWidth={2.4} />
           </div>
-          <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric leading-none">{approvedCount}</p>
+          <p className="text-xl font-bold text-[#292E81] dark:text-sky-300 numeric leading-none">{approvedCount}</p>
           <p className="text-[11px] font-medium text-slate-500">مقبولة</p>
         </div>
 
@@ -421,7 +421,7 @@ export function BankTransfersView() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-200/70">
             <XIcon className="h-4 w-4" strokeWidth={2.4} />
           </div>
-          <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric leading-none">{rejectedCount}</p>
+          <p className="text-xl font-bold text-[#292E81] dark:text-sky-300 numeric leading-none">{rejectedCount}</p>
           <p className="text-[11px] font-medium text-slate-500">مرفوضة</p>
         </div>
       </div>
