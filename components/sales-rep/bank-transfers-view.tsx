@@ -490,35 +490,69 @@ export function BankTransfersView() {
               key={transfer.id}
               className={selectedIds.has(transfer.id) ? "ring-2 ring-primary bg-primary/5" : ""}
             >
-              <CardContent className="pt-6">
-                <div className="flex items-start gap-4">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(transfer.id)}
-                    onChange={() => handleSelectTransfer(transfer.id)}
-                    className="w-5 h-5 mt-1 cursor-pointer"
-                  />
-                  
-                  <div className="flex-1">
-                    <h3 className="font-semibold">{transfer.customer_name}</h3>
-                    <p className="text-sm text-muted-foreground">
-                      {transfer.bank_name} - {transfer.transfer_number}
-                    </p>
-                    <p className="text-sm font-medium mt-1">{transfer.amount} د.ع</p>
+              <CardContent className="p-4">
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(transfer.id)}
+                      onChange={() => handleSelectTransfer(transfer.id)}
+                      className="w-4 h-4 mt-1 cursor-pointer shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <h3 className="font-semibold text-[#1E2785] dark:text-sky-300 truncate">
+                          {transfer.customer_name}
+                        </h3>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+                            transfer.status === "pending"
+                              ? "bg-amber-50 text-amber-700 border border-amber-200/80"
+                              : transfer.status === "approved"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                                : "bg-rose-50 text-rose-700 border border-rose-200/80"
+                          }`}
+                        >
+                          {transfer.status === "pending"
+                            ? "قيد الانتظار"
+                            : transfer.status === "approved"
+                              ? "مقبولة"
+                              : "مرفوضة"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 break-words">
+                        {transfer.bank_name} - {transfer.transfer_number}
+                      </p>
+                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100 mt-1 numeric">
+                        {transfer.amount} د.ع
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
+
+                  {/* Rejection Reason */}
+                  {transfer.status === "rejected" && transfer.notes && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-800 text-xs leading-relaxed">
+                      <span className="font-bold">سبب الرفض: </span>
+                      <span>{transfer.notes}</span>
+                    </div>
+                  )}
+
+                  {/* Actions Row - always fully visible on mobile */}
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     {transfer.transfer_image_url && (
                       <Dialog open={viewImageDialog} onOpenChange={setViewImageDialog}>
                         <DialogTrigger asChild>
                           <Button
                             variant="outline"
                             size="sm"
+                            className="gap-1.5 rounded-xl"
                             onClick={() => setSelectedTransfer(transfer)}
                           >
                             <Eye className="h-4 w-4" />
+                            <span>عرض الصورة</span>
                           </Button>
                         </DialogTrigger>
-                        <DialogContent>
+                        <DialogContent className="rounded-2xl">
                           <DialogHeader>
                             <DialogTitle>صورة الحوالة - {selectedTransfer?.customer_name}</DialogTitle>
                           </DialogHeader>
@@ -549,29 +583,16 @@ export function BankTransfersView() {
                         </DialogContent>
                       </Dialog>
                     )}
-                    <span
-                      className={`px-2 py-1 rounded text-xs font-semibold ${
-                        transfer.status === "pending"
-                          ? "bg-yellow-100 text-yellow-800"
-                          : transfer.status === "approved"
-                            ? "bg-green-100 text-green-800"
-                            : "bg-red-100 text-red-800"
-                      }`}
-                    >
-                      {transfer.status === "pending"
-                        ? "قيد الانتظار"
-                        : transfer.status === "approved"
-                          ? "مقبولة"
-                          : "مرفوضة"}
-                    </span>
-                    
+
                     <Button
                       variant="destructive"
                       size="sm"
+                      className="gap-1.5 rounded-xl"
                       onClick={() => handleDeleteSingle(transfer.id)}
                       disabled={isUploading}
                     >
-                      حذف
+                      <Trash2 className="h-4 w-4" />
+                      <span>حذف</span>
                     </Button>
                   </div>
                 </div>
