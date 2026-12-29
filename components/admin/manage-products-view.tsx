@@ -24,6 +24,7 @@ import {
   BookOpen,
   Loader2,
   Images,
+  Contact,
 } from "lucide-react"
 import {
   buildOrderImagePath,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/order-image-upload"
 import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
 import { DraftHighlightSettingsDialog } from "@/components/admin/draft-highlight-settings"
+import { DraftInfoSettingsDialog } from "@/components/admin/draft-info-settings"
 import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
 import { ProductDialog } from "@/components/admin/product-dialog"
 import { DraftGroupVisual } from "@/components/sales-rep/draft-reference-picker"
@@ -47,6 +49,7 @@ export function ManageProductsView() {
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false)
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [isHighlightsDialogOpen, setIsHighlightsDialogOpen] = useState(false)
+  const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<ProductGroup | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
@@ -251,10 +254,14 @@ export function ManageProductsView() {
             <p className="text-sm text-muted-foreground">المجموعات والأصناف</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => setIsHighlightsDialogOpen(true)}>
             <Images className="h-4 w-4" />
             بطاقات الدرافت
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setIsInfoDialogOpen(true)}>
+            <Contact className="h-4 w-4" />
+            أيقونات الدرافت
           </Button>
           <Button size="sm" onClick={() => setIsImportDialogOpen(true)}>
             <FileUp className="h-4 w-4" />
@@ -566,6 +573,8 @@ export function ManageProductsView() {
       />
 
       <DraftHighlightSettingsDialog open={isHighlightsDialogOpen} onOpenChange={setIsHighlightsDialogOpen} />
+
+      <DraftInfoSettingsDialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen} />
     </div>
   )
 }

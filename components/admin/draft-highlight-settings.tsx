@@ -20,17 +20,18 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import {
-  createDefaultDraftHighlights,
+  createDefaultDraftPageContent,
   DRAFT_HIGHLIGHT_DESCRIPTION_MAX_LENGTH,
   DRAFT_HIGHLIGHT_IMAGE_FOLDER,
   DRAFT_HIGHLIGHT_KINDS,
   DRAFT_HIGHLIGHT_SLOTS,
   DRAFT_HIGHLIGHTS_SWR_KEY,
-  fetchDraftHighlights,
-  saveDraftHighlights,
+  fetchDraftPageContent,
+  saveDraftPageContent,
   type DraftHighlightCard,
   type DraftHighlightKind,
   type DraftHighlightSlotId,
+  type DraftPageContent,
 } from "@/lib/draft-highlights"
 import { useLanguage } from "@/lib/language-context"
 import {
@@ -56,8 +57,9 @@ interface DraftHighlightSettingsDialogProps {
 export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighlightSettingsDialogProps) {
   const { t, language } = useLanguage()
   const { mutate } = useSWRConfig()
-  const [cards, setCards] = useState<DraftHighlightCard[]>(createDefaultDraftHighlights)
+  const [content, setContent] = useState<DraftPageContent>(createDefaultDraftPageContent)
   const [savedImages, setSavedImages] = useState<Record<string, string>>({})
+  const cards = content.cards
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [uploadingCardId, setUploadingCardId] = useState<DraftHighlightSlotId | null>(null)
@@ -67,11 +69,11 @@ export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighli
     if (!open) return
     let cancelled = false
     setLoading(true)
-    fetchDraftHighlights()
+    fetchDraftPageContent()
       .then((loaded) => {
         if (cancelled) return
-        setCards(loaded)
-        setSavedImages(Object.fromEntries(loaded.map((card) => [card.id, card.imageUrl])))
+        setContent(loaded)
+        setSavedImages(Object.fromEntries(loaded.cards.map((card) => [card.id, card.imageUrl])))
       })
       .catch((error) => {
         console.error("[v0] Error loading draft highlights:", error)
@@ -87,7 +89,10 @@ export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighli
   }, [open])
 
   const updateCard = (id: DraftHighlightSlotId, patch: Partial<DraftHighlightCard>) => {
-    setCards((previous) => previous.map((card) => (card.id === id ? { ...card, ...patch } : card)))
+    setContent((previous) => ({
+      ...previous,
+      cards: previous.cards.map((card) => (card.id === id ? { ...card, ...patch } : card)),
+    }))
   }
 
   const handleImageSelect = async (id: DraftHighlightSlotId, event: React.ChangeEvent<HTMLInputElement>) => {
@@ -115,10 +120,10 @@ export function DraftHighlightSettingsDialog({ open, onOpenChange }: DraftHighli
     if (saving) return
     setSaving(true)
     try {
-      const normalized = await saveDraftHighlights(cards)
-      await mutate(DRAFT_HIGHLIGHTS_SWR_KEY, normalized, { revalidate: false })
+      const normalizedContent = await saveDraftPageContent(content)
+      await mutate(DRAFT_HIGHLIGHTS_SWR_KEY, normalizedContent, { revalidate: false })
 
-      const stalePaths = normalized
+      const stalePaths = normalizedContent.cards
         .map((card) => {
           const previousUrl = savedImages[card.id]
           if (!previousUrl || previousUrl === card.imageUrl) return null
