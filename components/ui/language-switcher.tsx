@@ -12,7 +12,7 @@ export function LanguageSwitcher() {
         variant={language === "ar" ? "default" : "ghost"}
         size="sm"
         onClick={() => setLanguage("ar")}
-        className="h-8 px-3 text-xs font-medium rounded-md"
+        className="h-7 px-2 text-[11px] font-medium rounded-md sm:h-8 sm:px-3 sm:text-xs"
       >
         العربية
       </Button>
@@ -20,7 +20,7 @@ export function LanguageSwitcher() {
         variant={language === "en" ? "default" : "ghost"}
         size="sm"
         onClick={() => setLanguage("en")}
-        className="h-8 px-3 text-xs font-medium rounded-md"
+        className="h-7 px-2 text-[11px] font-medium rounded-md sm:h-8 sm:px-3 sm:text-xs"
       >
         English
       </Button>

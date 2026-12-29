@@ -1,7 +1,9 @@
 "use client"
 
+import { Loader2 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { isDentalCenterAccount } from "@/lib/dental-center"
+import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { LoginScreen } from "@/components/login-screen"
 import { AdminDashboard } from "@/components/admin-dashboard"
 import { SalesRepDashboard } from "@/components/sales-rep-dashboard"
@@ -12,8 +14,13 @@ export default function HomePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-primary/10 via-secondary/10 to-primary/10">
-        <p className="text-lg font-medium text-primary">جاري التحميل...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-background">
+        <ForamenLogo className="h-12 w-auto" priority />
+        <span className="h-1 w-14 rounded-full bg-accent" aria-hidden="true" />
+        <p className="flex items-center gap-2 text-sm font-semibold text-primary">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          جاري التحميل...
+        </p>
       </div>
     )
   }

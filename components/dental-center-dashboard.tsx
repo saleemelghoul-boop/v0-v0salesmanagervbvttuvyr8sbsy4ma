@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Image from "next/image"
 import { useTheme } from "next-themes"
 import { LogOut, Moon, Package, Plus, Sun } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
@@ -9,6 +8,7 @@ import type { Order } from "@/lib/database"
 import { parseCenterProfile } from "@/lib/dental-center"
 import { useLanguage } from "@/lib/language-context"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
+import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { Button } from "@/components/ui/button"
 import { CenterOrdersView } from "@/components/dental-center/center-orders-view"
 import { CreateOrderView } from "@/components/sales-rep/create-order-view"
@@ -57,11 +57,10 @@ export function DentalCenterDashboard() {
       <header className="sticky top-0 z-50 border-b border-border bg-card/95 shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-card/80">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-md">
-              <Image src="/logo.png" alt="Teriaq Jadid" width={44} height={44} className="object-contain" />
-            </div>
+            <ForamenLogo className="h-9 w-auto shrink-0 sm:h-10" priority />
+            <span className="hidden h-9 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
             <div className="min-w-0">
-              <h1 className="truncate text-base font-extrabold tracking-tight text-foreground md:text-lg">
+              <h1 className="truncate text-base font-bold tracking-tight text-primary md:text-lg">
                 {centerName}
               </h1>
               <p className="truncate text-xs text-muted-foreground">
@@ -123,7 +122,7 @@ export function DentalCenterDashboard() {
                   className={cn(
                     "flex flex-1 items-center justify-center gap-2 border-b-2 px-4 py-3 text-sm font-bold transition-colors",
                     isActive
-                      ? "border-primary bg-primary/5 text-primary"
+                      ? "border-accent bg-accent/10 text-accent-strong"
                       : "border-transparent text-muted-foreground hover:bg-secondary/30 hover:text-foreground",
                   )}
                 >

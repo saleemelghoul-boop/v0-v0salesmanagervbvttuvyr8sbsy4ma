@@ -19,12 +19,13 @@ const LanguageContext = createContext<LanguageContextType>({
 
 const translations: Record<Language, Record<string, string>> = {
   ar: {
-    "app.title": "triaq-jadid",
+    "app.title": "Foramen",
     "nav.orders": "طلبياتي",
     "nav.customers": "عملائي",
     "nav.notifications": "الإشعارات",
     "nav.create": "طلبية جديدة",
     "nav.admin": "الإدارة",
+    "nav.salesRep": "مندوب المبيعات",
     "button.delete": "حذف",
     "button.confirm": "تأكيد",
     "button.cancel": "إلغاء",
@@ -217,12 +218,13 @@ const translations: Record<Language, Record<string, string>> = {
     "salesRep.notifications": "الإشعارات",
   },
   en: {
-    "app.title": "triaq-jadid",
+    "app.title": "Foramen",
     "nav.orders": "My Orders",
     "nav.customers": "Customers",
     "nav.notifications": "Notifications",
     "nav.create": "New Order",
     "nav.admin": "Admin",
+    "nav.salesRep": "Sales Rep",
     "button.delete": "Delete",
     "button.confirm": "Confirm",
     "button.cancel": "Cancel",
