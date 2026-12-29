@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { db, type Product, type ProductGroup } from "@/lib/database"
 import { getForamenGroupImage } from "@/lib/foramen-group-images"
+import { getForamenItemImage } from "@/lib/foramen-item-images"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -147,10 +148,26 @@ export function formatDraftReferenceLine(
   return `• ${item.name}${code}${variantNote}${unit} × ${item.quantity}${priceNote}`
 }
 
-function DraftProductVisual({ product, size }: { product: Product; size: "grid" | "list" }) {
-  const [failed, setFailed] = useState(false)
-  const imageUrl = product.image_url?.trim()
-  const hasImage = Boolean(imageUrl) && !failed
+function DraftProductVisual({
+  product,
+  groupName,
+  size,
+}: {
+  product: Product
+  groupName?: string | null
+  size: "grid" | "list"
+}) {
+  const candidates = useMemo(
+    () =>
+      [
+        product.image_url?.trim(),
+        getForamenItemImage(product.code),
+        getForamenGroupImage(groupName),
+      ].filter((url): url is string => Boolean(url)),
+    [product.image_url, product.code, groupName],
+  )
+  const [candidateIndex, setCandidateIndex] = useState(0)
+  const imageUrl = candidates[candidateIndex]
 
   return (
     <span
@@ -161,14 +178,14 @@ function DraftProductVisual({ product, size }: { product: Product; size: "grid" 
           : "h-[72px] w-[72px] rounded-2xl",
       )}
     >
-      {hasImage ? (
+      {imageUrl ? (
         <img
           src={imageUrl}
           alt=""
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
+          onError={() => setCandidateIndex((index) => index + 1)}
           className={cn("h-full w-full object-contain", size === "grid" ? "p-2" : "p-1")}
         />
       ) : (
@@ -774,7 +791,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
     )
   }
 
-  const renderProductCard = (product: Product) => {
+  const renderProductCard = (product: Product, groupName?: string) => {
     const selectedItem = selectedById.get(product.id)
     const isMixed = Boolean(selectedItem?.mixedQuantities?.length)
     const quantity = selectedItem?.quantity ?? 0
@@ -799,7 +816,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                   isMixed && "ring-brand-sky/60",
                 )}
               >
-                <DraftProductVisual product={product} size="grid" />
+                <DraftProductVisual product={product} groupName={groupName} size="grid" />
               </div>
             ) : (
               <button
@@ -811,7 +828,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                   focusRing,
                 )}
               >
-                <DraftProductVisual product={product} size="grid" />
+                <DraftProductVisual product={product} groupName={groupName} size="grid" />
                 <span className="absolute bottom-1.5 end-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand-navy text-white shadow-md transition group-hover:scale-105">
                   <Plus className="h-4 w-4" strokeWidth={2.75} aria-hidden="true" />
                 </span>
@@ -877,7 +894,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           <div className="relative shrink-0">
             {selectedItem ? (
               <span className="block overflow-hidden rounded-2xl ring-2 ring-brand-sky">
-                <DraftProductVisual product={product} size="list" />
+                <DraftProductVisual product={product} groupName={groupName} size="list" />
               </span>
             ) : (
               <button
@@ -886,7 +903,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 aria-label={`${t("draftPicker.add")} ${product.name}`}
                 className={cn("block rounded-2xl transition active:scale-[0.97]", focusRing)}
               >
-                <DraftProductVisual product={product} size="list" />
+                <DraftProductVisual product={product} groupName={groupName} size="list" />
               </button>
             )}
             {selectedItem && (
@@ -1209,7 +1226,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                             : "space-y-2.5",
                         )}
                       >
-                        {items.map((product) => renderProductCard(product))}
+                        {items.map((product) => renderProductCard(product, group.name))}
                       </ul>
                     </section>
                   ))}
