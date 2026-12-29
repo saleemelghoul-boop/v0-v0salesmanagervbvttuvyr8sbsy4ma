@@ -72,6 +72,56 @@ const MANIFEST = [
     source: "https://foramen.es/wp-content/uploads/2023/09/cep.png",
     page: "https://foramen.es/es/productos/protesis/cepillo-limpieza-protesis-dentales/",
   },
+  // Gingival
+  {
+    code: "019",
+    name: "Chlorhexidine M.W. 0.12% 250 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/09/EB_Clorhex_PH-2026.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/colutorios/enjuague-bucal-clorhexidina/",
+  },
+  {
+    code: "365",
+    name: "Pharma Gingival T.P.",
+    source: "https://foramen.es/wp-content/uploads/2025/01/365_GD_Gingival.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/dentifrico-farmacia/dentifrico-gingival/",
+  },
+  {
+    code: "334",
+    name: "Chlorhexidine Gel 30 ml",
+    source: "https://foramen.es/wp-content/uploads/2025/01/334_GD_Clorhex.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/dentifrico-farmacia/gel-clorhexidina/",
+  },
+  // Orthodontic
+  {
+    code: "359",
+    name: "Orthodontic Dental Gel",
+    source: "https://foramen.es/wp-content/uploads/2023/08/gel-dental-ortodoncia-foramen1.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/dentifrico-farmacia/gel-dental-ortodoncia/",
+  },
+  {
+    code: "047",
+    name: "Orthodontic Care & Protection M.W. 500 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/09/EB_Ortho_PH-26.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/enjuague-bucal-ortodoncia/",
+  },
+  {
+    code: "472",
+    name: "Orthodontic Dental Floss",
+    source: "https://foramen.es/wp-content/uploads/2024/09/hilo-dental-ortodoncia.webp",
+    page: "https://foramen.es/es/productos/especialidades-clinicas/sedas/hilo-dental-ortodoncias/",
+  },
+  {
+    code: "454",
+    name: "Dental Floss Threader",
+    source: "https://foramen.es/wp-content/uploads/2023/12/Enhebs2.jpg",
+    page: "https://foramen.es/es/productos/ortodoncia/enhebradores-dentales/",
+  },
+  {
+    code: "455",
+    name: "Orthodontic Wax",
+    source: "https://foramen.es/wp-content/uploads/2023/12/cajitaWax.jpg",
+    page: "https://foramen.es/es/productos/cera-ortodoncias/",
+  },
 ]
 
 const args = process.argv.slice(2)

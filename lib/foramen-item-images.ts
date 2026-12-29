@@ -20,6 +20,16 @@ export const FORAMEN_ITEM_IMAGES: Readonly<Record<string, string>> = {
   "418": `${ITEM_IMAGE_BASE}/418.webp`,
   "420": `${ITEM_IMAGE_BASE}/420.webp`,
   "599": `${ITEM_IMAGE_BASE}/599.webp`,
+  // Gingival
+  "019": `${ITEM_IMAGE_BASE}/019.webp`,
+  "365": `${ITEM_IMAGE_BASE}/365.webp`,
+  "334": `${ITEM_IMAGE_BASE}/334.webp`,
+  // Orthodontic
+  "359": `${ITEM_IMAGE_BASE}/359.webp`,
+  "047": `${ITEM_IMAGE_BASE}/047.webp`,
+  "472": `${ITEM_IMAGE_BASE}/472.webp`,
+  "454": `${ITEM_IMAGE_BASE}/454.webp`,
+  "455": `${ITEM_IMAGE_BASE}/455.webp`,
 }
 
 function normalizeCode(code?: string | null): string {
