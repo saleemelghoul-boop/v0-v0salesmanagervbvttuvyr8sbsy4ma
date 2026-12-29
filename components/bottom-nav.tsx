@@ -64,7 +64,7 @@ export function BottomNav({
   const tabs = variant === "admin" ? adminTabs : salesRepTabs
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-card/95 backdrop-blur-md border-t border-slate-200/80 dark:border-border z-50 md:hidden shadow-[0_-4px_20px_rgba(30,39,133,0.06)]">
+    <nav className="fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-md border-t border-border z-50 md:hidden shadow-[0_-4px_20px_rgba(11,17,32,0.08)]">
       <div className="flex items-center justify-around h-16 px-1.5 overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon
@@ -79,17 +79,17 @@ export function BottomNav({
                   <button
                     className={cn(
                       "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all px-1 relative",
-                      isActive ? "text-[#1E2785] dark:text-sky-300" : "text-slate-500 hover:text-[#1E2785]",
+                      isActive ? "text-accent-strong" : "text-muted-foreground hover:text-primary",
                     )}
                   >
                     <div
                       className={cn(
                         "flex items-center justify-center w-11 h-7 rounded-xl transition-colors",
-                        isActive && "bg-[#00AEEF]/10",
+                        isActive && "bg-accent/15",
                       )}
                     >
                       <Icon
-                        className={cn("w-5 h-5 shrink-0 transition-all", isActive ? "text-[#1E2785] dark:text-sky-300" : "")}
+                        className={cn("w-5 h-5 shrink-0 transition-all", isActive ? "text-accent-strong" : "")}
                         strokeWidth={isActive ? 2.4 : 1.7}
                       />
                     </div>
@@ -98,7 +98,7 @@ export function BottomNav({
                     </span>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" side="top" className="mb-2 w-40 rounded-xl border-slate-200/80">
+                <DropdownMenuContent align="center" side="top" className="mb-2 w-40 rounded-xl border-border">
                   <DropdownMenuItem onClick={() => onTabChange("targets")}>{t("admin.targets")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("stats")}>{t("admin.stats")}</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onTabChange("reps")}>{t("admin.reps")}</DropdownMenuItem>
@@ -118,17 +118,17 @@ export function BottomNav({
               onClick={() => onTabChange(tab.id)}
               className={cn(
                 "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all px-1 relative",
-                isActive ? "text-[#1E2785] dark:text-sky-300" : "text-slate-500 hover:text-[#1E2785]",
+                isActive ? "text-accent-strong" : "text-muted-foreground hover:text-primary",
               )}
             >
               <div
                 className={cn(
                   "relative flex items-center justify-center w-11 h-7 rounded-xl transition-colors",
-                  isActive && "bg-[#00AEEF]/10",
+                  isActive && "bg-accent/15",
                 )}
               >
                 <Icon
-                  className={cn("w-5 h-5 shrink-0 transition-all", isActive ? "text-[#1E2785] dark:text-sky-300" : "")}
+                  className={cn("w-5 h-5 shrink-0 transition-all", isActive ? "text-accent-strong" : "")}
                   strokeWidth={isActive ? 2.4 : 1.7}
                 />
                 {badge > 0 && (

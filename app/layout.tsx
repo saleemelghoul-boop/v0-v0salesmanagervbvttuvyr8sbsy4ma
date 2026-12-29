@@ -10,19 +10,20 @@ import { Toaster } from "sonner"
 import { Toaster as ShadcnToaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: "Salim Alghoul Solutions - Teriaq Jadid",
-  description: "Sales Manager - نظام متكامل لمتابعة نشاط مندوبي المبيعات | Developed by Salim Alghoul",
+  title: "Foramen | نظام إدارة المبيعات",
+  description:
+    "Foramen Oral Hygiene — نظام متكامل لإدارة المبيعات والطلبيات والمندوبين. Developed by Salim Alghoul.",
   generator: "v0.app",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Salim Alghoul Solutions - Teriaq Jadid",
+    title: "Foramen",
   },
 }
 
 export const viewport: Viewport = {
-  themeColor: "#2563eb",
+  themeColor: "#292E81",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -35,21 +36,19 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className="bg-background" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700&family=Tajawal:wght@300;400;500;700&family=Poppins:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Cairo:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="Salim Alghoul Solutions" />
+        <meta name="apple-mobile-web-app-title" content="Foramen" />
         <meta name="mobile-web-app-capable" content="yes" />
       </head>
-      <body className="font-sans">
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <LanguageProvider>
             <AuthProvider>
@@ -58,14 +57,11 @@ export default function RootLayout({
                 position="top-center"
                 toastOptions={{
                   style: {
-                    background: "#10b981",
-                    color: "white",
-                    border: "2px solid #059669",
-                    fontSize: "16px",
+                    fontSize: "15px",
                     fontWeight: "600",
-                    padding: "16px 24px",
-                    borderRadius: "12px",
-                    boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
+                    padding: "14px 20px",
+                    borderRadius: "14px",
+                    fontFamily: "inherit",
                   },
                 }}
                 richColors

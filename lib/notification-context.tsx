@@ -132,9 +132,9 @@ export async function sendPushNotification(title: string, body: string, icon?: s
   try {
     const notification = new Notification(title, {
       body,
-      icon: icon || "/logo.png",
+      icon: icon || "/icon-192.png",
       badge: "/icon-192.png",
-      tag: `triaq-${Date.now()}`,
+      tag: `foramen-${Date.now()}`,
       requireInteraction: false,
     })
 

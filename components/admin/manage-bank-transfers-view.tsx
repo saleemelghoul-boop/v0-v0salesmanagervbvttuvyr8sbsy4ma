@@ -244,20 +244,20 @@ export function ManageBankTransfersView() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-card border border-slate-200/80 dark:border-border rounded-2xl p-4 shadow-sm">
         <div>
-          <h2 className="text-xl font-bold text-[#1E2785] dark:text-sky-300">إدارة الحوالات المصرفية</h2>
+          <h2 className="text-xl font-bold text-[#292E81] dark:text-sky-300">إدارة الحوالات المصرفية</h2>
           <p className="text-xs text-slate-500 mt-0.5">مراجعة وقبول الحوالات المصرفية مصنّفة حسب كل مندوب</p>
         </div>
         <Dialog open={showBanksDialog} onOpenChange={setShowBanksDialog}>
           <DialogTrigger asChild>
-            <Button className="gap-2 bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl h-10 px-4">
+            <Button className="gap-2 bg-[#292E81] hover:bg-[#292E81]/90 text-white rounded-xl h-10 px-4">
               <Landmark className="h-4 w-4" />
               إدارة المصارف ({banks.length})
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto rounded-2xl">
             <DialogHeader>
-              <DialogTitle className="text-[#1E2785] flex items-center gap-2">
-                <Landmark className="h-5 w-5 text-[#00AEEF]" />
+              <DialogTitle className="text-[#292E81] flex items-center gap-2">
+                <Landmark className="h-5 w-5 text-[#00B0F0]" />
                 إدارة قائمة المصارف
               </DialogTitle>
             </DialogHeader>
@@ -272,7 +272,7 @@ export function ManageBankTransfersView() {
               <Button
                 type="submit"
                 disabled={isBankSaving}
-                className="bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl shrink-0"
+                className="bg-[#292E81] hover:bg-[#292E81]/90 text-white rounded-xl shrink-0"
               >
                 <Plus className="h-4 w-4 ml-1" />
                 إضافة
@@ -505,11 +505,11 @@ export function ManageBankTransfersView() {
                   className="w-full flex items-center justify-between px-4 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 hover:bg-slate-100/80 transition-colors border-b border-slate-200/60"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E2785]/10 text-[#1E2785]">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#292E81]/10 text-[#292E81]">
                       <User className="h-4 w-4" />
                     </div>
                     <div className="text-right">
-                      <h3 className="font-bold text-[#1E2785] dark:text-sky-300 text-sm sm:text-base">{repName}</h3>
+                      <h3 className="font-bold text-[#292E81] dark:text-sky-300 text-sm sm:text-base">{repName}</h3>
                       <p className="text-xs text-slate-500 numeric">
                         {repTransfers.length} حوالة • الإجمالي: {repTotal.toLocaleString()} د.ع
                       </p>

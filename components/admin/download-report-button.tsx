@@ -53,10 +53,11 @@ export function DownloadReportButton() {
     <Button
       onClick={handleDownload}
       disabled={loading}
-      className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+      aria-label="تحميل التقرير"
+      className="size-9 shrink-0 gap-2 p-0 has-[>svg]:px-0 sm:h-10 sm:w-auto sm:px-4 sm:has-[>svg]:px-4"
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-      {loading ? "جاري التحميل..." : "تحميل التقرير"}
+      <span className="hidden sm:inline">{loading ? "جاري التحميل..." : "تحميل التقرير"}</span>
     </Button>
   )
 }

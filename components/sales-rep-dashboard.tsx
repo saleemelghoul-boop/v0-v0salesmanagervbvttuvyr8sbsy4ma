@@ -11,7 +11,7 @@ import { useNotifications } from "@/hooks/use-notifications"
 import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
 import { BottomNav } from "@/components/bottom-nav"
-import Image from "next/image"
+import { ForamenLogo } from "@/components/brand/foramen-logo"
 
 // Lazy load heavy components
 const ManageCustomersView = lazyWithRetry(() => import("@/components/sales-rep/manage-customers-view").then(mod => ({ default: mod.ManageCustomersView })))
@@ -91,14 +91,15 @@ export function SalesRepDashboard() {
     <div className="min-h-screen bg-background pb-20 md:pb-0">
       <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80 shadow-lg">
         <div className="flex h-16 items-center justify-between px-4 md:px-6 max-w-7xl mx-auto">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg overflow-hidden">
-              <Image src="/logo.png" alt="Teriaq Jadid" width={48} height={48} className="object-contain" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground tracking-tight">{t("app.title")}</h1>
-              <p className="text-xs text-muted-foreground">
-                {user?.full_name ? `${t("nav.salesRep")}: ${user.full_name}` : "Sales Rep"}
+          <div className="flex min-w-0 items-center gap-3">
+            <ForamenLogo className="h-9 w-auto shrink-0 sm:h-11" priority />
+            <span className="hidden h-9 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
+            <div className="hidden min-w-0 sm:block">
+              <h1 className="truncate text-base font-bold tracking-tight text-primary sm:text-lg">
+                {user?.full_name || t("app.title")}
+              </h1>
+              <p className="truncate text-xs text-muted-foreground">
+                {user?.full_name ? t("nav.salesRep") : "Sales Rep"}
               </p>
             </div>
           </div>
@@ -145,7 +146,7 @@ export function SalesRepDashboard() {
                 onClick={() => setActiveTab(id as SalesRepTab)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
                   activeTab === id
-                    ? "border-primary text-primary bg-primary/5"
+                    ? "border-accent bg-accent/10 text-accent-strong"
                     : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
                 }`}
               >

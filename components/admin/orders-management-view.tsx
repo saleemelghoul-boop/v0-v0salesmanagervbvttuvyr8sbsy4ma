@@ -414,7 +414,7 @@ export function OrdersManagementView() {
               <Button
                 size="sm"
                 onClick={() => handleMarkAsPrinted(order)}
-                className="flex-1 min-w-[100px] bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl"
+                className="flex-1 min-w-[100px] bg-[#292E81] hover:bg-[#292E81]/90 text-white rounded-xl"
                 disabled={actionInProgress === order.id}
               >
                 {actionInProgress === order.id ? (
@@ -518,7 +518,7 @@ export function OrdersManagementView() {
           <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-slate-500">معلقة</p>
-              <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric mt-0.5">{pendingCount}</p>
+              <p className="text-xl font-bold text-[#292E81] dark:text-sky-300 numeric mt-0.5">{pendingCount}</p>
             </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70">
               <Clock className="h-4 w-4" />
@@ -527,7 +527,7 @@ export function OrdersManagementView() {
           <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-slate-500">مطبوعة</p>
-              <p className="text-xl font-bold text-[#1E2785] dark:text-sky-300 numeric mt-0.5">{printedCount}</p>
+              <p className="text-xl font-bold text-[#292E81] dark:text-sky-300 numeric mt-0.5">{printedCount}</p>
             </div>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70">
               <Printer className="h-4 w-4" />
@@ -535,10 +535,10 @@ export function OrdersManagementView() {
           </div>
         </div>
 
-        <TabsList className="grid w-full grid-cols-2 h-auto p-1 bg-slate-100/90 dark:bg-muted rounded-2xl border border-slate-200/80">
+        <TabsList className="grid w-full grid-cols-2 h-auto p-1 bg-muted/70 rounded-2xl border border-border">
           <TabsTrigger
             value="pending"
-            className="rounded-xl py-2.5 data-[state=active]:bg-white data-[state=active]:text-[#1E2785] data-[state=active]:shadow-sm font-semibold transition-all"
+            className="rounded-xl py-2.5 data-[state=active]:bg-card data-[state=active]:text-accent-strong dark:data-[state=active]:bg-accent/15 dark:data-[state=active]:text-accent-strong data-[state=active]:shadow-sm font-semibold transition-all"
           >
             <Clock className="ml-2 h-4 w-4 text-amber-600" />
             معلقة
@@ -548,7 +548,7 @@ export function OrdersManagementView() {
           </TabsTrigger>
           <TabsTrigger
             value="printed"
-            className="rounded-xl py-2.5 data-[state=active]:bg-white data-[state=active]:text-[#1E2785] data-[state=active]:shadow-sm font-semibold transition-all"
+            className="rounded-xl py-2.5 data-[state=active]:bg-card data-[state=active]:text-accent-strong dark:data-[state=active]:bg-accent/15 dark:data-[state=active]:text-accent-strong data-[state=active]:shadow-sm font-semibold transition-all"
           >
             <Printer className="ml-2 h-4 w-4 text-emerald-600" />
             مطبوعة
@@ -573,11 +573,11 @@ export function OrdersManagementView() {
                 <Card className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl shadow-sm">
                   <CardContent className="p-3.5">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00AEEF]/10 border border-[#00AEEF]/20">
-                        <Bell className="h-4 w-4 text-[#00AEEF]" />
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00B0F0]/10 border border-[#00B0F0]/20">
+                        <Bell className="h-4 w-4 text-[#00B0F0]" />
                       </div>
                       <div className="flex-1">
-                        <h3 className="font-semibold text-[#1E2785] dark:text-sky-300 text-sm">طلبيات بانتظار الطباعة</h3>
+                        <h3 className="font-semibold text-[#292E81] dark:text-sky-300 text-sm">طلبيات بانتظار الطباعة</h3>
                         <p className="text-xs text-slate-600 dark:text-slate-400 numeric">
                           لديك {pendingOrders.length} طلبية جديدة
                         </p>
@@ -786,7 +786,7 @@ export function OrdersManagementView() {
                       handleMarkAsPrinted(selectedOrder)
                       setSelectedOrder(null)
                     }}
-                    className="flex-1 bg-[#1E2785] hover:bg-[#1E2785]/90 text-white rounded-xl"
+                    className="flex-1 bg-[#292E81] hover:bg-[#292E81]/90 text-white rounded-xl"
                     disabled={actionInProgress === selectedOrder.id}
                   >
                     <CheckCircle2 className="ml-2 h-4 w-4" />
