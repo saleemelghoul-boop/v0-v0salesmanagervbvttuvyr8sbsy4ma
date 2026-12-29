@@ -190,6 +190,56 @@ const MANIFEST = [
     source: "https://foramen.es/wp-content/uploads/2023/08/CepBamboo_S.jpg",
     page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/bamboo-charcoal/",
   },
+  // Charcoal
+  {
+    code: "349",
+    name: "Charcoal Dental Cream 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2025/09/349_CD_Charcoal.webp",
+    page: "https://foramen.es/es/productos/dentifricos/dentifrico-charcoal/",
+  },
+  {
+    code: "353",
+    name: "Charcoal 2 in 1 100 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-12.png",
+    page: "https://foramen.es/es/productos/dentifricos/2en1-charcoal/",
+  },
+  {
+    code: "601",
+    name: "Charcoal Filaments T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/charcoal_2.png",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/foramen-charcoal/",
+  },
+  {
+    code: "125",
+    name: "Bamboo Charcoal Natural T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Blister_CH.jpg",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/bamboo-charcoal/",
+  },
+  // Herbal
+  {
+    code: "319",
+    name: "Herbal Aloe Dental Cream 75 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/1-3.png",
+    page: "https://foramen.es/es/productos/dentifricos/crema-dental-herbal-aloe/",
+  },
+  {
+    code: "009",
+    name: "Herbal Aloe M.W. 500 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-16.png",
+    page: "https://foramen.es/es/productos/enjuagues/enjuague-bucal-herbal-aloe/",
+  },
+  {
+    code: "325",
+    name: "Herbal Aloe 2 in 1 100 ml",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-11.png",
+    page: "https://foramen.es/es/productos/dentifricos/2en1-herbal-aloe/",
+  },
+  {
+    code: "569-591",
+    name: "Dual Flex Tip (Soft, Medium) T.B.",
+    source: "https://foramen.es/wp-content/uploads/2023/08/Diseno-sin-titulo-26.png",
+    page: "https://foramen.es/es/productos/cepillos/cepillos-de-adulto/foramen-dual-flexi-tip/",
+  },
 ]
 
 const args = process.argv.slice(2)
