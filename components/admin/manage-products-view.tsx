@@ -23,6 +23,7 @@ import {
   List,
   BookOpen,
   Loader2,
+  Images,
 } from "lucide-react"
 import {
   buildOrderImagePath,
@@ -33,6 +34,7 @@ import {
   uploadOrderImage,
 } from "@/lib/order-image-upload"
 import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
+import { DraftHighlightSettingsDialog } from "@/components/admin/draft-highlight-settings"
 import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
 import { ProductDialog } from "@/components/admin/product-dialog"
 import { DraftGroupVisual } from "@/components/sales-rep/draft-reference-picker"
@@ -44,6 +46,7 @@ export function ManageProductsView() {
   const [isGroupDialogOpen, setIsGroupDialogOpen] = useState(false)
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false)
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
+  const [isHighlightsDialogOpen, setIsHighlightsDialogOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<ProductGroup | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
@@ -248,10 +251,16 @@ export function ManageProductsView() {
             <p className="text-sm text-muted-foreground">المجموعات والأصناف</p>
           </div>
         </div>
-        <Button size="sm" onClick={() => setIsImportDialogOpen(true)}>
-          <FileUp className="h-4 w-4" />
-          استيراد من PDF
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setIsHighlightsDialogOpen(true)}>
+            <Images className="h-4 w-4" />
+            بطاقات الدرافت
+          </Button>
+          <Button size="sm" onClick={() => setIsImportDialogOpen(true)}>
+            <FileUp className="h-4 w-4" />
+            استيراد من PDF
+          </Button>
+        </div>
       </div>
 
       <Tabs defaultValue="groups" className="w-full">
@@ -555,6 +564,8 @@ export function ManageProductsView() {
         products={products}
         onImported={loadData}
       />
+
+      <DraftHighlightSettingsDialog open={isHighlightsDialogOpen} onOpenChange={setIsHighlightsDialogOpen} />
     </div>
   )
 }
