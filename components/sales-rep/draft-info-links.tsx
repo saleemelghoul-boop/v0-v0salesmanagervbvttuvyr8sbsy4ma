@@ -209,30 +209,41 @@ export function DraftInfoLinks({ className }: { className?: string }) {
   if (!showDoctors && !showCompany && !facebookUrl) return null
 
   const iconButtonClass =
-    "flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card shadow-sm transition hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 active:scale-95"
+    "flex h-14 w-14 items-center justify-center rounded-full border-2 border-border bg-card shadow-md transition group-hover:border-primary/50 group-hover:bg-secondary group-active:scale-95"
+  const linkItemClass =
+    "group flex w-[78px] flex-col items-center gap-1.5 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+  const iconClass = "h-7 w-7"
+  const labelClass = "text-center text-[11px] font-extrabold leading-tight text-primary"
 
   return (
-    <section className={cn("flex items-center justify-end gap-2", className)} aria-label={t("draftInfo.quickLinks")}>
+    <section
+      className={cn("flex items-start justify-end gap-1 sm:gap-3", className)}
+      aria-label={t("draftInfo.quickLinks")}
+    >
       {showDoctors && (
         <button
           type="button"
           onClick={() => setOpenPanel("doctors")}
-          aria-label={t("draftInfo.doctorsLabel")}
           title={t("draftInfo.doctorsLabel")}
-          className={cn(iconButtonClass, "text-primary")}
+          className={linkItemClass}
         >
-          <Stethoscope className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden="true" />
+          <span className={cn(iconButtonClass, "text-primary")}>
+            <Stethoscope className={iconClass} strokeWidth={2.25} aria-hidden="true" />
+          </span>
+          <span className={labelClass}>{t("draftInfo.teamShort")}</span>
         </button>
       )}
       {showCompany && (
         <button
           type="button"
           onClick={() => setOpenPanel("company")}
-          aria-label={t("draftInfo.companyLabel")}
           title={t("draftInfo.companyLabel")}
-          className={cn(iconButtonClass, "text-primary")}
+          className={linkItemClass}
         >
-          <Building2 className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden="true" />
+          <span className={cn(iconButtonClass, "text-primary")}>
+            <Building2 className={iconClass} strokeWidth={2.25} aria-hidden="true" />
+          </span>
+          <span className={labelClass}>{t("draftInfo.aboutShort")}</span>
         </button>
       )}
       {facebookUrl && (
@@ -242,9 +253,11 @@ export function DraftInfoLinks({ className }: { className?: string }) {
           rel="noopener noreferrer"
           aria-label={t("draftInfo.facebookLabel")}
           title={t("draftInfo.facebookLabel")}
-          className={cn(iconButtonClass, "text-brand-facebook")}
+          className={cn(linkItemClass, "w-14")}
         >
-          <Facebook className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden="true" />
+          <span className={cn(iconButtonClass, "text-brand-facebook")}>
+            <Facebook className={iconClass} strokeWidth={2.25} aria-hidden="true" />
+          </span>
         </a>
       )}
 

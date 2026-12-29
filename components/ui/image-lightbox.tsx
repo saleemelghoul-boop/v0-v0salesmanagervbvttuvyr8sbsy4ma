@@ -75,15 +75,17 @@ export function ImageLightbox({ isOpen, imageUrl, onClose, alt = "صورة" }: I
       }
     }
 
-    if (isOpen) {
-      // Use capture phase (true) to intercept events before Dialog sees them
-      window.addEventListener("keydown", handleKeyDown, true)
-      document.body.style.overflow = "hidden"
-    }
+    if (!isOpen) return
+
+    // Use capture phase (true) to intercept events before Dialog sees them
+    window.addEventListener("keydown", handleKeyDown, true)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown, true)
-      document.body.style.overflow = ""
+      // Keep any lock owned by an overlay underneath (e.g. a dialog) instead of clearing it.
+      document.body.style.overflow = previousOverflow
     }
   }, [isOpen])
 
