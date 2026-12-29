@@ -117,6 +117,49 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand-navy: #292E81;
+  --color-brand-sky: #00B0F0;
+}
+
+/* Full-screen draft picker: pure white in light mode, deep navy in dark mode */
+.draft-picker-surface {
+  --background: #FFFFFF;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #292E81;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EEF1FA;
+  --secondary-foreground: #292E81;
+  --muted: #F4F7FB;
+  --muted-foreground: #5B6B82;
+  --accent: #00B0F0;
+  --accent-foreground: #FFFFFF;
+  --border: #E6ECF5;
+  --input: #F8FAFD;
+  --ring: #00B0F0;
+}
+
+.dark .draft-picker-surface {
+  --background: #0B1120;
+  --foreground: #F8FAFC;
+  --card: #111827;
+  --card-foreground: #F8FAFC;
+  --popover: #111827;
+  --popover-foreground: #F8FAFC;
+  --primary: #A7ADF7;
+  --primary-foreground: #0B1120;
+  --secondary: #18213A;
+  --secondary-foreground: #E2E8F0;
+  --muted: #16203A;
+  --muted-foreground: #94A3B8;
+  --accent: #00B0F0;
+  --accent-foreground: #0B1120;
+  --border: #1E293B;
+  --input: #131C30;
+  --ring: #00B0F0;
 }
 
 @layer base {
