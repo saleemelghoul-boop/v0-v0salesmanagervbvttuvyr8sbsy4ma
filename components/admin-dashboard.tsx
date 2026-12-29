@@ -38,6 +38,7 @@ import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { useLanguage } from "@/lib/language-context"
+import { useTabHistory } from "@/lib/history-navigation"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,6 +60,19 @@ type AdminTab =
   | "centers"
   | "management"
 
+const ADMIN_TABS: AdminTab[] = [
+  "orders",
+  "products",
+  "broadcast",
+  "targets",
+  "bank_transfers",
+  "stats",
+  "reps",
+  "admins",
+  "centers",
+  "advances",
+]
+
 function BrandedFooter() {
   return (
     <footer className="hidden md:block py-4 text-center text-xs text-muted-foreground border-t border-border bg-card/50">
@@ -69,11 +83,21 @@ function BrandedFooter() {
 
 export function AdminDashboard() {
   const { user, logout, checkUserStatus } = useAuth()
-  const [activeTab, setActiveTab] = useState<AdminTab>("orders")
+  const [activeTab, setActiveTabState] = useState<AdminTab>("orders")
   const { theme, setTheme } = useTheme()
   const { t, language } = useLanguage()
 
   const hasFullPermission = user?.role === "admin" && (user?.admin_permission === "full" || !user?.admin_permission)
+  const allowedTabs = hasFullPermission ? ADMIN_TABS : (["orders"] as AdminTab[])
+  const { navigateToTab } = useTabHistory<AdminTab>({
+    variant: "admin",
+    scope: user?.id ?? null,
+    tabs: allowedTabs,
+    rootTab: "orders",
+    activeTab,
+    setActiveTab: setActiveTabState,
+    exitHint: t("nav.exitHint"),
+  })
 
   const isManagementTab = ["stats", "reps", "admins", "centers"].includes(activeTab)
 
@@ -134,7 +158,7 @@ export function AdminDashboard() {
       <div className="border-b border-border bg-card/50 hidden md:block">
         <div className="flex overflow-x-auto max-w-7xl mx-auto">
           <button
-            onClick={() => setActiveTab("orders")}
+            onClick={() => navigateToTab("orders")}
             className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
               activeTab === "orders"
                 ? "border-accent bg-accent/10 text-accent-strong"
@@ -147,7 +171,7 @@ export function AdminDashboard() {
           {hasFullPermission && (
             <>
               <button
-                onClick={() => setActiveTab("products")}
+                onClick={() => navigateToTab("products")}
                 aria-current={activeTab === "products" ? "page" : undefined}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "products"
@@ -167,7 +191,7 @@ export function AdminDashboard() {
                 <span className="hidden sm:inline">{t("admin.draft")}</span>
               </button>
               <button
-                onClick={() => setActiveTab("broadcast")}
+                onClick={() => navigateToTab("broadcast")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "broadcast"
                     ? "border-accent bg-accent/10 text-accent-strong"
@@ -178,7 +202,7 @@ export function AdminDashboard() {
                 <span className="hidden sm:inline">{t("admin.messages")}</span>
               </button>
               <button
-                onClick={() => setActiveTab("targets")}
+                onClick={() => navigateToTab("targets")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "targets"
                     ? "border-accent bg-accent/10 text-accent-strong"
@@ -189,7 +213,7 @@ export function AdminDashboard() {
                 <span className="hidden sm:inline">{t("admin.targets")}</span>
               </button>
               <button
-                onClick={() => setActiveTab("bank_transfers")}
+                onClick={() => navigateToTab("bank_transfers")}
                 className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
                   activeTab === "bank_transfers"
                     ? "border-accent bg-accent/10 text-accent-strong"
@@ -216,7 +240,7 @@ export function AdminDashboard() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="w-48">
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("stats")}
+                    onClick={() => navigateToTab("stats")}
                     className={activeTab === "stats" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <BarChart className="h-4 w-4 mr-2" strokeWidth={1.5} />
@@ -224,21 +248,21 @@ export function AdminDashboard() {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("reps")}
+                    onClick={() => navigateToTab("reps")}
                     className={activeTab === "reps" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Users className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.reps")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("admins")}
+                    onClick={() => navigateToTab("admins")}
                     className={activeTab === "admins" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Shield className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     {t("admin.admins")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("centers")}
+                    onClick={() => navigateToTab("centers")}
                     className={activeTab === "centers" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Building2 className="h-4 w-4 mr-2" strokeWidth={1.5} />
@@ -246,14 +270,14 @@ export function AdminDashboard() {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("advances")}
+                    onClick={() => navigateToTab("advances")}
                     className={activeTab === "advances" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <Wallet className="h-4 w-4 mr-2" strokeWidth={1.5} />
                     السلف
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => setActiveTab("bank_transfers")}
+                    onClick={() => navigateToTab("bank_transfers")}
                     className={activeTab === "bank_transfers" ? "bg-accent/10 text-accent-strong" : ""}
                   >
                     <CreditCard className="h-4 w-4 mr-2" strokeWidth={1.5} />
@@ -283,7 +307,7 @@ export function AdminDashboard() {
 
       <BottomNav
         activeTab={activeTab}
-        onTabChange={(tab) => setActiveTab(tab as AdminTab)}
+        onTabChange={(tab) => navigateToTab(tab as AdminTab)}
         variant="admin"
         hasFullPermission={hasFullPermission}
       />

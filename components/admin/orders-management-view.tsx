@@ -29,6 +29,7 @@ import { toast } from "sonner"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
+import { useHistoryOverlay } from "@/lib/history-navigation"
 import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
 import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-image-upload"
 
@@ -86,6 +87,9 @@ export function OrdersManagementView() {
   const [pendingPage, setPendingPage] = useState(1)
   const [printedPage, setPrintedPage] = useState(1)
   const [selectedRepId, setSelectedRepId] = useState<string>("all")
+
+  useHistoryOverlay(selectedOrder !== null, () => setSelectedOrder(null), "admin-order-details")
+  useHistoryOverlay(fullScreenImage !== null, () => setFullScreenImage(null), "admin-order-image")
 
   // Fetch pending orders with server-side pagination
   const pendingKey = useMemo(() => 

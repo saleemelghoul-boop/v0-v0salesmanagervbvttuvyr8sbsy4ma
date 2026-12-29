@@ -22,6 +22,7 @@ import { db, type Product, type ProductGroup } from "@/lib/database"
 import { getForamenGroupImage } from "@/lib/foramen-group-images"
 import { getForamenItemImage } from "@/lib/foramen-item-images"
 import { useLanguage } from "@/lib/language-context"
+import { useHistoryOverlay } from "@/lib/history-navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { QuantityInput, QuantityStepper } from "@/components/sales-rep/quantity-stepper"
@@ -544,6 +545,9 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
   const rootRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef(handleOpenChange)
   closeRef.current = handleOpenChange
+
+  useHistoryOverlay(open, () => closeRef.current(false), "draft-picker")
+  useHistoryOverlay(open && activeGroupId !== null, () => setActiveGroupId(null), "draft-picker-group")
 
   useEffect(() => {
     if (!open) return

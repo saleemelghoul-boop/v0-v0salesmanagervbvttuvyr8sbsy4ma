@@ -12,6 +12,7 @@ import { ShoppingCart, Calendar, DollarSign, Edit, Send, Trash2, RefreshCw, Imag
 import { Checkbox } from "@/components/ui/checkbox"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
+import { useHistoryOverlay } from "@/lib/history-navigation"
 import { useToast } from "@/hooks/use-toast"
 import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
 import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-image-upload"
@@ -153,6 +154,9 @@ export function MyOrdersView() {
   const [selectedOrders, setSelectedOrders] = useState<Set<string>>(new Set())
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
+
+  useHistoryOverlay(selectedOrder !== null, () => setSelectedOrder(null), "my-order-details")
+  useHistoryOverlay(fullScreenImage !== null, () => setFullScreenImage(null), "my-order-image")
 
   // Use SWR with server-side pagination
   const cacheKey = useMemo(() => 

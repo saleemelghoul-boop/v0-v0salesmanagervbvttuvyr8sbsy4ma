@@ -12,6 +12,7 @@ import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
 import { BottomNav } from "@/components/bottom-nav"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
+import { useTabHistory } from "@/lib/history-navigation"
 
 // Lazy load heavy components
 const ManageCustomersView = lazyWithRetry(() => import("@/components/sales-rep/manage-customers-view").then(mod => ({ default: mod.ManageCustomersView })))
@@ -33,6 +34,8 @@ function LoadingSkeleton() {
 
 type SalesRepTab = "orders" | "create-order" | "customers" | "notifications" | "bank-transfers"
 
+const SALES_REP_TABS: SalesRepTab[] = ["create-order", "orders", "customers", "bank-transfers", "notifications"]
+
 function BrandedFooter() {
   return (
     <footer className="hidden md:block py-4 text-center text-xs text-muted-foreground border-t border-border bg-card/50">
@@ -44,9 +47,18 @@ function BrandedFooter() {
 export function SalesRepDashboard() {
   const { user, logout, checkUserStatus } = useAuth()
   const { t } = useLanguage()
-  const [activeTab, setActiveTab] = useState<SalesRepTab>("create-order")
+  const [activeTab, setActiveTabState] = useState<SalesRepTab>("create-order")
   const { unreadCount, unreadMessages } = useNotifications(user?.id || "")
   const { theme, setTheme } = useTheme()
+  const { navigateToTab } = useTabHistory<SalesRepTab>({
+    variant: "sales-rep",
+    scope: user?.id ?? null,
+    tabs: SALES_REP_TABS,
+    rootTab: "create-order",
+    activeTab,
+    setActiveTab: setActiveTabState,
+    exitHint: t("nav.exitHint"),
+  })
 
   // Check user status periodically - removed from dependency array to prevent infinite loops
   useEffect(() => {
@@ -71,7 +83,7 @@ export function SalesRepDashboard() {
 
   useEffect(() => {
     const handleCreateOrderForCustomer = (event: Event) => {
-      setActiveTab("create-order")
+      navigateToTab("create-order")
       const customEvent = event as CustomEvent
       if (customEvent.detail) {
         sessionStorage.setItem("selectedCustomerId", customEvent.detail.id)
@@ -85,7 +97,7 @@ export function SalesRepDashboard() {
 
     window.addEventListener("createOrderForCustomer", handleCreateOrderForCustomer)
     return () => window.removeEventListener("createOrderForCustomer", handleCreateOrderForCustomer)
-  }, [])
+  }, [navigateToTab])
 
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0">
@@ -143,7 +155,7 @@ export function SalesRepDashboard() {
             ].map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
-                onClick={() => setActiveTab(id as SalesRepTab)}
+                onClick={() => navigateToTab(id as SalesRepTab)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
                   activeTab === id
                     ? "border-accent bg-accent/10 text-accent-strong"
@@ -173,7 +185,7 @@ export function SalesRepDashboard() {
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => setActiveTab(id as SalesRepTab)}
+              onClick={() => navigateToTab(id as SalesRepTab)}
               className={`flex flex-col items-center gap-1 px-3 py-2 text-xs font-semibold border-b-2 transition-all whitespace-nowrap ${
                 activeTab === id
                   ? "border-primary text-primary bg-primary/5"
@@ -236,7 +248,7 @@ export function SalesRepDashboard() {
 
       <BottomNav
         activeTab={activeTab}
-        onTabChange={(tab) => setActiveTab(tab as SalesRepTab)}
+        onTabChange={(tab) => navigateToTab(tab as SalesRepTab)}
         variant="sales-rep"
         unreadNotifications={unreadCount}
         unreadMessages={unreadMessages}
