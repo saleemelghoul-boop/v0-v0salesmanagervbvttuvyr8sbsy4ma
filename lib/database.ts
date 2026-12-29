@@ -416,6 +416,179 @@ class Database {
     return true
   }
 
+  async updateDentalCenter(
+    centerId: string,
+    input: {
+      centerName: string
+      doctorName: string
+      phone: string
+      location?: string
+      address: string
+    },
+  ): Promise<User> {
+    const centerName = input.centerName.trim()
+    const doctorName = input.doctorName.trim()
+    const address = input.address.trim()
+    const location = (input.location || "").trim()
+    const digits = normalizePhone(input.phone)
+
+    if (!centerName || !doctorName || !address) {
+      throw new Error("الرجاء إكمال جميع الحقول المطلوبة")
+    }
+    if (!isValidPhoneDigits(digits)) {
+      throw new Error("الرجاء إدخال رقم هاتف صحيح")
+    }
+
+    const { data: existing, error: existingError } = await supabase
+      .from("users")
+      .select("id")
+      .or(`username.eq.${digits},phone.eq.${digits}`)
+      .neq("id", centerId)
+      .limit(1)
+
+    if (existingError) {
+      console.error("[v0] Error checking dental center phone:", existingError)
+      throw new Error("تعذر تحديث بيانات المركز")
+    }
+    if (existing && existing.length > 0) {
+      throw new Error("رقم الهاتف مسجل مسبقاً")
+    }
+
+    const { data, error } = await supabase
+      .from("users")
+      .update({
+        full_name: centerName,
+        username: digits,
+        phone: digits,
+        email: serializeCenterProfile({ doctorName, location, address }),
+      })
+      .eq("id", centerId)
+      .eq("role", "sales_rep")
+      .like("email", `${CENTER_PROFILE_EMAIL_PREFIX}%`)
+      .select("id, username, full_name, role, is_active, phone, email, created_at")
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error updating dental center:", error)
+      if ((error as any).code === "23505") {
+        throw new Error("رقم الهاتف مسجل مسبقاً")
+      }
+      throw new Error("تعذر تحديث بيانات المركز")
+    }
+    if (!data) {
+      throw new Error("تعذر العثور على حساب المركز")
+    }
+
+    const { error: customerError } = await supabase
+      .from("customers")
+      .update({ name: centerName, phone: digits, address })
+      .eq("sales_rep_id", centerId)
+    if (customerError) {
+      console.error("[v0] Error syncing dental center customer stub:", customerError)
+    }
+
+    return data as User
+  }
+
+  async resetDentalCenterPassword(centerId: string, newPassword: string): Promise<void> {
+    const password = newPassword.trim()
+    if (password.length < 6) {
+      throw new Error("كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+    }
+
+    const hashedPassword = await hashPassword(password)
+    const { data, error } = await supabase
+      .from("users")
+      .update({ password: hashedPassword })
+      .eq("id", centerId)
+      .eq("role", "sales_rep")
+      .like("email", `${CENTER_PROFILE_EMAIL_PREFIX}%`)
+      .select("id")
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error resetting dental center password:", error)
+      throw new Error("تعذر إعادة تعيين كلمة المرور")
+    }
+    if (!data) {
+      throw new Error("تعذر العثور على حساب المركز")
+    }
+  }
+
+  async getDentalCenterOrderIds(centerId: string): Promise<string[]> {
+    const { data, error } = await supabase.from("orders").select("id").eq("sales_rep_id", centerId)
+
+    if (error) {
+      console.error("[v0] Error fetching dental center orders:", error)
+      throw new Error("تعذر قراءة طلبيات المركز")
+    }
+    return (data || []).map((row: { id: string }) => row.id)
+  }
+
+  async deleteDentalCenter(centerId: string): Promise<{ deletedOrders: number }> {
+    const { data: center, error: centerError } = await supabase
+      .from("users")
+      .select("id")
+      .eq("id", centerId)
+      .eq("role", "sales_rep")
+      .like("email", `${CENTER_PROFILE_EMAIL_PREFIX}%`)
+      .maybeSingle()
+
+    if (centerError) {
+      console.error("[v0] Error verifying dental center before delete:", centerError)
+      throw new Error("تعذر حذف المركز نهائياً")
+    }
+    if (!center) {
+      throw new Error("تعذر العثور على حساب المركز")
+    }
+
+    const orderIds = await this.getDentalCenterOrderIds(centerId)
+
+    // Orders keep a foreign key to the center account, so they must go first.
+    if (orderIds.length > 0) {
+      const { error: itemsError } = await supabase.from("order_items").delete().in("order_id", orderIds)
+      if (itemsError) {
+        console.error("[v0] Error deleting dental center order items:", itemsError)
+      }
+
+      const { error: ordersError } = await supabase.from("orders").delete().in("id", orderIds)
+      if (ordersError) {
+        console.error("[v0] Error deleting dental center orders:", ordersError)
+        throw new Error("تعذر حذف طلبيات المركز المرتبطة")
+      }
+    }
+
+    const { error: notificationError } = await supabase.from("notifications").delete().eq("user_id", centerId)
+    if (notificationError) {
+      console.error("[v0] Error deleting dental center notifications:", notificationError)
+    }
+
+    const { error: customerError } = await supabase.from("customers").delete().eq("sales_rep_id", centerId)
+    if (customerError) {
+      console.error("[v0] Error deleting dental center customer stub:", customerError)
+      throw new Error("تعذر حذف بيانات المركز المرتبطة")
+    }
+
+    const { data: deleted, error: deleteError } = await supabase
+      .from("users")
+      .delete()
+      .eq("id", centerId)
+      .eq("role", "sales_rep")
+      .like("email", `${CENTER_PROFILE_EMAIL_PREFIX}%`)
+      .select("id")
+      .maybeSingle()
+
+    if (deleteError) {
+      console.error("[v0] Error permanently deleting dental center:", deleteError)
+      throw new Error("تعذر حذف المركز نهائياً")
+    }
+    if (!deleted) {
+      throw new Error("تعذر العثور على حساب المركز")
+    }
+
+    return { deletedOrders: orderIds.length }
+  }
+
   async getActiveAdminIds(): Promise<string[]> {
     const { data, error } = await supabase
       .from("users")

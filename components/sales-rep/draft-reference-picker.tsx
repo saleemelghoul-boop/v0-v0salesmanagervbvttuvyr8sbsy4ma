@@ -151,7 +151,17 @@ export function formatDraftReferenceLine(
 
 type DraftVisualSize = "grid" | "list" | "sm"
 
-function DraftVisual({ candidates, size }: { candidates: string[]; size: DraftVisualSize }) {
+function DraftVisual({
+  candidates,
+  size,
+  frameClassName,
+  imageClassName,
+}: {
+  candidates: string[]
+  size: DraftVisualSize
+  frameClassName?: string
+  imageClassName?: string
+}) {
   const [failedUrls, setFailedUrls] = useState<string[]>([])
   const imageUrl = candidates.find((url) => !failedUrls.includes(url))
 
@@ -164,6 +174,7 @@ function DraftVisual({ candidates, size }: { candidates: string[]; size: DraftVi
           : size === "list"
             ? "h-[72px] w-[72px] rounded-2xl"
             : "h-10 w-10 rounded-xl",
+        frameClassName,
       )}
     >
       {imageUrl ? (
@@ -176,7 +187,7 @@ function DraftVisual({ candidates, size }: { candidates: string[]; size: DraftVi
           onError={() =>
             setFailedUrls((previous) => (previous.includes(imageUrl) ? previous : [...previous, imageUrl]))
           }
-          className={cn("h-full w-full object-contain", size === "grid" ? "p-2" : "p-1")}
+          className={cn("h-full w-full object-contain", size === "grid" ? "p-2" : "p-1", imageClassName)}
         />
       ) : (
         <Package
@@ -196,10 +207,14 @@ export function DraftProductVisual({
   product,
   groupName,
   size,
+  frameClassName,
+  imageClassName,
 }: {
   product: Product
   groupName?: string | null
   size: "grid" | "list"
+  frameClassName?: string
+  imageClassName?: string
 }) {
   const candidates = useMemo(
     () =>
@@ -211,17 +226,28 @@ export function DraftProductVisual({
     [product.image_url, product.code, groupName],
   )
 
-  return <DraftVisual candidates={candidates} size={size} />
+  return (
+    <DraftVisual
+      candidates={candidates}
+      size={size}
+      frameClassName={frameClassName}
+      imageClassName={imageClassName}
+    />
+  )
 }
 
 export function DraftGroupVisual({
   groupName,
   imageUrl,
   size = "grid",
+  frameClassName,
+  imageClassName,
 }: {
   groupName?: string | null
   imageUrl?: string | null
   size?: DraftVisualSize
+  frameClassName?: string
+  imageClassName?: string
 }) {
   const candidates = useMemo(
     () =>
@@ -231,7 +257,14 @@ export function DraftGroupVisual({
     [imageUrl, groupName],
   )
 
-  return <DraftVisual candidates={candidates} size={size} />
+  return (
+    <DraftVisual
+      candidates={candidates}
+      size={size}
+      frameClassName={frameClassName}
+      imageClassName={imageClassName}
+    />
+  )
 }
 
 function GridQuantityControl({
