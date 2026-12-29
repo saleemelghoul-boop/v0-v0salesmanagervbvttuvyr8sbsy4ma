@@ -153,6 +153,129 @@ export async function deleteOrderImageByUrl(url: string | null | undefined): Pro
   }
 }
 
+type OrderImageRecord = { id?: string | null; images?: Array<string | null> | null }
+
+// Accepts either a stored storage URL (public/sign/authenticated) or a raw
+// bucket path such as "orders/123/order-abc/image.jpg". External URLs and
+// legacy data: URLs return null so they are never treated as bucket objects.
+function normalizeOrderImagePath(value: string | null | undefined): string | null {
+  if (!value) return null
+  const raw = value.trim()
+  if (!raw) return null
+
+  const fromUrl = getObjectPathFromUrl(raw)
+  if (fromUrl) return fromUrl
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return null
+
+  const withoutQuery = raw.split("?")[0].split("#")[0].replace(/^\/+/, "")
+  if (!withoutQuery) return null
+
+  try {
+    return decodeURIComponent(withoutQuery)
+  } catch {
+    return withoutQuery
+  }
+}
+
+async function collectReferencedOrderImagePaths(ignoredOrderIds: Set<string>): Promise<Set<string> | null> {
+  const { data, error } = await supabase.from("orders").select("id, images")
+  if (error) {
+    console.warn("[v0] Could not verify order image references:", error)
+    return null
+  }
+
+  const referenced = new Set<string>()
+  for (const row of (data ?? []) as OrderImageRecord[]) {
+    if (row.id && ignoredOrderIds.has(row.id)) continue
+    for (const image of row.images ?? []) {
+      const path = normalizeOrderImagePath(image)
+      if (path) referenced.add(path)
+    }
+  }
+  return referenced
+}
+
+async function collectCatalogImagePaths(): Promise<Set<string>> {
+  const referenced = new Set<string>()
+  const sources: Array<{ table: string; column: string }> = [
+    { table: "products", column: "image_url" },
+    { table: "product_groups", column: "image" },
+  ]
+
+  for (const source of sources) {
+    try {
+      const { data, error } = await supabase.from(source.table).select(source.column)
+      if (error) continue
+      for (const row of (data ?? []) as unknown as Array<Record<string, unknown>>) {
+        const value = row[source.column]
+        if (typeof value !== "string") continue
+        const path = normalizeOrderImagePath(value)
+        if (path) referenced.add(path)
+      }
+    } catch {
+      // Catalog tables are optional in older deployments; order checks still apply.
+    }
+  }
+
+  return referenced
+}
+
+export async function getOrderImagesForOrders(orderIds: Array<string | null | undefined>): Promise<string[]> {
+  const ids = Array.from(new Set(orderIds.filter((id): id is string => Boolean(id))))
+  if (ids.length === 0) return []
+
+  try {
+    const { data, error } = await supabase.from("orders").select("id, images").in("id", ids)
+    if (error) {
+      console.warn("[v0] Could not load order images for cleanup:", error)
+      return []
+    }
+
+    return ((data ?? []) as OrderImageRecord[]).flatMap((row) =>
+      (row.images ?? []).filter((image): image is string => typeof image === "string" && image.length > 0),
+    )
+  } catch (error) {
+    console.warn("[v0] Could not load order images for cleanup:", error)
+    return []
+  }
+}
+
+/**
+ * Deletes objects from order-images only when no other order (and no catalog
+ * item) still references the same path. Orders whose images are external URLs,
+ * data: URLs, or missing simply produce no paths. Never throws, so deleting an
+ * old order can never fail because of storage cleanup.
+ */
+export async function deleteUnusedOrderImages(
+  images: Array<string | null | undefined>,
+  options: { ignoreOrderIds?: string[] } = {},
+): Promise<void> {
+  const paths = new Set<string>()
+  for (const image of images) {
+    const path = normalizeOrderImagePath(image)
+    if (path) paths.add(path)
+  }
+  if (paths.size === 0) return
+
+  const ignored = new Set(options.ignoreOrderIds ?? [])
+  const orderReferences = await collectReferencedOrderImagePaths(ignored)
+  if (!orderReferences) return
+
+  const catalogReferences = await collectCatalogImagePaths()
+  const removable = Array.from(paths).filter(
+    (path) => !orderReferences.has(path) && !catalogReferences.has(path),
+  )
+  if (removable.length === 0) return
+
+  try {
+    const { error } = await supabase.storage.from(ORDER_IMAGES_BUCKET).remove(removable)
+    if (error) throw error
+  } catch (error) {
+    console.warn("[v0] Failed to delete unused order images:", error)
+  }
+}
+
 /**
  * Compresses an image (max 1280px, JPEG) and uploads it directly to the shared
  * order-images bucket, overwriting the same path (upsert). Throws
