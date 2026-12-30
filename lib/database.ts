@@ -188,6 +188,11 @@ export interface Bank {
   created_at?: string
 }
 
+function formatTransferAmount(amount: number): string {
+  const value = Number.isFinite(amount) ? amount : 0
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ع`
+}
+
 /* =======================
    Database class
 ======================= */
@@ -897,6 +902,29 @@ class Database {
     )
   }
 
+  private async notifyActiveAdmins(
+    message: string,
+    type: Notification["type"],
+    relatedOrderId?: string,
+  ): Promise<void> {
+    try {
+      const adminIds = await this.getActiveAdminIds()
+      await Promise.all(
+        adminIds.map((adminId) =>
+          this.addNotification({
+            user_id: adminId,
+            message,
+            type,
+            is_read: false,
+            related_order_id: relatedOrderId ?? null,
+          }),
+        ),
+      )
+    } catch (error) {
+      console.error("[v0] Error notifying active admins:", error)
+    }
+  }
+
   /* ---------- Order source ---------- */
   private orderSourceColumnSupported: boolean | null = null
 
@@ -1281,6 +1309,7 @@ class Database {
     orderId: string,
     ownerId: string,
     updates: Pick<Partial<Order>, "text_order" | "notes" | "images">,
+    editorName?: string,
   ): Promise<Order | null> {
     // Dental center accounts keep their own draft-only editing path.
     const centerIds = await this.getDentalCenterAccountIds()
@@ -1320,7 +1349,17 @@ class Database {
       console.error("[v0] Error updating pending order:", error)
       throw error
     }
-    return (data as unknown as Order | null) ?? null
+
+    const updatedOrder = (data as unknown as Order | null) ?? null
+    if (updatedOrder) {
+      const repLabel = editorName?.trim()
+      await this.notifyActiveAdmins(
+        `تعديل طلبية: ${updatedOrder.customer_name || "عميل"} قبل الطباعة${repLabel ? ` — بواسطة ${repLabel}` : ""}`,
+        "system",
+        updatedOrder.id,
+      )
+    }
+    return updatedOrder
   }
 
   /* ---------- Order Items ---------- */
@@ -2023,10 +2062,42 @@ class Database {
         return null
       }
 
-      return data as BankTransfer
+      const created = data as BankTransfer
+      await this.notifyActiveAdmins(
+        `حوالة جديدة من ${created.sales_rep_name || transfer.sales_rep_name || "مندوب"} بمبلغ ${formatTransferAmount(created.amount)}`,
+        "system",
+      )
+      return created
     } catch (error) {
       console.error("[v0] Error adding bank transfer:", error)
       return null
+    }
+  }
+
+  async notifyTransferDecision(
+    transfer: Pick<BankTransfer, "id" | "sales_rep_id" | "customer_name" | "amount">,
+    status: "approved" | "rejected",
+    reason?: string,
+  ): Promise<void> {
+    if (!transfer.sales_rep_id) return
+
+    const amount = formatTransferAmount(transfer.amount)
+    const customer = transfer.customer_name ? ` (${transfer.customer_name})` : ""
+    const cleanReason = reason?.trim()
+    const message =
+      status === "approved"
+        ? `تم اعتماد حوالتك بمبلغ ${amount}${customer}`
+        : `تم رفض حوالتك بمبلغ ${amount}${customer}${cleanReason ? ` — السبب: ${cleanReason}` : ""}`
+
+    try {
+      await this.addNotification({
+        user_id: transfer.sales_rep_id,
+        message,
+        type: "system",
+        is_read: false,
+      })
+    } catch (error) {
+      console.error("[v0] Error notifying sales rep about transfer decision:", error)
     }
   }
 

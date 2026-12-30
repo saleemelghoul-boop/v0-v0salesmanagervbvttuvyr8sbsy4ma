@@ -12,6 +12,7 @@ import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
 import { BottomNav } from "@/components/bottom-nav"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
+import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
 import { useTabHistory } from "@/lib/history-navigation"
 
 // Lazy load heavy components
@@ -70,18 +71,6 @@ export function SalesRepDashboard() {
   }, [])
 
   useEffect(() => {
-    const requestPush = async () => {
-      if ("Notification" in window && Notification.permission === "default") {
-        const permission = await Notification.requestPermission()
-        if (permission === "granted") {
-          localStorage.setItem("pushEnabled", "true")
-        }
-      }
-    }
-    requestPush()
-  }, [])
-
-  useEffect(() => {
     const handleCreateOrderForCustomer = (event: Event) => {
       navigateToTab("create-order")
       const customEvent = event as CustomEvent
@@ -116,6 +105,7 @@ export function SalesRepDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <NotificationToggleButton />
             <LanguageSwitcher />
             <Button
               variant="ghost"
@@ -205,6 +195,7 @@ export function SalesRepDashboard() {
       </header>
 
       <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">
+        <NotificationActivationBanner />
         <BroadcastMessageDisplay userId={user?.id || ""} />
 
         {user?.id && (

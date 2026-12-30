@@ -519,6 +519,7 @@ export function MyOrdersView() {
               <RepOrderEditForm
                 order={selectedOrder}
                 ownerId={user!.id}
+                editorName={user?.full_name || user?.username}
                 onSaved={handleOrderSaved}
                 onCancel={() => setIsEditingOrder(false)}
                 onLocked={() => void handleEditLocked(selectedOrder.id)}

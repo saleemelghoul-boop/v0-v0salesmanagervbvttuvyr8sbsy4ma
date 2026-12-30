@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth-context"
 import { db, type Notification } from "@/lib/database"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Bell, CheckCircle2, Package, Trash2 } from "lucide-react"
+import { Bell, CheckCircle2, CreditCard, Package, PencilLine, Trash2, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const getTimeBasedGreeting = (): { ar: string; en: string } => {
@@ -52,6 +52,8 @@ export function NotificationsView() {
     loadNotifications()
     // Reduce polling frequency to 120 seconds to prevent overload
     const interval = setInterval(loadNotifications, 120000)
+    const handleRealtimeUpdate = () => void loadNotifications()
+    window.addEventListener("foramen:notifications-updated", handleRealtimeUpdate)
 
     const greetingInterval = setInterval(() => {
       setGreeting(getTimeBasedGreeting())
@@ -60,6 +62,7 @@ export function NotificationsView() {
     return () => {
       clearInterval(interval)
       clearInterval(greetingInterval)
+      window.removeEventListener("foramen:notifications-updated", handleRealtimeUpdate)
     }
   }, [user?.id])
 
@@ -114,7 +117,45 @@ export function NotificationsView() {
     }
   }
 
-  const getNotificationStyle = (type: string) => {
+  const getNotificationStyle = (type: string, message?: string) => {
+    if (type === "system" && message) {
+      if (message.startsWith("تعديل طلبية")) {
+        return {
+          bgColor: "bg-amber-50 dark:bg-amber-900/20",
+          iconBg: "bg-amber-100",
+          icon: <PencilLine className="h-5 w-5 text-amber-600" />,
+          title: "تعديل طلبية قبل الطباعة",
+          borderColor: "border-amber-200",
+        }
+      }
+      if (message.startsWith("حوالة جديدة")) {
+        return {
+          bgColor: "bg-blue-50 dark:bg-blue-900/20",
+          iconBg: "bg-blue-100",
+          icon: <CreditCard className="h-5 w-5 text-blue-600" />,
+          title: "حوالة جديدة",
+          borderColor: "border-blue-200",
+        }
+      }
+      if (message.startsWith("تم اعتماد حوالتك")) {
+        return {
+          bgColor: "bg-green-50 dark:bg-green-900/20",
+          iconBg: "bg-green-100",
+          icon: <CheckCircle2 className="h-5 w-5 text-green-600" />,
+          title: "تم اعتماد الحوالة",
+          borderColor: "border-green-200",
+        }
+      }
+      if (message.startsWith("تم رفض حوالتك")) {
+        return {
+          bgColor: "bg-red-50 dark:bg-red-900/20",
+          iconBg: "bg-red-100",
+          icon: <XCircle className="h-5 w-5 text-red-600" />,
+          title: "تم رفض الحوالة",
+          borderColor: "border-red-200",
+        }
+      }
+    }
     switch (type) {
       case "order_printed":
         return {
@@ -182,7 +223,7 @@ export function NotificationsView() {
       ) : (
         <div className="space-y-3">
           {notifications.map((notification) => {
-            const style = getNotificationStyle(notification.type)
+            const style = getNotificationStyle(notification.type, notification.message)
             return (
               <Card key={notification.id} className={`${notification.is_read ? "opacity-60" : "border-primary/50"}`}>
                 <CardContent className="p-4">

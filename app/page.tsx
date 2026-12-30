@@ -8,6 +8,7 @@ import { LoginScreen } from "@/components/login-screen"
 import { AdminDashboard } from "@/components/admin-dashboard"
 import { SalesRepDashboard } from "@/components/sales-rep-dashboard"
 import { DentalCenterDashboard } from "@/components/dental-center-dashboard"
+import { NotificationProvider } from "@/lib/notification-context"
 
 export default function HomePage() {
   const { user, loading } = useAuth()
@@ -33,5 +34,9 @@ export default function HomePage() {
     return <DentalCenterDashboard />
   }
 
-  return user.role === "admin" ? <AdminDashboard /> : <SalesRepDashboard />
+  return (
+    <NotificationProvider userId={user.id}>
+      {user.role === "admin" ? <AdminDashboard /> : <SalesRepDashboard />}
+    </NotificationProvider>
+  )
 }

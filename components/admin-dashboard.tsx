@@ -17,6 +17,7 @@ import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfer
 import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
 import { ManagementHubDialog, type ManagementHubTab } from "@/components/admin/management-hub-dialog"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
+import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
@@ -108,6 +109,7 @@ export function AdminDashboard() {
           </div>
           <div className="flex items-center gap-2">
             {hasFullPermission && <DownloadReportButton />}
+            <NotificationToggleButton />
             <LanguageSwitcher />
             <Button
               variant="ghost"
@@ -226,6 +228,7 @@ export function AdminDashboard() {
       </div>
 
       <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">
+        <NotificationActivationBanner />
         {activeTab === "orders" && <OrdersManagementView />}
         {activeTab === "broadcast" && hasFullPermission && <BroadcastMessage />}
         {activeTab === "targets" && hasFullPermission && <ManageTargetDeductionsView />}
