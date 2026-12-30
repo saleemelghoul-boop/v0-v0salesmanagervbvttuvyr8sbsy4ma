@@ -18,6 +18,7 @@ import { rememberPortalOrigin } from "@/lib/history-navigation"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
+import { TopDateTimeBar } from "@/components/top-date-time-bar"
 import { Button } from "@/components/ui/button"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
 import { DraftInfoLinks } from "@/components/sales-rep/draft-info-links"
@@ -60,6 +61,7 @@ export function CentersPortal() {
 
   return (
     <div className="draft-picker-surface relative min-h-screen overflow-x-clip bg-background text-foreground">
+      <TopDateTimeBar />
       <PortalWatermark />
 
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
