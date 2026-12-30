@@ -114,7 +114,10 @@ export function CentersPortal() {
             </Button>
             <Link
               href="/"
-              onClick={() => rememberPortalOrigin()}
+              replace={!hasCenterSession}
+              onClick={() => {
+                if (hasCenterSession) rememberPortalOrigin()
+              }}
               className={cn(
                 "inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-brand-navy px-3 text-xs font-extrabold text-white shadow-sm shadow-brand-navy/25 transition hover:bg-brand-navy-deep active:scale-[0.98] sm:px-4 sm:text-sm",
                 focusRing,

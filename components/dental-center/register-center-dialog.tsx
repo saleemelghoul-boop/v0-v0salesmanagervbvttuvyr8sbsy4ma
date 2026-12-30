@@ -7,7 +7,6 @@ import { ForamenMark } from "@/components/brand/foramen-logo"
 import { useAuth } from "@/lib/auth-context"
 import { db } from "@/lib/database"
 import { isValidPhoneDigits, normalizePhone } from "@/lib/phone"
-import { takePortalOrigin } from "@/lib/history-navigation"
 import { useLanguage } from "@/lib/language-context"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -91,11 +90,7 @@ export function RegisterCenterDialog({ open, onOpenChange }: RegisterCenterDialo
         password,
       })
       startSession(user, true)
-      if (takePortalOrigin()) {
-        window.history.back()
-      } else {
-        window.location.replace("/centers")
-      }
+      window.location.replace("/centers")
     } catch (registrationError) {
       setError(
         registrationError instanceof Error && registrationError.message

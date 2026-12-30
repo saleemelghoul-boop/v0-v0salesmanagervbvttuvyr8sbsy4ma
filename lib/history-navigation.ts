@@ -25,13 +25,23 @@ type ForamenNavState = {
   origin?: string | null
 }
 
-// The portal marks the visit when it hands the visitor to another app screen
-// in the same tab (orders dashboard or login). The next screen consumes it once.
+// The portal marks the visit when it hands the visitor to the orders dashboard
+// in the same tab. The dashboard base entry consumes it once for its history.
 export function rememberPortalOrigin() {
   try {
     sessionStorage.setItem(PORTAL_ORIGIN_KEY, PORTAL_PATH)
   } catch {
     // Storage might be unavailable; navigation still works without the marker.
+  }
+}
+
+// Reads the marker without consuming it so the route guard can decide whether
+// this visit came from the portal's orders CTA before the dashboard mounts.
+export function hasPortalOrigin(): boolean {
+  try {
+    return sessionStorage.getItem(PORTAL_ORIGIN_KEY) === PORTAL_PATH
+  } catch {
+    return false
   }
 }
 
