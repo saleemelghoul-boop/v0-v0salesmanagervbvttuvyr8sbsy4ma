@@ -4,17 +4,18 @@ import { BellRing, Info, Megaphone } from "lucide-react"
 import { getActivePortalNotices, type DraftPortalNotice } from "@/lib/draft-highlights"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
-import { PortalZoneEmpty } from "@/components/centers/portal-zone-empty"
 
 interface PortalNoticesZoneProps {
   notices: DraftPortalNotice[]
   className?: string
 }
 
-/** Large, prominent area for the important notices published from draft management. */
+/** Large area for important notices; hidden automatically while none are active. */
 export function PortalNoticesZone({ notices, className }: PortalNoticesZoneProps) {
   const { t } = useLanguage()
   const activeNotices = getActivePortalNotices(notices)
+
+  if (activeNotices.length === 0) return null
 
   return (
     <section
@@ -48,78 +49,69 @@ export function PortalNoticesZone({ notices, className }: PortalNoticesZoneProps
         )}
       </header>
 
-      {activeNotices.length === 0 ? (
-        <PortalZoneEmpty
-          icon={Megaphone}
-          message={t("portal.noticesEmpty")}
-          hint={t("portal.noticesEmptyHint")}
-          className="min-h-[170px] sm:min-h-[200px]"
-        />
-      ) : (
-        <ul className="grid flex-1 gap-3 sm:gap-4">
-          {activeNotices.map((notice) => {
-            const isImportant = notice.kind === "important"
-            return (
-              <li
-                key={notice.id}
+      <ul className="grid flex-1 gap-3 sm:gap-4">
+        {activeNotices.map((notice) => {
+          const isImportant = notice.kind === "important"
+          return (
+            <li
+              key={notice.id}
+              className={cn(
+                "flex items-start gap-4 rounded-2xl border p-4 sm:gap-5 sm:p-6",
+                isImportant
+                  ? "border-brand-navy/25 bg-gradient-to-br from-brand-navy to-brand-navy-deep text-brand-white shadow-[0_26px_50px_-30px_rgba(41,46,129,0.9)]"
+                  : "border-border bg-secondary/60 text-foreground",
+              )}
+            >
+              <span
                 className={cn(
-                  "flex items-start gap-4 rounded-2xl border p-4 sm:gap-5 sm:p-6",
+                  "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-14 sm:w-14",
                   isImportant
-                    ? "border-brand-navy/25 bg-gradient-to-br from-brand-navy to-brand-navy-deep text-brand-white shadow-[0_26px_50px_-30px_rgba(41,46,129,0.9)]"
-                    : "border-border bg-secondary/60 text-foreground",
+                    ? "bg-brand-cyan/20 text-brand-cyan ring-1 ring-brand-cyan/40"
+                    : "bg-card text-primary ring-1 ring-brand-sky/35",
                 )}
               >
-                <span
+                {isImportant ? (
+                  <BellRing className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={2.1} aria-hidden="true" />
+                ) : (
+                  <Info className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={2.1} aria-hidden="true" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p
                   className={cn(
-                    "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-14 sm:w-14",
-                    isImportant
-                      ? "bg-brand-cyan/20 text-brand-cyan ring-1 ring-brand-cyan/40"
-                      : "bg-card text-primary ring-1 ring-brand-sky/35",
+                    "text-[11px] font-extrabold tracking-wide",
+                    isImportant ? "text-brand-cyan" : "text-accent-strong",
                   )}
                 >
-                  {isImportant ? (
-                    <BellRing className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={2.1} aria-hidden="true" />
-                  ) : (
-                    <Info className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={2.1} aria-hidden="true" />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
+                  {t(`portal.notice.kind.${notice.kind}`)}
+                </p>
+                {notice.title && (
+                  <h3
+                    className={cn(
+                      "mt-1 text-pretty text-lg font-extrabold leading-snug sm:text-2xl",
+                      isImportant ? "text-brand-white" : "text-primary",
+                    )}
+                    dir="auto"
+                  >
+                    {notice.title}
+                  </h3>
+                )}
+                {notice.body && (
                   <p
                     className={cn(
-                      "text-[11px] font-extrabold tracking-wide",
-                      isImportant ? "text-brand-cyan" : "text-accent-strong",
+                      "mt-1.5 whitespace-pre-wrap text-pretty text-sm font-medium leading-relaxed sm:text-base",
+                      isImportant ? "text-brand-white/90" : "text-foreground/85",
                     )}
+                    dir="auto"
                   >
-                    {t(`portal.notice.kind.${notice.kind}`)}
+                    {notice.body}
                   </p>
-                  {notice.title && (
-                    <h3
-                      className={cn(
-                        "mt-1 text-pretty text-lg font-extrabold leading-snug sm:text-2xl",
-                        isImportant ? "text-brand-white" : "text-primary",
-                      )}
-                      dir="auto"
-                    >
-                      {notice.title}
-                    </h3>
-                  )}
-                  {notice.body && (
-                    <p
-                      className={cn(
-                        "mt-1.5 whitespace-pre-wrap text-pretty text-sm font-medium leading-relaxed sm:text-base",
-                        isImportant ? "text-brand-white/90" : "text-foreground/85",
-                      )}
-                      dir="auto"
-                    >
-                      {notice.body}
-                    </p>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

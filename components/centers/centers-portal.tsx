@@ -4,11 +4,13 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import useSWR from "swr"
 import { useTheme } from "next-themes"
-import { BookOpen, FileDown, LogIn, Moon, PackageCheck, Sun } from "lucide-react"
+import { FileDown, LogIn, Moon, PackageCheck, Sun } from "lucide-react"
 import {
   createDefaultDraftPageContent,
   DRAFT_HIGHLIGHTS_SWR_KEY,
   fetchDraftPageContent,
+  getActiveDraftHighlights,
+  getActivePortalNotices,
 } from "@/lib/draft-highlights"
 import { isDentalCenterAccount } from "@/lib/dental-center"
 import { useLanguage } from "@/lib/language-context"
@@ -22,6 +24,7 @@ import {
   type DraftReferenceItem,
 } from "@/components/sales-rep/draft-reference-picker"
 import { PortalWatermark } from "@/components/centers/portal-watermark"
+import { PortalProductsCard } from "@/components/centers/portal-products-card"
 import { PortalHighlightZone } from "@/components/centers/portal-highlight-zone"
 import { PortalNoticesZone } from "@/components/centers/portal-notices-zone"
 import { PortalFutureZone } from "@/components/centers/portal-future-zone"
@@ -47,6 +50,10 @@ export function CentersPortal() {
   )
   const [draftOpen, setDraftOpen] = useState(false)
   const [hasCenterSession, setHasCenterSession] = useState(false)
+
+  const activeCards = getActiveDraftHighlights(content.cards)
+  const hasOffers = activeCards.some((card) => card.kind === "offer")
+  const hasNotices = getActivePortalNotices(content.notices).length > 0
 
   // Only used to pick the CTA label; the orders page still verifies the session itself.
   useEffect(() => {
@@ -142,17 +149,9 @@ export function CentersPortal() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setDraftOpen(true)}
-                  className={cn(
-                    "inline-flex h-14 items-center justify-center gap-2.5 rounded-2xl bg-brand-navy px-7 text-base font-extrabold text-white shadow-lg shadow-brand-navy/25 transition hover:bg-brand-navy-deep active:scale-[0.98] sm:px-9 sm:text-lg",
-                    focusRing,
-                  )}
-                >
-                  <BookOpen className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.25} aria-hidden="true" />
-                  {t("portal.draftButton")}
-                </button>
+                {content.portal.showProductsCard && (
+                  <PortalProductsCard onOpen={() => setDraftOpen(true)} />
+                )}
                 <a
                   href="/api/draft-pdf"
                   download="Foramen-Draft-A3.pdf"
@@ -204,16 +203,18 @@ export function CentersPortal() {
             emptyKey="portal.empty.comingSoon"
             className="lg:col-span-5"
           />
-          <PortalHighlightZone
-            cards={content.cards}
-            kind="offer"
-            hintKey="portal.offersHint"
-            emptyKey="portal.empty.offers"
-            className="lg:col-span-12"
-            gridClassName="sm:grid-cols-2 lg:grid-cols-3"
-          />
-          <PortalNoticesZone notices={content.notices} className="lg:col-span-12" />
-          <PortalFutureZone className="lg:col-span-12" />
+          {hasOffers && (
+            <PortalHighlightZone
+              cards={content.cards}
+              kind="offer"
+              hintKey="portal.offersHint"
+              emptyKey="portal.empty.offers"
+              className="lg:col-span-12"
+              gridClassName="grid-cols-2 md:grid-cols-3"
+            />
+          )}
+          {hasNotices && <PortalNoticesZone notices={content.notices} className="lg:col-span-12" />}
+          {content.portal.showFutureZone && <PortalFutureZone className="lg:col-span-12" />}
         </div>
       </main>
 

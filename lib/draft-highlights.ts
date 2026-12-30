@@ -53,10 +53,18 @@ export interface DraftPortalNotice {
   active: boolean
 }
 
+export interface DraftPortalSettings {
+  /** Show the compact Foramen products card in the portal hero. */
+  showProductsCard: boolean
+  /** Show the reserved flexible zone, which has no content yet. */
+  showFutureZone: boolean
+}
+
 export interface DraftPageContent {
   cards: DraftHighlightCard[]
   info: DraftPageInfo
   notices: DraftPortalNotice[]
+  portal: DraftPortalSettings
 }
 
 export const DRAFT_HIGHLIGHTS_SWR_KEY = "draft-highlights"
@@ -238,23 +246,43 @@ export function getActivePortalNotices(notices: DraftPortalNotice[]): DraftPorta
   return notices.filter((notice) => notice.active && (notice.title || notice.body))
 }
 
+export function createDefaultPortalSettings(): DraftPortalSettings {
+  return {
+    showProductsCard: true,
+    showFutureZone: false,
+  }
+}
+
+export function normalizePortalSettings(input: unknown): DraftPortalSettings {
+  const raw =
+    input && typeof input === "object" ? (input as Partial<Record<keyof DraftPortalSettings, unknown>>) : {}
+  return {
+    // Configs saved before these toggles existed keep the products card visible.
+    showProductsCard: raw.showProductsCard === false ? false : true,
+    // The flexible zone is empty on purpose, so it stays hidden until admin enables it.
+    showFutureZone: raw.showFutureZone === true,
+  }
+}
+
 export function createDefaultDraftPageContent(): DraftPageContent {
   return {
     cards: createDefaultDraftHighlights(),
     info: createDefaultDraftPageInfo(),
     notices: createDefaultPortalNotices(),
+    portal: createDefaultPortalSettings(),
   }
 }
 
 export function normalizeDraftPageContent(input: unknown): DraftPageContent {
   const raw =
     input && typeof input === "object"
-      ? (input as { cards?: unknown; info?: unknown; notices?: unknown })
+      ? (input as { cards?: unknown; info?: unknown; notices?: unknown; portal?: unknown })
       : {}
   return {
     cards: normalizeDraftHighlights(raw.cards),
     info: normalizeDraftPageInfo(raw.info),
     notices: normalizePortalNotices(raw.notices),
+    portal: normalizePortalSettings(raw.portal),
   }
 }
 
@@ -289,11 +317,12 @@ export async function fetchDraftPageContent(): Promise<DraftPageContent> {
 export async function saveDraftPageContent(content: DraftPageContent): Promise<DraftPageContent> {
   const normalized = normalizeDraftPageContent(content)
   const payload = JSON.stringify({
-    version: 3,
+    version: 4,
     updatedAt: new Date().toISOString(),
     cards: normalized.cards,
     info: normalized.info,
     notices: normalized.notices,
+    portal: normalized.portal,
   })
   const { error } = await supabase.storage.from(ORDER_IMAGES_BUCKET).upload(
     DRAFT_HIGHLIGHT_CONFIG_PATH,
