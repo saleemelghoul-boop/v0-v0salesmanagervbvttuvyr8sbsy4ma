@@ -83,10 +83,10 @@ export function PortalHighlightZone({
           onOpen={() => setOpenCardId(kindCards[0].id)}
         />
       ) : (
-        <ul className={cn("grid flex-1 gap-2 sm:gap-3", gridClassName ?? "sm:grid-cols-2")}>
+        <ul className={cn("grid flex-1 gap-2 sm:gap-3", gridClassName ?? "grid-cols-2")}>
           {kindCards.map((card) => (
             <li key={card.id} className="min-w-0">
-              <DraftHighlightTile size="large" card={card} onOpen={() => setOpenCardId(card.id)} />
+              <DraftHighlightTile card={card} onOpen={() => setOpenCardId(card.id)} />
             </li>
           ))}
         </ul>

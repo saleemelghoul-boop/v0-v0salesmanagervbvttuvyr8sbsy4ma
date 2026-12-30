@@ -282,12 +282,16 @@ class Database {
   }
 
   async getUserById(userId: string): Promise<User | null> {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("users")
       .select("id, username, full_name, role, is_active, admin_permission, phone, email, created_at")
       .eq("id", userId)
-      .single()
-    return data as User | null
+      .maybeSingle()
+
+    // Network and request failures must surface so callers keep the cached
+    // session instead of treating a failed lookup as a deleted account.
+    if (error) throw error
+    return (data as User | null) ?? null
   }
 
   async getSalesReps(): Promise<Pick<User, "id" | "full_name" | "phone">[]> {

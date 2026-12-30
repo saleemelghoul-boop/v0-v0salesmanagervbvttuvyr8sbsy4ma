@@ -191,6 +191,7 @@ export function DraftInfoSettingsDialog({ open, onOpenChange }: DraftInfoSetting
       const cleaned: DraftPageContent = {
         cards: content.cards,
         notices: content.notices,
+        portal: content.portal,
         info: {
           ...info,
           facebookUrl: facebookRaw,

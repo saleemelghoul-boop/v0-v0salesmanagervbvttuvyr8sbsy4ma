@@ -26,6 +26,7 @@ import {
   Images,
   Contact,
   Megaphone,
+  Settings2,
 } from "lucide-react"
 import {
   buildOrderImagePath,
@@ -39,6 +40,7 @@ import { DraftImportDialog } from "@/components/admin/draft-import-dialog"
 import { DraftHighlightSettingsDialog } from "@/components/admin/draft-highlight-settings"
 import { DraftInfoSettingsDialog } from "@/components/admin/draft-info-settings"
 import { PortalNoticeSettingsDialog } from "@/components/admin/portal-notice-settings"
+import { PortalLayoutSettingsDialog } from "@/components/admin/portal-layout-settings"
 import { ProductCard, type ProductViewMode } from "@/components/admin/product-card"
 import { ProductDialog } from "@/components/admin/product-dialog"
 import { DraftGroupVisual } from "@/components/sales-rep/draft-reference-picker"
@@ -53,6 +55,7 @@ export function ManageProductsView() {
   const [isHighlightsDialogOpen, setIsHighlightsDialogOpen] = useState(false)
   const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false)
   const [isNoticesDialogOpen, setIsNoticesDialogOpen] = useState(false)
+  const [isPortalLayoutDialogOpen, setIsPortalLayoutDialogOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<ProductGroup | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
@@ -269,6 +272,10 @@ export function ManageProductsView() {
           <Button size="sm" variant="outline" onClick={() => setIsNoticesDialogOpen(true)}>
             <Megaphone className="h-4 w-4" />
             إشعارات البوابة
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setIsPortalLayoutDialogOpen(true)}>
+            <Settings2 className="h-4 w-4" />
+            إعدادات البوابة
           </Button>
           <Button size="sm" onClick={() => setIsImportDialogOpen(true)}>
             <FileUp className="h-4 w-4" />
@@ -584,6 +591,11 @@ export function ManageProductsView() {
       <DraftInfoSettingsDialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen} />
 
       <PortalNoticeSettingsDialog open={isNoticesDialogOpen} onOpenChange={setIsNoticesDialogOpen} />
+
+      <PortalLayoutSettingsDialog
+        open={isPortalLayoutDialogOpen}
+        onOpenChange={setIsPortalLayoutDialogOpen}
+      />
     </div>
   )
 }

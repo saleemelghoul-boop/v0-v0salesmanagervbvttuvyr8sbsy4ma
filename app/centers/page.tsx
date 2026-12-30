@@ -4,7 +4,7 @@ import { CentersPortal } from "@/components/centers/centers-portal"
 export const metadata: Metadata = {
   title: "Foramen | بوابة مراكز الأسنان",
   description:
-    "بوابة مراكز الأسنان من Foramen: الدرافت الكامل بالمجموعات والأصناف، وصل حديثاً، قريباً، العروض والإشعارات المهمة، مع تحميل الدرافت الضوئي PDF مباشرة.",
+    "بوابة مراكز الأسنان من Foramen: كتالوج Foramen الكامل بالمجموعات والأصناف، وصل حديثاً، قريباً، العروض والإشعارات المهمة، مع تحميل الكتالوج بصيغة PDF مباشرة.",
 }
 
 /**

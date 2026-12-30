@@ -90,6 +90,7 @@ export function RegisterCenterDialog({ open, onOpenChange }: RegisterCenterDialo
         password,
       })
       startSession(user, true)
+      window.location.replace("/centers")
     } catch (registrationError) {
       setError(
         registrationError instanceof Error && registrationError.message
