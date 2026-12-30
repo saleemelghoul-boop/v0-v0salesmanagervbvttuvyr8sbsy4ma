@@ -1,15 +1,16 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useTheme } from "next-themes"
-import { LogOut, Moon, Package, Plus, Sun } from "lucide-react"
+import { ArrowRight, LogOut, Moon, Package, Plus, Sun } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import type { Order } from "@/lib/database"
 import { parseCenterProfile } from "@/lib/dental-center"
 import { useLanguage } from "@/lib/language-context"
 import { LanguageSwitcher } from "@/components/ui/language-switcher"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { CenterOrdersView } from "@/components/dental-center/center-orders-view"
 import { CreateOrderView } from "@/components/sales-rep/create-order-view"
 import { useTabHistory } from "@/lib/history-navigation"
@@ -47,6 +48,7 @@ export function DentalCenterDashboard() {
     activeTab,
     setActiveTab: setActiveTabState,
     exitHint: t("nav.exitHint"),
+    exitGuard: false,
   })
 
   useEffect(() => {
@@ -160,6 +162,18 @@ export function DentalCenterDashboard() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-8">
+        <div className="mb-4">
+          <Link
+            href="/centers"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "gap-2 rounded-full px-4 text-sm font-bold shadow-sm",
+            )}
+          >
+            <ArrowRight className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+            {t("center.backToHome")}
+          </Link>
+        </div>
         {activeTab === "orders" ? (
           <CenterOrdersView
             refreshKey={refreshKey}
