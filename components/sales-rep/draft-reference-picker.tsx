@@ -784,7 +784,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             onClick={() => openGroup(group.id)}
             aria-label={`${t("draftPicker.openGroup")} ${group.name} — ${itemCount} ${t("draftPicker.itemsUnit")}`}
             className={cn(
-              "group flex h-full w-full flex-col items-center gap-2 rounded-3xl border border-brand-sky/35 bg-gradient-to-br from-secondary/80 via-secondary/45 to-card p-2.5 text-center shadow-[0_4px_14px_-6px_rgba(14,116,144,0.16)] transition hover:border-brand-sky/65 hover:shadow-[0_8px_20px_-8px_rgba(14,116,144,0.24)] active:scale-[0.97]",
+              "group flex h-full w-full flex-col items-center gap-2 rounded-2xl border-2 border-[#F59E0B] bg-card p-2.5 text-center transition hover:border-amber-600 active:scale-[0.97] dark:border-amber-500",
               focusRing,
             )}
           >
@@ -826,7 +826,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           onClick={() => openGroup(group.id)}
           aria-label={`${t("draftPicker.openGroup")} ${group.name} — ${itemCount} ${t("draftPicker.itemsUnit")}`}
           className={cn(
-            "group flex w-full items-center gap-3 rounded-3xl border border-sky-200/80 bg-gradient-to-l from-sky-50/95 via-sky-50/65 to-white p-3 text-start shadow-[0_4px_14px_-6px_rgba(14,116,144,0.14)] transition hover:border-sky-300/90 hover:shadow-[0_8px_20px_-8px_rgba(14,116,144,0.22)] active:scale-[0.99] dark:border-sky-500/30 dark:from-sky-950/50 dark:via-slate-900/70 dark:to-slate-900",
+            "group flex w-full items-center gap-3 rounded-2xl border-2 border-[#F59E0B] bg-card p-3 text-start transition hover:border-amber-600 active:scale-[0.99] dark:border-amber-500",
             focusRing,
           )}
         >
