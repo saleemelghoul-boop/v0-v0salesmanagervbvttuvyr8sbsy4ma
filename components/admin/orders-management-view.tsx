@@ -2,21 +2,26 @@ import { useState, useCallback, useMemo, memo, startTransition } from "react"
 import useSWR from "swr"
 import { db, type Order, type User as SalesRep, type OrderItem } from "@/lib/database"
 import { useGlobalUsers } from "@/lib/data-cache"
+import { isDentalCenterAccount } from "@/lib/dental-center"
+import { resolveOrderSource, type OrderSource, type OrderSourceFilter } from "@/lib/order-source"
+import { OrderSourceBadge } from "@/components/order-source-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
   Bell,
   CheckCircle2,
-  Package,
   Calendar,
+  Building2,
   DollarSign,
+  Layers,
   Trash2,
   X,
   RefreshCw,
   Loader2,
   ChevronLeft,
   ChevronRight,
+  UserRound,
   Users,
   Printer,
   Clock,
@@ -35,6 +40,7 @@ import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-im
 
 type OrderWithRep = Order & {
   sales_rep?: SalesRep
+  source: OrderSource
 }
 
 const showBrandedToast = {
@@ -87,14 +93,15 @@ export function OrdersManagementView() {
   const [pendingPage, setPendingPage] = useState(1)
   const [printedPage, setPrintedPage] = useState(1)
   const [selectedRepId, setSelectedRepId] = useState<string>("all")
+  const [sourceFilter, setSourceFilter] = useState<OrderSourceFilter>("rep")
 
   useHistoryOverlay(selectedOrder !== null, () => setSelectedOrder(null), "admin-order-details")
   useHistoryOverlay(fullScreenImage !== null, () => setFullScreenImage(null), "admin-order-image")
 
   // Fetch pending orders with server-side pagination
   const pendingKey = useMemo(() => 
-    `admin-orders-pending-${pendingPage}-${selectedRepId}`,
-    [pendingPage, selectedRepId]
+    `admin-orders-pending-${pendingPage}-${selectedRepId}-${sourceFilter}`,
+    [pendingPage, selectedRepId, sourceFilter]
   )
   
   const { data: pendingData, isLoading: pendingLoading, mutate: mutatePending } = useSWR(
@@ -104,6 +111,7 @@ export function OrdersManagementView() {
       page: pendingPage,
       pageSize: ORDERS_PER_PAGE,
       salesRepId: selectedRepId !== "all" ? selectedRepId : undefined,
+      source: sourceFilter,
     }),
     {
       revalidateOnFocus: false,
@@ -115,8 +123,8 @@ export function OrdersManagementView() {
 
   // Fetch printed orders with server-side pagination
   const printedKey = useMemo(() => 
-    `admin-orders-printed-${printedPage}-${selectedRepId}`,
-    [printedPage, selectedRepId]
+    `admin-orders-printed-${printedPage}-${selectedRepId}-${sourceFilter}`,
+    [printedPage, selectedRepId, sourceFilter]
   )
   
   const { data: printedData, isLoading: printedLoading, mutate: mutatePrinted } = useSWR(
@@ -126,6 +134,7 @@ export function OrdersManagementView() {
       page: printedPage,
       pageSize: ORDERS_PER_PAGE,
       salesRepId: selectedRepId !== "all" ? selectedRepId : undefined,
+      source: sourceFilter,
     }),
     {
       revalidateOnFocus: false,
@@ -135,22 +144,29 @@ export function OrdersManagementView() {
     }
   )
 
-  // Map orders with sales rep info
+  const centerIds = useMemo(
+    () => new Set(users.filter((u) => isDentalCenterAccount(u)).map((u) => u.id)),
+    [users],
+  )
+
+  // Map orders with owner info and resolved source
   const pendingOrders = useMemo(() => {
     if (!pendingData?.orders) return []
     return pendingData.orders.map((order) => ({
       ...order,
       sales_rep: users.find((u) => u.id === order.sales_rep_id),
+      source: resolveOrderSource(order, centerIds),
     }))
-  }, [pendingData?.orders, users])
+  }, [pendingData?.orders, users, centerIds])
 
   const printedOrders = useMemo(() => {
     if (!printedData?.orders) return []
     return printedData.orders.map((order) => ({
       ...order,
       sales_rep: users.find((u) => u.id === order.sales_rep_id),
+      source: resolveOrderSource(order, centerIds),
     }))
-  }, [printedData?.orders, users])
+  }, [printedData?.orders, users, centerIds])
 
   const pendingCount = pendingData?.totalCount ?? 0
   const printedCount = printedData?.totalCount ?? 0
@@ -162,10 +178,24 @@ export function OrdersManagementView() {
     mutatePrinted()
   }, [mutatePending, mutatePrinted])
 
-  // Sales reps list for filter dropdown
+  // Owners list for the active source filter
   const salesReps = useMemo(() => {
-    return users.filter((u) => u.role === "sales_rep")
+    return users.filter((u) => u.role === "sales_rep" && !isDentalCenterAccount(u))
   }, [users])
+
+  const dentalCenters = useMemo(() => {
+    return users.filter((u) => isDentalCenterAccount(u))
+  }, [users])
+
+  const sourceOwners = sourceFilter === "dental_center" ? dentalCenters : sourceFilter === "rep" ? salesReps : []
+
+  const changeSourceFilter = useCallback((next: OrderSourceFilter) => {
+    setSourceFilter(next)
+    setSelectedRepId("all")
+    setPendingPage(1)
+    setPrintedPage(1)
+    setSelectedOrders(new Set())
+  }, [])
 
   // Server-side pagination - data is already paginated
   const totalPendingPages = Math.ceil(pendingCount / ORDERS_PER_PAGE)
@@ -300,6 +330,7 @@ export function OrdersManagementView() {
             setSelectedOrder({
               ...fullOrder,
               sales_rep: order.sales_rep,
+              source: order.source,
             })
           }
           setOrderDetailsLoading(false)
@@ -385,11 +416,18 @@ export function OrdersManagementView() {
                       مطبوعة
                     </Badge>
                   )}
+                  <OrderSourceBadge source={order.source} />
                 </div>
                 <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
-                    <Package className="h-3 w-3" />
-                    {order.sales_rep?.full_name || order.sales_rep?.username || "مندوب"}
+                    {order.source === "dental_center" ? (
+                      <Building2 className="h-3 w-3" />
+                    ) : (
+                      <UserRound className="h-3 w-3" />
+                    )}
+                    {order.sales_rep?.full_name ||
+                      order.sales_rep?.username ||
+                      (order.source === "dental_center" ? "مركز أسنان" : "مندوب")}
                   </span>
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
@@ -486,33 +524,71 @@ export function OrdersManagementView() {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <Users className="h-5 w-5 text-muted-foreground" />
-        <Select
-          value={selectedRepId}
-          onValueChange={(value) => {
-            setSelectedRepId(value)
-            setPendingPage(1)
-            setPrintedPage(1)
-          }}
+      <div className="space-y-3">
+        <div
+          className="grid grid-cols-1 gap-1 rounded-2xl border border-border bg-muted/60 p-1 sm:grid-cols-3"
+          role="group"
+          aria-label="تصفية الطلبيات حسب المصدر"
         >
-          <SelectTrigger className="w-full md:w-[280px]">
-            <SelectValue placeholder="اختر المندوب" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">جميع المندوبين</SelectItem>
-            {salesReps.map((rep) => (
-              <SelectItem key={rep.id} value={rep.id}>
-                {rep.full_name || rep.username}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {selectedRepId !== "all" && (
-          <Button variant="ghost" size="sm" onClick={() => setSelectedRepId("all")} className="text-muted-foreground">
-            <X className="h-4 w-4 ml-1" />
-            إلغاء الفلتر
-          </Button>
+          {(
+            [
+              { id: "rep", label: "طلبيات المندوبين", icon: UserRound },
+              { id: "dental_center", label: "طلبيات مراكز الأسنان", icon: Building2 },
+              { id: "all", label: "الكل", icon: Layers },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const isActive = sourceFilter === id
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => changeSourceFilter(id)}
+                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+                  isActive
+                    ? "bg-card text-accent-strong shadow-sm ring-1 ring-border"
+                    : "text-muted-foreground hover:bg-card/60 hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {label}
+              </button>
+            )
+          })}
+        </div>
+
+        {sourceFilter !== "all" && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+            <Select
+              value={selectedRepId}
+              onValueChange={(value) => {
+                setSelectedRepId(value)
+                setPendingPage(1)
+                setPrintedPage(1)
+              }}
+            >
+              <SelectTrigger className="w-full md:w-[280px]">
+                <SelectValue placeholder={sourceFilter === "dental_center" ? "اختر المركز" : "اختر المندوب"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">
+                  {sourceFilter === "dental_center" ? "جميع مراكز الأسنان" : "جميع المندوبين"}
+                </SelectItem>
+                {sourceOwners.map((owner) => (
+                  <SelectItem key={owner.id} value={owner.id}>
+                    {owner.full_name || owner.username}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedRepId !== "all" && (
+              <Button variant="ghost" size="sm" onClick={() => setSelectedRepId("all")} className="text-muted-foreground">
+                <X className="h-4 w-4 ml-1" />
+                إلغاء الفلتر
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -708,10 +784,16 @@ export function OrdersManagementView() {
                   <p className="font-medium">{selectedOrder.customer_name}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">المندوب</p>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedOrder.source === "dental_center" ? "المركز" : "المندوب"}
+                  </p>
                   <p className="font-medium">
                     {selectedOrder.sales_rep?.full_name || selectedOrder.sales_rep?.username || "غير محدد"}
                   </p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">المصدر</p>
+                  <OrderSourceBadge source={selectedOrder.source} className="mt-0.5" />
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">التاريخ</p>

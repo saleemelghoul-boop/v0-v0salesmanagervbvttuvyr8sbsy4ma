@@ -9,6 +9,7 @@ import { formatDl, getIndicativeTotal, parseCenterOrderItems } from "@/lib/denta
 import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
 import { useLanguage } from "@/lib/language-context"
 import { Badge } from "@/components/ui/badge"
+import { OrderSourceBadge } from "@/components/order-source-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -75,6 +76,7 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
         salesRepId: user!.id,
         page: currentPage,
         pageSize: ORDERS_PER_PAGE,
+        source: "dental_center",
       }),
     {
       revalidateOnFocus: false,
@@ -97,7 +99,7 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
     (order: Order) => {
       setSelectedOrder(order)
       setDetailsLoading(true)
-      db.getOwnOrder(order.id, user!.id)
+      db.getOwnOrder(order.id, user!.id, "dental_center")
         .then((fullOrder) => {
           if (fullOrder) setSelectedOrder(fullOrder)
         })
@@ -217,6 +219,7 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant={statusVariant(order.status)}>{statusLabel(order.status, t)}</Badge>
+                          <OrderSourceBadge source="dental_center" />
                           <span className="numeric text-xs font-semibold text-muted-foreground">
                             {formatOrderDate(order.created_at)}
                           </span>
@@ -290,9 +293,12 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
           {selectedOrder && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Badge variant={statusVariant(selectedOrder.status)}>
-                  {statusLabel(selectedOrder.status, t)}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={statusVariant(selectedOrder.status)}>
+                    {statusLabel(selectedOrder.status, t)}
+                  </Badge>
+                  <OrderSourceBadge source="dental_center" />
+                </div>
                 <span className="numeric text-xs font-semibold text-muted-foreground">
                   {formatOrderDateTime(selectedOrder.created_at)}
                 </span>

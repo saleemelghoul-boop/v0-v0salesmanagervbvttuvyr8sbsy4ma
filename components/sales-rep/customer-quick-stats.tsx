@@ -7,6 +7,7 @@ import { ShoppingCart, Calendar, AlertCircle } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
 
 interface OrderData {
+  customer_id?: string
   customer_name: string
   status: string
   created_at: string
@@ -21,7 +22,9 @@ export function CustomerQuickStats({ customer, orders }: CustomerQuickStatsProps
   const { language } = useLanguage()
 
   const stats = useMemo(() => {
-    const customerOrders = orders.filter((o) => o.customer_name === customer.name)
+    const customerOrders = orders.filter((o) =>
+      o.customer_id ? o.customer_id === customer.id : o.customer_name === customer.name,
+    )
     
     return {
       totalOrders: customerOrders.length,

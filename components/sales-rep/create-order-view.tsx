@@ -90,11 +90,11 @@ export function CreateOrderView({
     }
   )
 
-  // Fetch all orders once (cached) - only sales reps need customer order stats
+  // Fetch only this rep's rep-source orders for customer order stats
   const { data: orders = [] } = useSWR(
-    !isCenter && user?.id ? "all-orders" : null,
+    !isCenter && user?.id ? `rep-orders-stats-${user.id}` : null,
     async () => {
-      return await db.getOrders() || []
+      return (await db.getOrders({ salesRepId: user!.id, source: "rep" })) || []
     },
     {
       revalidateOnFocus: false,
@@ -293,6 +293,7 @@ export function CreateOrderView({
     sales_rep_id: user!.id,
     customer_id: customerId,
     customer_name: centerName || "مركز أسنان",
+    order_source: "dental_center",
     status,
     total: 0,
     total_price: indicativeTotal,
@@ -363,6 +364,7 @@ export function CreateOrderView({
         sales_rep_id: user!.id,
         customer_id: selectedCustomerId || "",
         customer_name: customer?.name || "",
+        order_source: "rep",
         status: "draft",
         total: 0,
         text_order: buildOrderText() || undefined,
@@ -433,6 +435,7 @@ export function CreateOrderView({
         sales_rep_id: user!.id,
         customer_id: selectedCustomerId,
         customer_name: customer?.name || "طلبية",
+        order_source: "rep",
         status: "pending",
         total: 0,
         text_order: buildOrderText() || undefined,

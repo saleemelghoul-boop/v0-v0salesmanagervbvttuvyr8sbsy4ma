@@ -175,6 +175,7 @@ export function MyOrdersView() {
       salesRepId: user!.id,
       page: currentPage,
       pageSize: ORDERS_PER_PAGE,
+      source: "rep",
     }),
     {
       revalidateOnFocus: false,
