@@ -6,6 +6,7 @@ import {
   parseCenterProfile,
   serializeCenterProfile,
 } from "./dental-center"
+import { normalizeOrderSource, type OrderSource, type OrderSourceFilter } from "./order-source"
 import { hashPassword, verifyPassword } from "./password"
 import { isValidPhoneDigits, normalizePhone } from "./phone"
 
@@ -46,6 +47,7 @@ export interface Order {
   sales_rep_id: string
   customer_id?: string
   customer_name: string
+  order_source?: OrderSource | string | null
   status: OrderStatus
   total: number
   total_price?: number | null
@@ -893,15 +895,56 @@ class Database {
     )
   }
 
+  /* ---------- Order source ---------- */
+  private orderSourceColumnSupported: boolean | null = null
+
+  private async supportsOrderSourceColumn(): Promise<boolean> {
+    if (this.orderSourceColumnSupported !== null) return this.orderSourceColumnSupported
+    const { error } = await supabase.from("orders").select("order_source").limit(1)
+    // 42703 means the source column has not been added yet; older data still works via account ownership.
+    this.orderSourceColumnSupported = !error || error.code !== "42703"
+    return this.orderSourceColumnSupported
+  }
+
+  private async withOrderSourceColumn(columns: string): Promise<string> {
+    return (await this.supportsOrderSourceColumn()) ? `${columns}, order_source` : columns
+  }
+
+  async getDentalCenterAccountIds(): Promise<string[]> {
+    const { data, error } = await supabase.from("users").select("id, role, email")
+    if (error) {
+      console.error("[v0] Error fetching dental center accounts:", error)
+      return []
+    }
+    return (data || [])
+      .filter((account: { role?: string | null; email?: string | null }) => isDentalCenterAccount(account))
+      .map((account: { id: string }) => account.id)
+  }
+
+  private applyOrderSourceFilter(query: any, source: OrderSourceFilter, centerIds: string[]): any | null {
+    if (source === "all") return query
+    if (source === "dental_center") {
+      if (centerIds.length === 0) return null
+      return query.in("sales_rep_id", centerIds)
+    }
+    if (centerIds.length === 0) return query
+    return query.not("sales_rep_id", "in", `(${centerIds.join(",")})`)
+  }
+
   /* ---------- Orders ---------- */
   async getOrders(options?: {
     status?: OrderStatus | OrderStatus[]
     limit?: number
     offset?: number
+    salesRepId?: string
+    source?: OrderSourceFilter
   }): Promise<Order[]> {
-    let query = supabase
+    const columns = await this.withOrderSourceColumn(
+      "id, sales_rep_id, customer_id, customer_name, status, total, text_order, images, created_at",
+    )
+    let query: any = supabase
       .from("orders")
-      .select("id, sales_rep_id, customer_name, status, total, text_order, images, created_at")
+      .select(columns)
       .order("created_at", { ascending: false })
 
     if (options?.status) {
@@ -910,6 +953,16 @@ class Database {
       } else {
         query = query.eq("status", options.status)
       }
+    }
+
+    if (options?.salesRepId) {
+      query = query.eq("sales_rep_id", options.salesRepId)
+    }
+
+    if (options?.source && options.source !== "all") {
+      const centerIds = await this.getDentalCenterAccountIds()
+      query = this.applyOrderSourceFilter(query, options.source, centerIds)
+      if (!query) return []
     }
 
     if (options?.limit) {
@@ -945,12 +998,15 @@ class Database {
     page: number
     pageSize: number
     salesRepId?: string
+    source?: OrderSourceFilter
   }): Promise<{ orders: Order[]; totalCount: number }> {
-    const { status, page, pageSize, salesRepId } = options
+    const { status, page, pageSize, salesRepId, source = "all" } = options
     const offset = (page - 1) * pageSize
+    const centerIds = source === "all" ? [] : await this.getDentalCenterAccountIds()
+    const columns = await this.withOrderSourceColumn("id, sales_rep_id, customer_name, status, total, created_at")
 
     // Build count query
-    let countQuery = supabase
+    let countQuery: any = supabase
       .from("orders")
       .select("id", { count: "exact", head: true })
       .in("status", status)
@@ -959,10 +1015,13 @@ class Database {
       countQuery = countQuery.eq("sales_rep_id", salesRepId)
     }
 
+    countQuery = this.applyOrderSourceFilter(countQuery, source, centerIds)
+    if (!countQuery) return { orders: [], totalCount: 0 }
+
     // Build data query - only select needed fields, no images for list view
-    let dataQuery = supabase
+    let dataQuery: any = supabase
       .from("orders")
-      .select("id, sales_rep_id, customer_name, status, total, created_at")
+      .select(columns)
       .in("status", status)
       .order("created_at", { ascending: false })
       .range(offset, offset + pageSize - 1)
@@ -970,6 +1029,9 @@ class Database {
     if (salesRepId) {
       dataQuery = dataQuery.eq("sales_rep_id", salesRepId)
     }
+
+    dataQuery = this.applyOrderSourceFilter(dataQuery, source, centerIds)
+    if (!dataQuery) return { orders: [], totalCount: 0 }
 
     const [countResult, dataResult] = await Promise.all([countQuery, dataQuery])
 
@@ -981,41 +1043,60 @@ class Database {
 
   // Get order details with images - only when viewing a specific order
   async getOrderWithDetails(orderId: string): Promise<Order | null> {
+    const columns = await this.withOrderSourceColumn(
+      "id, sales_rep_id, customer_name, status, total, text_order, images, created_at",
+    )
     const { data } = await supabase
       .from("orders")
-      .select("id, sales_rep_id, customer_name, status, total, text_order, images, created_at")
+      .select(columns)
       .eq("id", orderId)
       .single()
 
     return data as Order | null
   }
 
-  // Server-side paginated orders for sales rep - fetches only their orders
+  // Server-side paginated orders for a sales rep or dental center - scoped to their own source
   async getSalesRepOrdersPaginated(options: {
     salesRepId: string
     page: number
     pageSize: number
+    source?: OrderSource
   }): Promise<{ orders: Order[]; totalCount: number }> {
-    const { salesRepId, page, pageSize } = options
+    const { salesRepId, page, pageSize, source } = options
     const offset = (page - 1) * pageSize
 
+    const centerIds = source ? await this.getDentalCenterAccountIds() : []
+    const isCenterAccount = centerIds.includes(salesRepId)
+    if (source === "dental_center" && !isCenterAccount) return { orders: [], totalCount: 0 }
+    if (source === "rep" && isCenterAccount) return { orders: [], totalCount: 0 }
+
+    const columns = await this.withOrderSourceColumn(
+      "id, sales_rep_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
+    )
+
+    const scopeQuery = (query: any) => {
+      query = query.eq("sales_rep_id", salesRepId).neq("status", "deleted")
+      if (source === "dental_center") {
+        query = query.in("sales_rep_id", centerIds)
+      } else if (source === "rep" && centerIds.length > 0) {
+        query = query.not("sales_rep_id", "in", `(${centerIds.join(",")})`)
+      }
+      return query
+    }
+
     // Count query
-    const countQuery = supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .eq("sales_rep_id", salesRepId)
-      .neq("status", "deleted")
+    const countQuery = scopeQuery(
+      supabase.from("orders").select("id", { count: "exact", head: true }),
+    )
 
     // Data query - only essential fields for list view
-    const dataQuery = supabase
-      .from("orders")
-      .select(
-        "id, sales_rep_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
-      )
-      .eq("sales_rep_id", salesRepId)
-      .neq("status", "deleted")
-      .order("created_at", { ascending: false })
-      .range(offset, offset + pageSize - 1)
+    const dataQuery = scopeQuery(
+      supabase
+        .from("orders")
+        .select(columns)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1),
+    )
 
     const [countResult, dataResult] = await Promise.all([countQuery, dataQuery])
 
@@ -1026,12 +1107,22 @@ class Database {
   }
 
   async addOrder(order: Partial<Order>): Promise<Order> {
+    const centerIds = await this.getDentalCenterAccountIds()
+    const resolvedSource: OrderSource =
+      normalizeOrderSource(order.order_source) ??
+      (order.sales_rep_id && centerIds.includes(order.sales_rep_id) ? "dental_center" : "rep")
+    const payload: Partial<Order> = { ...order, order_source: resolvedSource }
+    if (!(await this.supportsOrderSourceColumn())) {
+      delete payload.order_source
+    }
+
+    const columns = await this.withOrderSourceColumn(
+      "id, sales_rep_id, customer_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
+    )
     const { data, error } = await supabase
       .from("orders")
-      .insert(order)
-      .select(
-        "id, sales_rep_id, customer_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
-      )
+      .insert(payload)
+      .select(columns)
       .single()
 
     if (error) {
@@ -1076,10 +1167,18 @@ class Database {
   private readonly centerOrderColumns =
     "id, sales_rep_id, customer_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at"
 
-  async getOwnOrder(orderId: string, ownerId: string): Promise<Order | null> {
+  async getOwnOrder(orderId: string, ownerId: string, source?: OrderSource): Promise<Order | null> {
+    if (source) {
+      const centerIds = await this.getDentalCenterAccountIds()
+      const isCenterAccount = centerIds.includes(ownerId)
+      if (source === "dental_center" && !isCenterAccount) return null
+      if (source === "rep" && isCenterAccount) return null
+    }
+
+    const columns = await this.withOrderSourceColumn(this.centerOrderColumns)
     const { data, error } = await supabase
       .from("orders")
-      .select(this.centerOrderColumns)
+      .select(columns)
       .eq("id", orderId)
       .eq("sales_rep_id", ownerId)
       .maybeSingle()
@@ -1096,6 +1195,9 @@ class Database {
     ownerId: string,
     updates: Partial<Order>,
   ): Promise<Order | null> {
+    const centerIds = await this.getDentalCenterAccountIds()
+    if (!centerIds.includes(ownerId)) return null
+
     const allowedUpdates: Partial<Order> = {}
     if (updates.customer_name !== undefined) allowedUpdates.customer_name = updates.customer_name
     if (updates.status !== undefined) allowedUpdates.status = updates.status
@@ -1106,13 +1208,19 @@ class Database {
     if (updates.text_order !== undefined) allowedUpdates.text_order = updates.text_order
     if (updates.images !== undefined) allowedUpdates.images = updates.images
 
+    const supportsSource = await this.supportsOrderSourceColumn()
+    if (supportsSource) {
+      allowedUpdates.order_source = "dental_center"
+    }
+
+    const columns = supportsSource ? `${this.centerOrderColumns}, order_source` : this.centerOrderColumns
     const { data, error } = await supabase
       .from("orders")
       .update(allowedUpdates)
       .eq("id", orderId)
       .eq("sales_rep_id", ownerId)
       .eq("status", "draft")
-      .select(this.centerOrderColumns)
+      .select(columns)
       .maybeSingle()
 
     if (error) {
@@ -1123,6 +1231,9 @@ class Database {
   }
 
   async deleteOwnDraftOrder(orderId: string, ownerId: string): Promise<boolean> {
+    const centerIds = await this.getDentalCenterAccountIds()
+    if (!centerIds.includes(ownerId)) return false
+
     const { data, error } = await supabase
       .from("orders")
       .delete()
