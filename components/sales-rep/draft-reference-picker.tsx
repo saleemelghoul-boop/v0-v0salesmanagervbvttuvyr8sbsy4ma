@@ -880,12 +880,15 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
 
     if (isGrid) {
       return (
-        <li key={product.id} className="flex min-w-0 flex-col">
+        <li
+          key={product.id}
+          className="flex min-w-0 flex-col rounded-2xl border border-sky-200/70 bg-gradient-to-b from-white to-sky-50/45 p-2 shadow-[0_3px_12px_-6px_rgba(14,116,144,0.14)] transition hover:border-sky-300/80 dark:border-sky-500/25 dark:from-slate-900 dark:to-sky-950/30"
+        >
           <div className="relative">
             {selectedItem ? (
               <div
                 className={cn(
-                  "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[1.75rem] bg-card ring-2 ring-brand-sky",
+                  "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-card ring-2 ring-brand-sky",
                   isMixed && "ring-brand-sky/60",
                 )}
               >
@@ -897,11 +900,17 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 onClick={() => setQuantity(product, 1)}
                 aria-label={`${t("draftPicker.add")} ${product.name}`}
                 className={cn(
-                  "group relative block w-full overflow-hidden rounded-[1.75rem] transition active:scale-[0.97]",
+                  "group relative block w-full overflow-hidden rounded-xl transition active:scale-[0.97]",
                   focusRing,
                 )}
               >
                 <DraftProductVisual product={product} groupName={groupName} size="grid" />
+                <span
+                  aria-hidden="true"
+                  className="absolute start-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-lg border border-sky-200/80 bg-white/90 text-sky-700 shadow-sm backdrop-blur-sm dark:border-sky-500/40 dark:bg-slate-900/85 dark:text-sky-300"
+                >
+                  <Layers className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </span>
                 <span className="absolute bottom-1.5 end-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand-navy text-white shadow-md transition group-hover:scale-105">
                   <Plus className="h-4 w-4" strokeWidth={2.75} aria-hidden="true" />
                 </span>
