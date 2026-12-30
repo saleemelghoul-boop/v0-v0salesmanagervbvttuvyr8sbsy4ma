@@ -56,6 +56,8 @@ export interface Order {
   text_order?: string
   images?: string[]
   created_at: string
+  last_edited_at?: string | null
+  last_edited_by?: string | null
 }
 
 export interface OrderItem {
@@ -910,6 +912,21 @@ class Database {
     return (await this.supportsOrderSourceColumn()) ? `${columns}, order_source` : columns
   }
 
+  /* ---------- Order edit tracking ---------- */
+  private orderEditColumnsSupported: boolean | null = null
+
+  private async supportsOrderEditColumns(): Promise<boolean> {
+    if (this.orderEditColumnsSupported !== null) return this.orderEditColumnsSupported
+    const { error } = await supabase.from("orders").select("last_edited_at, last_edited_by").limit(1)
+    // 42703 means the edit-tracking migration has not been applied yet; editing and locking still work through status.
+    this.orderEditColumnsSupported = !error || error.code !== "42703"
+    return this.orderEditColumnsSupported
+  }
+
+  private async withOrderEditColumns(columns: string): Promise<string> {
+    return (await this.supportsOrderEditColumns()) ? `${columns}, last_edited_at, last_edited_by` : columns
+  }
+
   async getDentalCenterAccountIds(): Promise<string[]> {
     const { data, error } = await supabase.from("users").select("id, role, email")
     if (error) {
@@ -1043,8 +1060,10 @@ class Database {
 
   // Get order details with images - only when viewing a specific order
   async getOrderWithDetails(orderId: string): Promise<Order | null> {
-    const columns = await this.withOrderSourceColumn(
-      "id, sales_rep_id, customer_name, status, total, text_order, images, created_at",
+    const columns = await this.withOrderEditColumns(
+      await this.withOrderSourceColumn(
+        "id, sales_rep_id, customer_name, status, total, text_order, images, created_at",
+      ),
     )
     const { data } = await supabase
       .from("orders")
@@ -1070,8 +1089,10 @@ class Database {
     if (source === "dental_center" && !isCenterAccount) return { orders: [], totalCount: 0 }
     if (source === "rep" && isCenterAccount) return { orders: [], totalCount: 0 }
 
-    const columns = await this.withOrderSourceColumn(
-      "id, sales_rep_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
+    const columns = await this.withOrderEditColumns(
+      await this.withOrderSourceColumn(
+        "id, sales_rep_id, customer_name, status, total, total_price, items, notes, text_order, images, created_at",
+      ),
     )
 
     const scopeQuery = (query: any) => {
@@ -1248,6 +1269,58 @@ class Database {
       return false
     }
     return Boolean(data)
+  }
+
+  /**
+   * Lets a sales rep edit a submitted order while it is still waiting for
+   * sales to print it. The name/owner/status/source filters are part of the
+   * update itself, so the lock is enforced atomically: once sales marks the
+   * order as printed the update matches no row and null is returned.
+   */
+  async updateOwnPendingOrder(
+    orderId: string,
+    ownerId: string,
+    updates: Pick<Partial<Order>, "text_order" | "notes" | "images">,
+  ): Promise<Order | null> {
+    // Dental center accounts keep their own draft-only editing path.
+    const centerIds = await this.getDentalCenterAccountIds()
+    if (centerIds.includes(ownerId)) return null
+
+    const supportsSource = await this.supportsOrderSourceColumn()
+    const supportsEditTracking = await this.supportsOrderEditColumns()
+
+    const allowedUpdates: Partial<Order> = {}
+    if (updates.text_order !== undefined) allowedUpdates.text_order = updates.text_order
+    if (updates.notes !== undefined) allowedUpdates.notes = updates.notes
+    if (updates.images !== undefined) allowedUpdates.images = updates.images
+    if (supportsEditTracking) {
+      allowedUpdates.last_edited_at = new Date().toISOString()
+      allowedUpdates.last_edited_by = ownerId
+    }
+    if (Object.keys(allowedUpdates).length === 0) return null
+
+    const columns = await this.withOrderEditColumns(
+      await this.withOrderSourceColumn(this.centerOrderColumns),
+    )
+
+    let query: any = supabase
+      .from("orders")
+      .update(allowedUpdates)
+      .eq("id", orderId)
+      .eq("sales_rep_id", ownerId)
+      .eq("status", "pending")
+
+    if (supportsSource) {
+      query = query.eq("order_source", "rep")
+    }
+
+    const { data, error } = await query.select(columns).maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error updating pending order:", error)
+      throw error
+    }
+    return (data as unknown as Order | null) ?? null
   }
 
   /* ---------- Order Items ---------- */
