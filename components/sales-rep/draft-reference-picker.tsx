@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { QuantityInput, QuantityStepper } from "@/components/sales-rep/quantity-stepper"
 import { DraftHighlightCards } from "@/components/sales-rep/draft-highlight-cards"
+import { DraftInfoLinks } from "@/components/sales-rep/draft-info-links"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -1222,6 +1223,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             </div>
           ) : !isSearching && !activeGroup ? (
             <>
+              <DraftInfoLinks className="mb-3" />
               <DraftHighlightCards className="mb-6" />
               <section>
                 <div className="mb-3 flex items-center justify-between gap-2">

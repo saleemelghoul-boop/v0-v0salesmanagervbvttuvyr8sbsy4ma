@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { X } from "lucide-react"
+import { Maximize2, X } from "lucide-react"
 import type { DraftHighlightCard } from "@/lib/draft-highlights"
 import { useHistoryOverlay } from "@/lib/history-navigation"
 import { useLanguage } from "@/lib/language-context"
+import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { DRAFT_HIGHLIGHT_ICONS, DRAFT_HIGHLIGHT_KIND_LABEL_KEYS } from "@/components/sales-rep/draft-highlight-visuals"
 
 interface DraftHighlightViewerProps {
@@ -19,15 +20,24 @@ export function DraftHighlightViewer({ open, card, onClose }: DraftHighlightView
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const lightboxOpenRef = useRef(lightboxOpen)
+  lightboxOpenRef.current = lightboxOpen
 
   useHistoryOverlay(open, () => onCloseRef.current(), "draft-highlight-viewer")
+  useHistoryOverlay(open && lightboxOpen, () => setLightboxOpen(false), "draft-highlight-lightbox")
+
+  useEffect(() => {
+    if (!open) setLightboxOpen(false)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     const previousFocus = document.activeElement as HTMLElement | null
     // Capture phase so Escape closes only the card and never the draft picker behind it.
+    // While the image lightbox is above this card, let the lightbox handle Escape instead.
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
+      if (event.key !== "Escape" || lightboxOpenRef.current) return
       event.preventDefault()
       event.stopPropagation()
       onCloseRef.current()
@@ -77,13 +87,26 @@ export function DraftHighlightViewer({ open, card, onClose }: DraftHighlightView
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-5">
           <div className="flex justify-center overflow-hidden rounded-[1.9rem] border border-brand-white/20 bg-brand-white/10 p-1.5 shadow-[0_28px_60px_-30px_rgba(0,0,0,0.7)] sm:p-2.5">
             {showImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={card.imageUrl}
-                alt={label}
-                onError={() => setFailedUrl(card.imageUrl)}
-                className="block h-auto max-h-[56dvh] w-auto max-w-full rounded-[1.5rem] object-contain"
-              />
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                aria-label={t("draftHighlights.openImage")}
+                className="group/image relative block cursor-zoom-in overflow-hidden rounded-[1.5rem] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-cyan/50"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={card.imageUrl}
+                  alt={label}
+                  onError={() => setFailedUrl(card.imageUrl)}
+                  className="block h-auto max-h-[56dvh] w-auto max-w-full rounded-[1.5rem] object-contain"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute end-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-brand-white/25 bg-brand-navy-deep/60 text-brand-white backdrop-blur-md transition group-hover/image:bg-brand-navy-deep/85"
+                >
+                  <Maximize2 className="h-4 w-4" strokeWidth={2.25} />
+                </span>
+              </button>
             ) : (
               <div className="flex w-full flex-col items-center justify-center gap-3 rounded-[1.5rem] bg-brand-navy-deep/30 px-6 py-14 text-center sm:py-20">
                 <span className="flex h-20 w-20 items-center justify-center rounded-[1.75rem] bg-brand-white/15 text-brand-white ring-2 ring-brand-white/45">
@@ -97,7 +120,15 @@ export function DraftHighlightViewer({ open, card, onClose }: DraftHighlightView
           </div>
 
           <div className="rounded-[1.6rem] border border-brand-white/20 bg-brand-white/10 p-4 backdrop-blur-md sm:p-5">
-            <p className="mb-1.5 text-[11px] font-extrabold tracking-wide text-brand-cyan">{label}</p>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <p className="text-[11px] font-extrabold tracking-wide text-brand-cyan">{label}</p>
+              {showImage && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-white/75">
+                  <Maximize2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+                  {t("draftHighlights.imageHint")}
+                </span>
+              )}
+            </div>
             <p
               className="whitespace-pre-wrap text-pretty text-[15px] font-medium leading-relaxed text-brand-white/95"
               dir="auto"
@@ -107,6 +138,13 @@ export function DraftHighlightViewer({ open, card, onClose }: DraftHighlightView
           </div>
         </div>
       </div>
+
+      <ImageLightbox
+        isOpen={lightboxOpen && showImage}
+        imageUrl={card.imageUrl}
+        onClose={() => setLightboxOpen(false)}
+        alt={label}
+      />
     </div>
   )
 }

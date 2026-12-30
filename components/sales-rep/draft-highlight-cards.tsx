@@ -4,9 +4,9 @@ import { useState } from "react"
 import useSWR from "swr"
 import { Waves } from "lucide-react"
 import {
-  createDefaultDraftHighlights,
+  createDefaultDraftPageContent,
   DRAFT_HIGHLIGHTS_SWR_KEY,
-  fetchDraftHighlights,
+  fetchDraftPageContent,
   getActiveDraftHighlights,
   type DraftHighlightCard,
 } from "@/lib/draft-highlights"
@@ -107,14 +107,18 @@ export function DraftHighlightTile({
 
 export function DraftHighlightCards({ className }: { className?: string }) {
   const { t } = useLanguage()
-  const { data: cards = createDefaultDraftHighlights() } = useSWR(DRAFT_HIGHLIGHTS_SWR_KEY, fetchDraftHighlights, {
-    fallbackData: createDefaultDraftHighlights(),
-    revalidateOnFocus: true,
-    revalidateOnReconnect: true,
-    refreshInterval: 30000,
-    keepPreviousData: true,
-  })
-  const activeCards = getActiveDraftHighlights(cards)
+  const { data: content = createDefaultDraftPageContent() } = useSWR(
+    DRAFT_HIGHLIGHTS_SWR_KEY,
+    fetchDraftPageContent,
+    {
+      fallbackData: createDefaultDraftPageContent(),
+      revalidateOnFocus: true,
+      revalidateOnReconnect: true,
+      refreshInterval: 30000,
+      keepPreviousData: true,
+    },
+  )
+  const activeCards = getActiveDraftHighlights(content.cards)
   const [openCardId, setOpenCardId] = useState<string | null>(null)
   const openCard = activeCards.find((card) => card.id === openCardId) ?? null
 

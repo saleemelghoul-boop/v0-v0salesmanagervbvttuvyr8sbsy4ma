@@ -29,6 +29,7 @@ let trail: ForamenNavState[] = []
 let trailIndex = -1
 let traversalPending = false
 let traversalTimer: number | null = null
+let removalRetryTimer: number | null = null
 
 function readNavState(): ForamenNavState | null {
   if (typeof window === "undefined") return null
@@ -105,7 +106,20 @@ function pushOverlayEntry(entryId: string, overlayId: string) {
 }
 
 function popEntriesAbove(entryId: string) {
-  if (typeof window === "undefined" || traversalPending) return
+  if (typeof window === "undefined") return
+  if (traversalPending) {
+    // Another unwind is still in flight. Retry once it settles so closing two
+    // stacked overlays in quick succession does not strand a history entry.
+    if (traversalTimer !== null) {
+      if (removalRetryTimer !== null) window.clearTimeout(removalRetryTimer)
+      removalRetryTimer = window.setTimeout(() => {
+        removalRetryTimer = null
+        if (traversalPending) return
+        if (readNavState()?.entryId === entryId) popEntriesAbove(entryId)
+      }, 150)
+    }
+    return
+  }
   const current = readNavState()
   if (!current) return
 
@@ -362,6 +376,13 @@ export function useHistoryOverlay(open: boolean, onDismiss: () => void, overlayI
       if (!activeEntryId) return
       const current = readNavState()
       if (current?.entryId === activeEntryId) return
+      // A newer overlay stacked above this one may be the one that closed.
+      // Landing on an entry pushed after ours means this overlay stays open.
+      if (current) {
+        const currentIndex = trail.findIndex((entry) => entry.entryId === current.entryId)
+        const ownIndex = trail.findIndex((entry) => entry.entryId === activeEntryId)
+        if (ownIndex >= 0 && currentIndex > ownIndex) return
+      }
       activeEntryRef.current = null
       dismissRef.current()
     }
