@@ -1280,7 +1280,7 @@ class Database {
   async updateOwnPendingOrder(
     orderId: string,
     ownerId: string,
-    updates: Pick<Partial<Order>, "text_order" | "notes">,
+    updates: Pick<Partial<Order>, "text_order" | "notes" | "images">,
   ): Promise<Order | null> {
     // Dental center accounts keep their own draft-only editing path.
     const centerIds = await this.getDentalCenterAccountIds()
@@ -1292,6 +1292,7 @@ class Database {
     const allowedUpdates: Partial<Order> = {}
     if (updates.text_order !== undefined) allowedUpdates.text_order = updates.text_order
     if (updates.notes !== undefined) allowedUpdates.notes = updates.notes
+    if (updates.images !== undefined) allowedUpdates.images = updates.images
     if (supportsEditTracking) {
       allowedUpdates.last_edited_at = new Date().toISOString()
       allowedUpdates.last_edited_by = ownerId

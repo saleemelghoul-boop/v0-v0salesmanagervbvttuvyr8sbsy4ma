@@ -492,6 +492,13 @@ const translations: Record<Language, Record<string, string>> = {
     "repOrders.decrease": "تقليل الكمية",
     "repOrders.editLine": "تعديل نص الصنف",
     "repOrders.emptyError": "لا يمكن حفظ طلبية فارغة",
+    "repOrders.images": "الصور المرفقة",
+    "repOrders.noImages": "لا توجد صور مرفقة",
+    "repOrders.addImages": "إضافة صور",
+    "repOrders.uploadingImages": "جاري رفع الصور...",
+    "repOrders.removeImage": "حذف الصورة",
+    "repOrders.imageAlt": "صورة الطلبية",
+    "repOrders.imageUploadError": "تعذر رفع الصور",
   },
   en: {
     "app.title": "Foramen",
@@ -967,6 +974,13 @@ const translations: Record<Language, Record<string, string>> = {
     "repOrders.decrease": "Decrease quantity",
     "repOrders.editLine": "Edit item text",
     "repOrders.emptyError": "An empty order cannot be saved",
+    "repOrders.images": "Attached images",
+    "repOrders.noImages": "No attached images",
+    "repOrders.addImages": "Add images",
+    "repOrders.uploadingImages": "Uploading images...",
+    "repOrders.removeImage": "Remove image",
+    "repOrders.imageAlt": "Order image",
+    "repOrders.imageUploadError": "Could not upload images",
   },
 }
 

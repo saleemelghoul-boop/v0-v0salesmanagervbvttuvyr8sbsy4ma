@@ -1,8 +1,16 @@
 "use client"
 
-import { useState } from "react"
-import { BookOpen, Loader2, Save, X } from "lucide-react"
+import { useEffect, useRef, useState, type ChangeEvent } from "react"
+import { BookOpen, ImagePlus, Loader2, Save, X } from "lucide-react"
 import { db, type Order } from "@/lib/database"
+import {
+  buildOrderImagePath,
+  createOrderImageKey,
+  deleteUnusedOrderImages,
+  getOrderImagePathFromUrl,
+  getOrderImageUploadErrorMessage,
+  uploadOrderImage,
+} from "@/lib/order-image-upload"
 import { useLanguage } from "@/lib/language-context"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
@@ -45,6 +53,107 @@ export function RepOrderEditForm({ order, ownerId, onSaved, onCancel, onLocked }
   const [addedItems, setAddedItems] = useState<DraftReferenceItem[]>([])
   const [pickerOpen, setPickerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [images, setImages] = useState<string[]>(() => order.images ?? [])
+  const [uploadingImages, setUploadingImages] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState({ completed: 0, total: 0 })
+  const persistedImagePathsRef = useRef<Set<string>>(
+    new Set(
+      (order.images ?? [])
+        .map((image) => getOrderImagePathFromUrl(image))
+        .filter((path): path is string => Boolean(path)),
+    ),
+  )
+  const pendingUploadPathsRef = useRef<Set<string>>(new Set())
+  const removedImagePathsRef = useRef<Set<string>>(new Set())
+
+  // Uploads that were never saved are removed from storage when the form closes.
+  useEffect(() => {
+    const pendingPaths = pendingUploadPathsRef
+    return () => {
+      const paths = Array.from(pendingPaths.current)
+      pendingPaths.current.clear()
+      if (paths.length > 0) void deleteUnusedOrderImages(paths)
+    }
+  }, [])
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const handleAddImages = () => {
+    if (uploadingImages || saving) return
+    fileInputRef.current?.click()
+  }
+
+  const handleFilesSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || [])
+    event.target.value = ""
+    if (files.length === 0) return
+
+    const folder = `orders/${ownerId}/order-${order.id}`
+    setUploadingImages(true)
+    setUploadProgress({ completed: 0, total: files.length })
+    let completed = 0
+    const failures: unknown[] = []
+
+    try {
+      const uploads = files.map(async (file) => {
+        const path = buildOrderImagePath(folder, createOrderImageKey("image"))
+        try {
+          const imageUrl = await uploadOrderImage(file, path)
+          pendingUploadPathsRef.current.add(path)
+          return imageUrl
+        } catch (error) {
+          console.error("[v0] Rep order edit image upload error:", error)
+          failures.push(error)
+          return null
+        } finally {
+          completed += 1
+          setUploadProgress({ completed, total: files.length })
+        }
+      })
+
+      const uploadedImages = (await Promise.all(uploads)).filter(
+        (imageUrl): imageUrl is string => imageUrl !== null,
+      )
+      if (uploadedImages.length > 0) {
+        setImages((prev) => [...prev, ...uploadedImages])
+      }
+
+      if (failures.length > 0) {
+        const message = getOrderImageUploadErrorMessage(failures[0])
+        toast({
+          title: t("repOrders.imageUploadError"),
+          description:
+            uploadedImages.length > 0
+              ? `تم رفع ${uploadedImages.length} من ${files.length} صور فقط. ${message}`
+              : message,
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error("[v0] Rep order edit image upload error:", error)
+      toast({
+        title: t("repOrders.imageUploadError"),
+        description: getOrderImageUploadErrorMessage(error),
+        variant: "destructive",
+      })
+    } finally {
+      setUploadingImages(false)
+    }
+  }
+
+  const handleRemoveImage = (url: string) => {
+    if (saving) return
+    const path = getOrderImagePathFromUrl(url)
+    if (path) {
+      if (pendingUploadPathsRef.current.has(path)) {
+        pendingUploadPathsRef.current.delete(path)
+        void deleteUnusedOrderImages([path])
+      } else if (persistedImagePathsRef.current.has(path)) {
+        removedImagePathsRef.current.add(path)
+      }
+    }
+    setImages((prev) => prev.filter((image) => image !== url))
+  }
 
   const updateLineQuantity = (lineId: string, quantity: number) => {
     setLines((prev) =>
@@ -98,7 +207,7 @@ export function RepOrderEditForm({ order, ownerId, onSaved, onCancel, onLocked }
   }
 
   const handleSave = async () => {
-    if (saving) return
+    if (saving || uploadingImages) return
 
     const itemTexts = [
       ...lines.map((line) => line.text.trim()).filter(Boolean),
@@ -115,18 +224,28 @@ export function RepOrderEditForm({ order, ownerId, onSaved, onCancel, onLocked }
 
     const textOrder = buildRepOrderText(notes, nextLines, t("createOrderView.draftReferenceBlockTitle"))
 
-    if (!textOrder && (order.images?.length ?? 0) === 0) {
+    if (!textOrder && images.length === 0) {
       toast({ title: t("repOrders.emptyError"), variant: "destructive" })
       return
     }
 
+    const originalImages = order.images ?? []
+    const imagesChanged =
+      images.length !== originalImages.length || images.some((image, index) => image !== originalImages[index])
+    const updates: Parameters<typeof db.updateOwnPendingOrder>[2] = { text_order: textOrder }
+    if (imagesChanged) updates.images = images
+
     setSaving(true)
     try {
-      const updated = await db.updateOwnPendingOrder(order.id, ownerId, { text_order: textOrder })
+      const updated = await db.updateOwnPendingOrder(order.id, ownerId, updates)
       if (!updated) {
         onLocked()
         return
       }
+      const removedPaths = Array.from(removedImagePathsRef.current)
+      removedImagePathsRef.current.clear()
+      pendingUploadPathsRef.current.clear()
+      if (removedPaths.length > 0) void deleteUnusedOrderImages(removedPaths)
       toast({ title: t("repOrders.saved") })
       onSaved(updated)
     } catch (error) {
@@ -291,11 +410,76 @@ export function RepOrderEditForm({ order, ownerId, onSaved, onCancel, onLocked }
         </Button>
       </div>
 
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="font-semibold">{t("repOrders.images")}</h4>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={handleFilesSelected}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleAddImages}
+            disabled={uploadingImages || saving}
+          >
+            {uploadingImages ? (
+              <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ImagePlus className="ml-2 h-4 w-4" aria-hidden="true" />
+            )}
+            {uploadingImages
+              ? `${t("repOrders.uploadingImages")} (${uploadProgress.completed}/${uploadProgress.total})`
+              : t("repOrders.addImages")}
+          </Button>
+        </div>
+        {images.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("repOrders.noImages")}</p>
+        ) : (
+          <ul className="grid grid-cols-3 gap-2">
+            {images.map((image) => (
+              <li key={image} className="relative">
+                <img
+                  src={image}
+                  alt={t("repOrders.imageAlt")}
+                  loading="lazy"
+                  className="h-24 w-full rounded-lg border border-border/70 object-cover"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="destructive"
+                  className="absolute left-1 top-1 h-7 w-7 rounded-full"
+                  onClick={() => handleRemoveImage(image)}
+                  disabled={saving}
+                  aria-label={t("repOrders.removeImage")}
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="flex gap-2 pt-2">
-        <Button type="button" variant="outline" className="flex-1" onClick={onCancel} disabled={saving}>
+        <Button
+          type="button"
+          variant="outline"
+          className="flex-1"
+          onClick={onCancel}
+          disabled={saving || uploadingImages}
+        >
           {t("button.cancel")}
         </Button>
-        <Button type="button" className="flex-1" onClick={handleSave} disabled={saving}>
+        <Button type="button" className="flex-1" onClick={handleSave} disabled={saving || uploadingImages}>
           {saving ? (
             <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
