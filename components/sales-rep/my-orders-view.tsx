@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ShoppingCart, Calendar, DollarSign, Edit, Send, Trash2, RefreshCw, ImageIcon, ChevronLeft, ChevronRight } from "lucide-react"
+import { ShoppingCart, Calendar, DollarSign, Edit, Send, Trash2, RefreshCw, ImageIcon, ChevronLeft, ChevronRight, Lock, Pencil, History } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { LazyImageGrid } from "@/components/ui/lazy-image"
 import { ImageLightbox } from "@/components/ui/image-lightbox"
@@ -16,6 +16,8 @@ import { useHistoryOverlay } from "@/lib/history-navigation"
 import { useToast } from "@/hooks/use-toast"
 import { formatOrderDate, formatOrderDateTime } from "@/lib/format-date"
 import { deleteUnusedOrderImages, getOrderImagesForOrders } from "@/lib/order-image-upload"
+import { useLanguage } from "@/lib/language-context"
+import { RepOrderEditForm } from "@/components/sales-rep/rep-order-edit-form"
 
 // Skeleton component for loading state
 const OrderSkeleton = memo(function OrderSkeleton() {
@@ -63,6 +65,7 @@ const OrderCard = memo(function OrderCard({
   onViewDetails: (order: Order) => void
   onDelete: (orderId: string) => void
 }) {
+  const { t } = useLanguage()
   return (
     <Card className={`hover:shadow-lg transition-shadow ${isSelected ? "ring-2 ring-primary" : ""}`}>
       <CardContent className="p-4">
@@ -78,7 +81,7 @@ const OrderCard = memo(function OrderCard({
                 />
               )}
               <div className="flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-semibold">{order.customer_name}</h3>
                   {order.status === "draft" ? (
                     <Badge variant="secondary" className="bg-yellow-100 text-yellow-700">
@@ -95,6 +98,18 @@ const OrderCard = memo(function OrderCard({
                   ) : (
                     <Badge variant="secondary">ملغية</Badge>
                   )}
+                  {order.status === "pending" && (
+                    <Badge variant="outline" className="border-emerald-300 text-emerald-700">
+                      <Pencil className="ml-1 h-3 w-3" aria-hidden="true" />
+                      {t("repOrders.editable")}
+                    </Badge>
+                  )}
+                  {order.status === "printed" && (
+                    <Badge variant="outline" className="border-slate-300 text-slate-600">
+                      <Lock className="ml-1 h-3 w-3" aria-hidden="true" />
+                      {t("repOrders.locked")}
+                    </Badge>
+                  )}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
@@ -105,6 +120,13 @@ const OrderCard = memo(function OrderCard({
                     <span className="flex items-center gap-1 numeric">
                       <DollarSign className="h-3 w-3" />
                       {order.total.toFixed(2)} د.ع
+                    </span>
+                  )}
+                  {order.last_edited_at && (
+                    <span className="flex items-center gap-1">
+                      <History className="h-3 w-3" />
+                      {t("repOrders.lastEdited")}:{" "}
+                      <span className="numeric">{formatOrderDateTime(order.last_edited_at)}</span>
                     </span>
                   )}
                 </div>
@@ -119,8 +141,12 @@ const OrderCard = memo(function OrderCard({
               className="flex-1"
               disabled={actionInProgress === order.id}
             >
-              {order.status === "draft" ? <Edit className="ml-2 h-4 w-4" /> : null}
-              {order.status === "draft" ? "عرض وتعديل المسودة" : "عرض التفاصيل"}
+              {(order.status === "draft" || order.status === "pending") && <Edit className="ml-2 h-4 w-4" />}
+              {order.status === "draft"
+                ? "عرض وتعديل المسودة"
+                : order.status === "pending"
+                  ? t("repOrders.viewAndEdit")
+                  : "عرض التفاصيل"}
             </Button>
             <Button
               size="sm"
@@ -147,7 +173,9 @@ const ORDERS_PER_PAGE = 15
 export function MyOrdersView() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const { t } = useLanguage()
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [isEditingOrder, setIsEditingOrder] = useState(false)
   const [orderItems, setOrderItems] = useState<OrderItem[]>([])
   const [orderDetailsLoading, setOrderDetailsLoading] = useState(false)
   const [fullScreenImage, setFullScreenImage] = useState<string | null>(null)
@@ -253,6 +281,7 @@ export function MyOrdersView() {
   const viewOrderDetails = useCallback((order: Order) => {
     // Immediately show modal with basic order info - no blocking
     setSelectedOrder(order)
+    setIsEditingOrder(false)
     setOrderItems([])
     setOrderDetailsLoading(true)
     
@@ -311,6 +340,30 @@ export function MyOrdersView() {
       setActionInProgress(null)
     }
   }
+
+  const handleOrderSaved = useCallback(
+    (updated: Order) => {
+      setSelectedOrder(updated)
+      setIsEditingOrder(false)
+      mutate()
+    },
+    [mutate],
+  )
+
+  const handleEditLocked = useCallback(
+    async (orderId: string) => {
+      setIsEditingOrder(false)
+      toast({ title: t("repOrders.saveLocked"), variant: "destructive" })
+      try {
+        const fullOrder = await db.getOrderWithDetails(orderId)
+        if (fullOrder) setSelectedOrder(fullOrder)
+      } catch (error) {
+        console.error("[v0] Error refreshing locked order:", error)
+      }
+      mutate()
+    },
+    [mutate, toast, t],
+  )
 
   const deleteOrder = async (orderId: string) => {
     if (confirm("هل أنت متأكد من حذف هذه الطلبية؟ لا يمكن التراجع عن هذا الإجراء.")) {
@@ -438,6 +491,7 @@ export function MyOrdersView() {
         open={!!selectedOrder}
         onOpenChange={(open) => {
           if (!open && !fullScreenImage) {
+            setIsEditingOrder(false)
             setSelectedOrder(null)
           }
         }}
@@ -460,7 +514,16 @@ export function MyOrdersView() {
           <DialogHeader>
             <DialogTitle>تفاصيل الطلبية</DialogTitle>
           </DialogHeader>
-          {selectedOrder && (
+          {selectedOrder &&
+            (isEditingOrder ? (
+              <RepOrderEditForm
+                order={selectedOrder}
+                ownerId={user!.id}
+                onSaved={handleOrderSaved}
+                onCancel={() => setIsEditingOrder(false)}
+                onLocked={() => void handleEditLocked(selectedOrder.id)}
+              />
+            ) : (
             <div className="space-y-4">
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
@@ -489,7 +552,26 @@ export function MyOrdersView() {
                         : "معلقة"}
                   </Badge>
                 </div>
+                {selectedOrder.last_edited_at && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">{t("repOrders.lastEdited")}:</span>
+                    <span className="font-medium numeric">{formatOrderDateTime(selectedOrder.last_edited_at)}</span>
+                  </div>
+                )}
               </div>
+
+              {selectedOrder.status === "pending" && (
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                  <Pencil className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t("repOrders.editableNotice")}</span>
+                </div>
+              )}
+              {selectedOrder.status === "printed" && (
+                <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t("repOrders.lockedNotice")}</span>
+                </div>
+              )}
 
               {selectedOrder?.text_order && (
                 <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
@@ -545,7 +627,18 @@ export function MyOrdersView() {
                 </div>
               )}
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {selectedOrder.status === "pending" && (
+                  <Button
+                    onClick={() => setIsEditingOrder(true)}
+                    variant="outline"
+                    className="flex-1"
+                    disabled={actionInProgress === selectedOrder.id}
+                  >
+                    <Pencil className="ml-2 h-4 w-4" />
+                    {t("repOrders.editOrder")}
+                  </Button>
+                )}
                 {selectedOrder.status === "draft" && (
                   <Button
                     onClick={() => sendDraftOrder(selectedOrder.id)}
@@ -571,7 +664,7 @@ export function MyOrdersView() {
                 )}
               </div>
             </div>
-          )}
+            ))}
         </DialogContent>
       </Dialog>
 
