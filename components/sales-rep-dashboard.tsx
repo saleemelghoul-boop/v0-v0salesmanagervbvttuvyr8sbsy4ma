@@ -12,6 +12,7 @@ import { useTheme } from "next-themes"
 import { BroadcastMessageDisplay } from "@/components/broadcast-message-display"
 import { BottomNav } from "@/components/bottom-nav"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
+import { TopDateTimeBar } from "@/components/top-date-time-bar"
 import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
 import { useTabHistory } from "@/lib/history-navigation"
 
@@ -90,6 +91,7 @@ export function SalesRepDashboard() {
 
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0">
+      <TopDateTimeBar />
       <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/80 shadow-lg">
         <div className="flex h-16 items-center justify-between px-4 md:px-6 max-w-7xl mx-auto">
           <div className="flex min-w-0 items-center gap-3">
