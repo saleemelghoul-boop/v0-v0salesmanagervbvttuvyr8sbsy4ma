@@ -784,13 +784,13 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             onClick={() => openGroup(group.id)}
             aria-label={`${t("draftPicker.openGroup")} ${group.name} — ${itemCount} ${t("draftPicker.itemsUnit")}`}
             className={cn(
-              "group flex w-full flex-col items-center gap-2 rounded-3xl p-1.5 text-center transition active:scale-[0.97]",
+              "group flex h-full w-full flex-col items-center gap-2 rounded-3xl border border-sky-200/80 bg-gradient-to-br from-sky-50/95 via-sky-50/75 to-white p-2.5 text-center shadow-[0_4px_14px_-6px_rgba(14,116,144,0.16)] transition hover:border-sky-300/90 hover:shadow-[0_8px_20px_-8px_rgba(14,116,144,0.24)] active:scale-[0.97] dark:border-sky-500/30 dark:from-sky-950/50 dark:via-slate-900/70 dark:to-slate-900",
               focusRing,
             )}
           >
-            <span className="relative flex aspect-square w-full items-center justify-center rounded-[2rem] bg-brand-white ring-1 ring-primary/10 transition group-hover:ring-2 group-hover:ring-brand-sky/50">
+            <span className="relative flex aspect-square w-full items-center justify-center rounded-[1.5rem] bg-brand-white ring-1 ring-sky-200/70 transition group-hover:ring-2 group-hover:ring-brand-sky/50">
               {groupImage ? (
-                <span className="absolute inset-0 overflow-hidden rounded-[2rem]" aria-hidden="true">
+                <span className="absolute inset-0 overflow-hidden rounded-[1.5rem]" aria-hidden="true">
                   <Image
                     src={groupImage}
                     alt=""
@@ -826,7 +826,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           onClick={() => openGroup(group.id)}
           aria-label={`${t("draftPicker.openGroup")} ${group.name} — ${itemCount} ${t("draftPicker.itemsUnit")}`}
           className={cn(
-            "group flex w-full items-center gap-3 rounded-3xl border border-border/80 bg-card p-3 text-start shadow-[0_2px_12px_rgba(15,23,42,0.05)] transition hover:border-brand-sky/60 active:scale-[0.99]",
+            "group flex w-full items-center gap-3 rounded-3xl border border-sky-200/80 bg-gradient-to-l from-sky-50/95 via-sky-50/65 to-white p-3 text-start shadow-[0_4px_14px_-6px_rgba(14,116,144,0.14)] transition hover:border-sky-300/90 hover:shadow-[0_8px_20px_-8px_rgba(14,116,144,0.22)] active:scale-[0.99] dark:border-sky-500/30 dark:from-sky-950/50 dark:via-slate-900/70 dark:to-slate-900",
             focusRing,
           )}
         >
