@@ -15,6 +15,7 @@ import { ManageTargetDeductionsView } from "@/components/admin/manage-target-ded
 import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
 import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
 import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
+import { PromoterVisitsStats } from "@/components/admin/promoter-visits-stats"
 import { ManagementHubDialog, type ManagementHubTab } from "@/components/admin/management-hub-dialog"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
@@ -31,6 +32,7 @@ type AdminTab =
   | "orders"
   | "admins"
   | "stats"
+  | "promoters"
   | "broadcast"
   | "targets"
   | "advances"
@@ -45,6 +47,7 @@ const ADMIN_TABS: AdminTab[] = [
   "targets",
   "bank_transfers",
   "stats",
+  "promoters",
   "reps",
   "admins",
   "centers",
@@ -78,7 +81,7 @@ export function AdminDashboard() {
     exitHint: t("nav.exitHint"),
   })
 
-  const isManagementTab = ["stats", "reps", "admins", "centers", "advances"].includes(activeTab)
+  const isManagementTab = ["stats", "promoters", "reps", "admins", "centers", "advances"].includes(activeTab)
 
   const handleHubSelect = (tab: ManagementHubTab) => {
     setIsHubOpen(false)
@@ -237,6 +240,7 @@ export function AdminDashboard() {
         {activeTab === "advances" && hasFullPermission && <ManageAdvancesView />}
         {activeTab === "bank_transfers" && hasFullPermission && <ManageBankTransfersView />}
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
+        {activeTab === "promoters" && hasFullPermission && <PromoterVisitsStats />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
         {activeTab === "admins" && hasFullPermission && <ManageAdminsView />}

@@ -1400,6 +1400,7 @@ class Database {
     let query = supabase
       .from("notifications")
       .select("id, user_id, message, type, is_read, created_at, related_order_id")
+      .neq("type", "promoter_visit")
       .order("created_at", { ascending: false })
 
     if (options?.userId) {
