@@ -1063,9 +1063,9 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
       role="dialog"
       aria-modal="true"
       aria-labelledby="draft-picker-title"
-      className="draft-picker-surface fixed inset-0 z-[80] flex h-[100dvh] min-h-screen w-full flex-col overflow-hidden bg-background text-foreground outline-none"
+      className="draft-picker-surface fixed inset-0 z-[80] flex h-[100dvh] min-h-screen w-full flex-col overflow-hidden bg-[#FFFFFF] text-foreground outline-none dark:bg-background"
     >
-      <header className="sticky top-0 z-30 shrink-0 border-b border-border/70 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+      <header className="sticky top-0 z-30 shrink-0 border-b border-border/70 bg-[#FFFFFF]/95 backdrop-blur supports-[backdrop-filter]:bg-[#FFFFFF]/90 dark:bg-background/95">
         <div className="mx-auto w-full max-w-4xl px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6">
           <div className="flex items-center gap-3">
             <button
@@ -1073,7 +1073,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
               onClick={() => handleOpenChange(false)}
               aria-label={t("draftPicker.back")}
               className={cn(
-                "flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-primary shadow-sm transition hover:border-brand-sky/60 active:scale-95",
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#00B0F0]/30 bg-[#E3F5FE] text-[#0B7FAD] shadow-sm transition hover:border-[#00B0F0]/55 hover:bg-[#D2EEFC] active:scale-95 dark:border-[#00B0F0]/35 dark:bg-[#0E2A40] dark:text-[#64D2FF]",
                 focusRing,
               )}
             >
