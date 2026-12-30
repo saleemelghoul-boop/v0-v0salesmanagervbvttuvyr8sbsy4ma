@@ -467,76 +467,135 @@ export function OrdersManagementView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h2 className="text-xl font-semibold">إدارة الطلبيات</h2>
-          <p className="text-sm text-muted-foreground">إجمالي: {pendingCount + printedCount} طلبية</p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {selectedOrders.size > 0 && (
-            <Button size="sm" variant="destructive" onClick={bulkDeleteOrders}>
-              <Trash2 className="ml-2 h-4 w-4" />
-              حذف ({selectedOrders.size})
-            </Button>
-          )}
-          <Button size="sm" variant="outline" onClick={refreshOrders} disabled={isValidating}>
-            <RefreshCw className={`ml-2 h-4 w-4 ${isValidating ? 'animate-spin' : ''}`} />
-            {isValidating ? 'جاري التحديث...' : 'تحديث'}
-          </Button>
+      {/* Navy Foramen gradient summary hero card */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-l from-[#141A52] via-[#292E81] to-[#0B7FAD] p-5 text-white shadow-[0_12px_32px_-12px_rgba(20,26,82,0.45)] sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-10 -top-12 h-40 w-40 rounded-full bg-[#00B0F0]/25 blur-2xl"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#64D2FF]" aria-hidden="true" />
+              {activeTab === "pending" ? "عرض: الطلبيات المعلقة" : "عرض: الطلبيات المطبوعة"}
+            </div>
+            <h2 className="text-xl font-extrabold tracking-tight !text-white sm:text-2xl">إدارة الطلبيات</h2>
+            <p className="text-xs font-medium text-white/80 sm:text-sm">
+              {selectedRepId === "all"
+                ? "جميع المندوبين — متابعة فورية لحالة الطلبيات"
+                : `مصفّى حسب: ${salesReps.find((r) => r.id === selectedRepId)?.full_name || salesReps.find((r) => r.id === selectedRepId)?.username || "مندوب"}`}
+            </p>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur-md">
+            <div className="text-end">
+              <p className="text-[11px] font-semibold text-white/80">إجمالي الطلبيات</p>
+              <p className="numeric text-2xl font-extrabold leading-tight text-white sm:text-3xl">
+                {pendingCount + printedCount}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <Users className="h-5 w-5 text-muted-foreground" />
-        <Select
-          value={selectedRepId}
-          onValueChange={(value) => {
-            setSelectedRepId(value)
-            setPendingPage(1)
-            setPrintedPage(1)
-          }}
-        >
-          <SelectTrigger className="w-full md:w-[280px]">
-            <SelectValue placeholder="اختر المندوب" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">جميع المندوبين</SelectItem>
-            {salesReps.map((rep) => (
-              <SelectItem key={rep.id} value={rep.id}>
-                {rep.full_name || rep.username}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {selectedRepId !== "all" && (
-          <Button variant="ghost" size="sm" onClick={() => setSelectedRepId("all")} className="text-muted-foreground">
-            <X className="h-4 w-4 ml-1" />
-            إلغاء الفلتر
-          </Button>
-        )}
+      {/* Unified filter & refresh toolbar */}
+      <div className="rounded-2xl border border-border/90 bg-card/95 p-3 shadow-sm backdrop-blur-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+              <Users className="h-4.5 w-4.5" aria-hidden="true" />
+            </div>
+            <Select
+              value={selectedRepId}
+              onValueChange={(value) => {
+                setSelectedRepId(value)
+                setPendingPage(1)
+                setPrintedPage(1)
+              }}
+            >
+              <SelectTrigger className="h-10 min-w-[180px] flex-1 rounded-xl border-border/90 bg-background sm:max-w-[280px]">
+                <SelectValue placeholder="اختر المندوب" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">جميع المندوبين</SelectItem>
+                {salesReps.map((rep) => (
+                  <SelectItem key={rep.id} value={rep.id}>
+                    {rep.full_name || rep.username}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedRepId !== "all" && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedRepId("all")}
+                className="h-10 rounded-xl text-muted-foreground hover:text-foreground"
+              >
+                <X className="ml-1 h-4 w-4" />
+                إلغاء الفلتر
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedOrders.size > 0 && (
+              <Button size="sm" variant="destructive" onClick={bulkDeleteOrders} className="h-10 rounded-xl px-4">
+                <Trash2 className="ml-2 h-4 w-4" />
+                حذف ({selectedOrders.size})
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={refreshOrders}
+              disabled={isValidating}
+              className="h-10 rounded-xl border-border/90 bg-background px-4 font-semibold"
+            >
+              <RefreshCw className={`ml-2 h-4 w-4 ${isValidating ? "animate-spin" : ""}`} />
+              {isValidating ? "جاري التحديث..." : "تحديث"}
+            </Button>
+          </div>
+        </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "pending" | "printed")} className="w-full">
-        {/* Compact 2-column summary stat cards */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+        {/* High-contrast 2-column summary stat cards */}
+        <div className="mb-4 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab("pending")}
+            className={`flex items-center justify-between rounded-2xl border p-4 text-start transition-all duration-200 ${
+              activeTab === "pending"
+                ? "border-amber-400 bg-amber-50/80 shadow-[0_8px_22px_-12px_rgba(217,119,6,0.45)] ring-1 ring-amber-300/70 dark:border-amber-500/50 dark:bg-amber-950/35"
+                : "border-amber-200/80 bg-card hover:border-amber-300 hover:bg-amber-50/40 dark:border-amber-500/25 dark:hover:bg-amber-950/20"
+            }`}
+          >
             <div>
-              <p className="text-xs font-medium text-slate-500">معلقة</p>
-              <p className="text-xl font-bold text-[#292E81] dark:text-sky-300 numeric mt-0.5">{pendingCount}</p>
+              <p className="text-xs font-bold text-amber-800 dark:text-amber-300">معلقة</p>
+              <p className="numeric mt-1 text-2xl font-extrabold text-[#141A52] dark:text-white">{pendingCount}</p>
             </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70">
-              <Clock className="h-4 w-4" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
+              <Clock className="h-5 w-5" strokeWidth={2.2} />
             </div>
-          </div>
-          <div className="bg-white dark:bg-card border border-slate-200 dark:border-border rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("printed")}
+            className={`flex items-center justify-between rounded-2xl border p-4 text-start transition-all duration-200 ${
+              activeTab === "printed"
+                ? "border-emerald-400 bg-emerald-50/80 shadow-[0_8px_22px_-12px_rgba(5,150,105,0.45)] ring-1 ring-emerald-300/70 dark:border-emerald-500/50 dark:bg-emerald-950/35"
+                : "border-emerald-200/80 bg-card hover:border-emerald-300 hover:bg-emerald-50/40 dark:border-emerald-500/25 dark:hover:bg-emerald-950/20"
+            }`}
+          >
             <div>
-              <p className="text-xs font-medium text-slate-500">مطبوعة</p>
-              <p className="text-xl font-bold text-[#292E81] dark:text-sky-300 numeric mt-0.5">{printedCount}</p>
+              <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">مطبوعة</p>
+              <p className="numeric mt-1 text-2xl font-extrabold text-[#141A52] dark:text-white">{printedCount}</p>
             </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70">
-              <Printer className="h-4 w-4" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm">
+              <Printer className="h-5 w-5" strokeWidth={2.2} />
             </div>
-          </div>
+          </button>
         </div>
 
         <TabsList className="grid w-full grid-cols-2 h-auto p-1 bg-muted/70 rounded-2xl border border-border">
