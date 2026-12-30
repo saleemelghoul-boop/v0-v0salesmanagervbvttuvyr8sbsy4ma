@@ -12,11 +12,13 @@ import {
   Target,
   Users,
   Wallet,
+  Wrench,
   X,
 } from "lucide-react"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { DownloadReportButton } from "@/components/admin/download-report-button"
 import {
   Dialog,
   DialogClose,
@@ -131,6 +133,28 @@ export function ManagementHubDialog({ open, onOpenChange, activeTab, onSelect }:
                 )
               })}
             </div>
+
+            <section
+              aria-labelledby="hub-tools-title"
+              className="mt-4 rounded-2xl border-2 border-border bg-card p-4 shadow-sm sm:mt-5 sm:p-5"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent-strong ring-1 ring-accent/20">
+                    <Wrench className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 id="hub-tools-title" className="text-sm font-extrabold text-foreground sm:text-base">
+                      {t("hub.toolsTitle")}
+                    </h2>
+                    <p className="mt-0.5 text-pretty text-xs font-medium leading-relaxed text-muted-foreground">
+                      {t("hub.toolsDescription")}
+                    </p>
+                  </div>
+                </div>
+                <DownloadReportButton className="w-full sm:w-auto" />
+              </div>
+            </section>
           </div>
         </div>
       </DialogContent>

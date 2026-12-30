@@ -17,7 +17,6 @@ import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfer
 import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
 import { PromoterVisitsStats } from "@/components/admin/promoter-visits-stats"
 import { ManagementHubDialog, type ManagementHubTab } from "@/components/admin/management-hub-dialog"
-import { DownloadReportButton } from "@/components/admin/download-report-button"
 import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
 import { useTheme } from "next-themes"
 import { BottomNav } from "@/components/bottom-nav"
@@ -113,7 +112,6 @@ export function AdminDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {hasFullPermission && <DownloadReportButton />}
             <NotificationToggleButton />
             <LanguageSwitcher />
             <Button
