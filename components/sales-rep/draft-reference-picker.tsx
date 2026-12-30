@@ -880,7 +880,10 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
 
     if (isGrid) {
       return (
-        <li key={product.id} className="flex min-w-0 flex-col">
+        <li
+          key={product.id}
+          className="flex min-w-0 flex-col rounded-2xl border-2 border-[#F59E0B] bg-card p-2 transition hover:border-amber-600 dark:border-amber-500"
+        >
           <div className="relative">
             {selectedItem ? (
               <div
