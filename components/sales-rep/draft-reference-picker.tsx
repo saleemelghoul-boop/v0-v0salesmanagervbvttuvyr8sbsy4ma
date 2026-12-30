@@ -784,11 +784,11 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             onClick={() => openGroup(group.id)}
             aria-label={`${t("draftPicker.openGroup")} ${group.name} — ${itemCount} ${t("draftPicker.itemsUnit")}`}
             className={cn(
-              "group flex h-full w-full flex-col items-center gap-2 rounded-3xl border border-sky-200/80 bg-gradient-to-br from-sky-50/95 via-sky-50/75 to-white p-2.5 text-center shadow-[0_4px_14px_-6px_rgba(14,116,144,0.16)] transition hover:border-sky-300/90 hover:shadow-[0_8px_20px_-8px_rgba(14,116,144,0.24)] active:scale-[0.97] dark:border-sky-500/30 dark:from-sky-950/50 dark:via-slate-900/70 dark:to-slate-900",
+              "group flex h-full w-full flex-col items-center gap-2 rounded-3xl border border-brand-sky/35 bg-gradient-to-br from-secondary/80 via-secondary/45 to-card p-2.5 text-center shadow-[0_4px_14px_-6px_rgba(14,116,144,0.16)] transition hover:border-brand-sky/65 hover:shadow-[0_8px_20px_-8px_rgba(14,116,144,0.24)] active:scale-[0.97]",
               focusRing,
             )}
           >
-            <span className="relative flex aspect-square w-full items-center justify-center rounded-[1.5rem] bg-brand-white ring-1 ring-sky-200/70 transition group-hover:ring-2 group-hover:ring-brand-sky/50">
+            <span className="relative flex aspect-square w-full items-center justify-center rounded-[1.5rem] bg-brand-white ring-1 ring-brand-sky/25 transition group-hover:ring-2 group-hover:ring-brand-sky/50">
               {groupImage ? (
                 <span className="absolute inset-0 overflow-hidden rounded-[1.5rem]" aria-hidden="true">
                   <Image

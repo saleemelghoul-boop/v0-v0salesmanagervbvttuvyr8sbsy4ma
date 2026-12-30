@@ -410,7 +410,7 @@ export function DraftInfoLinks({ className }: { className?: string }) {
   if (!showDoctors && !showCompany && !facebookUrl) return null
 
   const iconButtonClass =
-    "flex h-14 w-14 items-center justify-center rounded-2xl border border-[#00B0F0]/30 bg-[#E3F5FE] shadow-sm transition group-hover:border-[#00B0F0]/55 group-hover:bg-[#D2EEFC] group-active:scale-95 dark:border-[#00B0F0]/35 dark:bg-[#0E2A40] dark:group-hover:bg-[#133856]"
+    "flex h-14 w-14 items-center justify-center rounded-2xl border border-brand-sky/35 bg-secondary/80 shadow-sm transition group-hover:border-brand-sky/60 group-hover:bg-secondary group-active:scale-95"
   const linkItemClass =
     "group flex w-[78px] flex-col items-center gap-1.5 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
   const iconClass = "h-7 w-7"
@@ -428,7 +428,7 @@ export function DraftInfoLinks({ className }: { className?: string }) {
           title={t("draftInfo.doctorsLabel")}
           className={linkItemClass}
         >
-          <span className={cn(iconButtonClass, "text-[#0B7FAD] dark:text-[#64D2FF]")}>
+          <span className={cn(iconButtonClass, "text-primary")}>
             <Stethoscope className={iconClass} strokeWidth={2.25} aria-hidden="true" />
           </span>
           <span className={labelClass}>{t("draftInfo.teamShort")}</span>
@@ -441,7 +441,7 @@ export function DraftInfoLinks({ className }: { className?: string }) {
           title={t("draftInfo.companyLabel")}
           className={linkItemClass}
         >
-          <span className={cn(iconButtonClass, "text-[#0B7FAD] dark:text-[#64D2FF]")}>
+          <span className={cn(iconButtonClass, "text-primary")}>
             <Building2 className={iconClass} strokeWidth={2.25} aria-hidden="true" />
           </span>
           <span className={labelClass}>{t("draftInfo.aboutShort")}</span>
@@ -456,7 +456,7 @@ export function DraftInfoLinks({ className }: { className?: string }) {
           title={t("draftInfo.facebookLabel")}
           className={cn(linkItemClass, "w-14")}
         >
-          <span className={cn(iconButtonClass, "text-[#0B7FAD] dark:text-[#64D2FF]")}>
+          <span className={cn(iconButtonClass, "text-primary")}>
             <Facebook className={iconClass} strokeWidth={2.25} aria-hidden="true" />
           </span>
         </a>
