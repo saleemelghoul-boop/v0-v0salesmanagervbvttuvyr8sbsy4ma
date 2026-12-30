@@ -65,8 +65,8 @@ export function BottomNav({
   const tabs = variant === "admin" ? adminTabs : salesRepTabs
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-md border-t border-border z-50 md:hidden shadow-[0_-4px_20px_rgba(11,17,32,0.08)]">
-      <div className="flex items-center justify-around h-16 px-1.5 overflow-x-auto">
+    <nav className="fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-xl border-t border-border/70 z-50 md:hidden shadow-[0_-10px_32px_-12px_rgba(12,22,51,0.14)] pb-[env(safe-area-inset-bottom)]">
+      <div className="flex items-center justify-around h-17 px-2 overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon
           const isActive = tab.id === "management" ? isManagementTab : activeTab === tab.id
@@ -77,14 +77,14 @@ export function BottomNav({
               key={tab.id}
               onClick={() => (tab.id === "management" ? onOpenManagement?.() : onTabChange(tab.id))}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all px-1 relative",
+                "flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 h-full transition-all duration-200 px-1 relative active:scale-95",
                 isActive ? "text-accent-strong" : "text-muted-foreground hover:text-primary",
               )}
             >
               <div
                 className={cn(
-                  "relative flex items-center justify-center w-11 h-7 rounded-xl transition-colors",
-                  isActive && "bg-accent/15",
+                  "relative flex items-center justify-center w-11 h-7.5 rounded-2xl transition-all duration-200",
+                  isActive && "bg-accent/18 ring-1 ring-accent/25 shadow-[0_2px_10px_-4px_rgba(0,176,240,0.45)]",
                 )}
               >
                 <Icon

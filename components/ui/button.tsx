@@ -5,26 +5,27 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive shadow-md hover:shadow-lg",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-bold transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive shadow-[0_4px_14px_-6px_rgba(12,22,51,0.18)] hover:shadow-[0_8px_20px_-8px_rgba(12,22,51,0.24)]",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default:
+          "bg-gradient-to-b from-primary to-primary/90 text-primary-foreground shadow-[0_6px_18px_-8px_rgba(41,46,129,0.55)] hover:from-primary/95 hover:to-primary/85 hover:shadow-[0_10px_24px_-10px_rgba(41,46,129,0.65)]",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/70",
         outline:
-          "border-2 border-border bg-background text-foreground hover:bg-secondary/50 dark:bg-input/20 dark:hover:bg-input/40",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-secondary/50 hover:text-foreground dark:hover:bg-secondary/40 text-foreground",
+          "border border-border/90 bg-card/85 backdrop-blur-sm text-foreground shadow-none hover:bg-secondary/60 hover:border-primary/25 dark:bg-input/25 dark:hover:bg-input/45",
+        secondary: "bg-secondary text-secondary-foreground shadow-none hover:bg-secondary/80",
+        ghost: "shadow-none hover:shadow-none hover:bg-secondary/60 hover:text-foreground dark:hover:bg-secondary/40 text-foreground",
         link: "text-primary underline-offset-4 hover:underline shadow-none hover:shadow-none",
       },
       size: {
-        default: "h-10 px-5 py-2.5 has-[>svg]:px-4",
-        sm: "h-9 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5 text-xs font-medium",
-        lg: "h-11 rounded-lg px-8 has-[>svg]:px-6 text-base",
-        icon: "size-10",
-        "icon-sm": "size-9",
-        "icon-lg": "size-11",
+        default: "h-11 px-5 py-2.5 has-[>svg]:px-4",
+        sm: "h-9 rounded-lg gap-1.5 px-3.5 has-[>svg]:px-2.5 text-xs font-semibold",
+        lg: "h-12 rounded-xl px-8 has-[>svg]:px-6 text-base",
+        icon: "size-11",
+        "icon-sm": "size-9 rounded-lg",
+        "icon-lg": "size-12",
       },
     },
     defaultVariants: {
