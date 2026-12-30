@@ -1848,13 +1848,20 @@ class Database {
 
   async updateBankTransferStatus(transferId: string, status: "pending" | "approved" | "rejected", notes?: string): Promise<boolean> {
     try {
+      const update: { status: string; updated_at: string; notes?: string } = {
+        status,
+        updated_at: new Date().toISOString(),
+      }
+
+      // Rejection reason is stored in the existing notes column; omit it when not provided so other transitions leave it untouched.
+      const reason = typeof notes === "string" ? notes.trim() : ""
+      if (reason) {
+        update.notes = reason
+      }
+
       const { error } = await supabase
         .from("bank_transfers")
-        .update({
-          status,
-          notes,
-          updated_at: new Date().toISOString(),
-        })
+        .update(update)
         .eq("id", transferId)
 
       if (error) {
