@@ -13,6 +13,7 @@ import {
   getActivePortalNotices,
 } from "@/lib/draft-highlights"
 import { isDentalCenterAccount } from "@/lib/dental-center"
+import { rememberPortalOrigin } from "@/lib/history-navigation"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
@@ -113,6 +114,7 @@ export function CentersPortal() {
             </Button>
             <Link
               href="/"
+              onClick={() => rememberPortalOrigin()}
               className={cn(
                 "inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-brand-navy px-3 text-xs font-extrabold text-white shadow-sm shadow-brand-navy/25 transition hover:bg-brand-navy-deep active:scale-[0.98] sm:px-4 sm:text-sm",
                 focusRing,

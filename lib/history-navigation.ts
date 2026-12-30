@@ -5,6 +5,8 @@ import { toast } from "sonner"
 
 const NAV_STATE_KEY = "__foramenNavigation"
 const EXIT_HINT_TOAST_ID = "foramen-exit-hint"
+const PORTAL_ORIGIN_KEY = "foramen_portal_origin"
+const PORTAL_PATH = "/centers"
 
 type NavEntryKind = "tab" | "guard" | "overlay"
 
@@ -17,6 +19,30 @@ type ForamenNavState = {
   tab?: string
   root?: boolean
   overlayId?: string
+  // Set on the session's base entry when the visitor entered the dashboard
+  // from an existing page (the /centers portal), so leaving can step back onto
+  // that entry instead of pushing a duplicate.
+  origin?: string | null
+}
+
+// The portal marks the visit when it hands the visitor to another app screen
+// in the same tab (orders dashboard or login). The next screen consumes it once.
+export function rememberPortalOrigin() {
+  try {
+    sessionStorage.setItem(PORTAL_ORIGIN_KEY, PORTAL_PATH)
+  } catch {
+    // Storage might be unavailable; navigation still works without the marker.
+  }
+}
+
+export function takePortalOrigin(): string | null {
+  try {
+    const stored = sessionStorage.getItem(PORTAL_ORIGIN_KEY)
+    if (stored) sessionStorage.removeItem(PORTAL_ORIGIN_KEY)
+    return stored === PORTAL_PATH ? stored : null
+  } catch {
+    return null
+  }
 }
 
 let entrySequence = 0
@@ -105,6 +131,20 @@ function pushOverlayEntry(entryId: string, overlayId: string) {
   recordPush(next)
 }
 
+function syncTrailIndex(): number {
+  const current = readNavState()
+  if (!current) return -1
+  if (trailIndex < 0 || trail[trailIndex]?.entryId !== current.entryId) {
+    const fallbackIndex = trail.findIndex((entry) => entry.entryId === current.entryId)
+    if (fallbackIndex >= 0) trailIndex = fallbackIndex
+    else {
+      trail = [current]
+      trailIndex = 0
+    }
+  }
+  return trailIndex
+}
+
 function popEntriesAbove(entryId: string) {
   if (typeof window === "undefined") return
   if (traversalPending) {
@@ -120,17 +160,7 @@ function popEntriesAbove(entryId: string) {
     }
     return
   }
-  const current = readNavState()
-  if (!current) return
-
-  if (trailIndex < 0 || trail[trailIndex]?.entryId !== current.entryId) {
-    const fallbackIndex = trail.findIndex((entry) => entry.entryId === current.entryId)
-    if (fallbackIndex >= 0) trailIndex = fallbackIndex
-    else {
-      trail = [current]
-      trailIndex = 0
-    }
-  }
+  if (syncTrailIndex() < 0) return
 
   const entryIndex = trail.findIndex((entry) => entry.entryId === entryId)
   if (entryIndex < 0 || entryIndex > trailIndex) return
@@ -143,6 +173,53 @@ function popEntriesAbove(entryId: string) {
 
   markTraversalPending()
   window.history.go(-steps)
+}
+
+// Leaves the dashboard for a page outside its tab history (the /centers portal).
+// Dashboard-owned entries are unwound first so they never stay behind for the
+// back gesture to replay.
+function exitDashboard(href: string) {
+  if (typeof window === "undefined") {
+    return
+  }
+
+  const current = readNavState()
+  const index = syncTrailIndex()
+  if (!current || index < 0) {
+    window.location.replace(href)
+    return
+  }
+
+  const base = trail[0]
+  const stepsToBase = index
+
+  // Entered from an existing entry of the target page (for example the portal's
+  // orders CTA): step back onto that entry instead of pushing or replacing it.
+  if (base?.origin === href) {
+    markTraversalPending()
+    window.history.go(-(stepsToBase + 1))
+    return
+  }
+
+  if (stepsToBase === 0) {
+    window.location.replace(href)
+    return
+  }
+
+  // Rewind to the session base, then replace it so no dashboard entry survives.
+  let fallbackTimer: number | null = null
+  const leave = () => {
+    window.removeEventListener("popstate", leave)
+    if (fallbackTimer !== null) window.clearTimeout(fallbackTimer)
+    window.location.replace(href)
+  }
+  window.addEventListener("popstate", leave)
+  markTraversalPending()
+  window.history.go(-stepsToBase)
+  fallbackTimer = window.setTimeout(() => {
+    window.removeEventListener("popstate", leave)
+    window.location.replace(href)
+  }, 600)
 }
 
 type SetupOptions = {
@@ -159,6 +236,7 @@ function repairTabEntry(
   scope: string | null,
   tab: string,
   rootTab: string,
+  origin: string | null = null,
 ): ForamenNavState {
   return {
     [NAV_STATE_KEY]: true,
@@ -168,6 +246,7 @@ function repairTabEntry(
     scope,
     tab,
     root: tab === rootTab,
+    origin,
   }
 }
 
@@ -182,7 +261,14 @@ function setupTabHistory({ variant, scope = null, rootTab, validTabs, exitGuard 
       // back into the underlying tab entry instead of leaving a dead layer.
       // Legacy guard entries for opt-out dashboards are collapsed the same way.
       const restoredTab = existing.tab && validTabs.includes(existing.tab) ? existing.tab : rootTab
-      const repaired = repairTabEntry(existing.entryId, variant, scope, restoredTab, rootTab)
+      const repaired = repairTabEntry(
+        existing.entryId,
+        variant,
+        scope,
+        restoredTab,
+        rootTab,
+        existing.origin ?? null,
+      )
       window.history.replaceState(repaired, "", window.location.href)
       trail = [repaired]
       trailIndex = 0
@@ -222,6 +308,7 @@ function setupTabHistory({ variant, scope = null, rootTab, validTabs, exitGuard 
     scope,
     tab: rootTab,
     root: true,
+    origin: takePortalOrigin(),
   }
   window.history.replaceState(base, "", window.location.href)
 
@@ -315,7 +402,14 @@ export function useTabHistory<T extends string>({
         // the same page. Collapse them in place into the root tab entry.
         const restoredTab =
           current.tab && tabsRef.current.includes(current.tab as T) ? (current.tab as T) : rootTabRef.current
-        const repaired = repairTabEntry(current.entryId, variant, scope, restoredTab, rootTabRef.current)
+        const repaired = repairTabEntry(
+          current.entryId,
+          variant,
+          scope,
+          restoredTab,
+          rootTabRef.current,
+          current.origin ?? null,
+        )
         window.history.replaceState(repaired, "", window.location.href)
         if (trailIndex >= 0 && trail[trailIndex]?.entryId === current.entryId) {
           trail[trailIndex] = repaired
@@ -366,6 +460,7 @@ export function useTabHistory<T extends string>({
           scope,
           tab: nextTab,
           root: nextTab === rootTabRef.current,
+          origin: current?.origin ?? null,
         }
         window.history.replaceState(nextState, "", window.location.href)
         if (trailIndex >= 0 && trail[trailIndex]?.entryId === entryId) {
@@ -398,7 +493,11 @@ export function useTabHistory<T extends string>({
     [variant, scope],
   )
 
-  return { navigateToTab }
+  const exitTo = useCallback((href: string) => {
+    exitDashboard(href)
+  }, [])
+
+  return { navigateToTab, exitTo }
 }
 
 export function useHistoryOverlay(open: boolean, onDismiss: () => void, overlayId = "overlay") {

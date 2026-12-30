@@ -4,6 +4,7 @@ import type React from "react"
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react"
 import { db, type User } from "./database"
 import { isDentalCenterAccount } from "./dental-center"
+import { takePortalOrigin } from "./history-navigation"
 
 export type LoginResult = { ok: boolean; error?: string }
 
@@ -243,8 +244,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       startSession(foundUser, options?.remember !== false)
 
+      const portalOrigin = takePortalOrigin()
+
       if (isDentalCenterAccount(foundUser)) {
-        window.location.replace("/centers")
+        if (portalOrigin) {
+          // Login was opened from the portal itself: return to that existing
+          // entry instead of replacing it with a duplicate /centers entry.
+          window.history.back()
+        } else {
+          window.location.replace("/centers")
+        }
       }
 
       return { ok: true }
