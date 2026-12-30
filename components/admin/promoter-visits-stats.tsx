@@ -4,23 +4,38 @@ import { useMemo, useState } from "react"
 import useSWR from "swr"
 import {
   ChevronDown,
+  CirclePause,
+  CirclePlay,
   Clock3,
   ExternalLink,
+  KeyRound,
   Loader2,
   MapPin,
   Megaphone,
   MessageSquareText,
   RefreshCw,
+  Trash2,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { PromoterCodeDialog } from "@/components/admin/promoter-code-dialog"
+import { PromoterDeleteDialog } from "@/components/admin/promoter-delete-dialog"
 import { cn } from "@/lib/utils"
 import {
   formatVisitDateTime,
   getPromoterKey,
+  getPromoterProfiles,
+  getPromoterSettings,
   getPromoterVisits,
   getVisitMapUrl,
   isVisitInPeriod,
+  setPromoterPaused,
+  setPromoterSuspended,
   type PromoterPeriod,
+  type PromoterProfile,
+  type PromoterTarget,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
 
@@ -42,6 +57,7 @@ interface PromoterSummary {
   key: string
   name: string
   phone: string
+  profile: PromoterProfile | null
   periodVisits: PromoterVisit[]
   allVisits: PromoterVisit[]
 }
@@ -49,37 +65,59 @@ interface PromoterSummary {
 export function PromoterVisitsStats() {
   const [period, setPeriod] = useState<PromoterPeriod>("monthly")
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [togglingPaused, setTogglingPaused] = useState(false)
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [codeTarget, setCodeTarget] = useState<PromoterTarget | null>(null)
+  const [codeResetMode, setCodeResetMode] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<PromoterTarget | null>(null)
+  const [deleteVisitCount, setDeleteVisitCount] = useState(0)
 
-  const { data, error, isLoading, mutate } = useSWR("promoter-visits", () => getPromoterVisits(), {
-    keepPreviousData: true,
-    revalidateOnFocus: true,
-    refreshInterval: 30000,
-  })
+  const { data, error, isLoading, mutate } = useSWR(
+    "promoter-admin-data",
+    async () => {
+      const [visits, profiles, settings] = await Promise.all([
+        getPromoterVisits(),
+        getPromoterProfiles(),
+        getPromoterSettings(),
+      ])
+      return { visits, profiles, settings }
+    },
+    {
+      keepPreviousData: true,
+      revalidateOnFocus: true,
+      refreshInterval: 30000,
+    },
+  )
 
-  const visits = data ?? []
+  const visits = data?.visits ?? []
+  const profiles = data?.profiles ?? []
+  const paused = data?.settings.paused ?? false
 
   const { promoters, totalVisits, activePromoters } = useMemo(() => {
-    const now = new Date()
-    const groups = new Map<string, PromoterVisit[]>()
+    const grouped = new Map<string, { profile: PromoterProfile | null; visits: PromoterVisit[] }>()
 
+    for (const profile of profiles) {
+      grouped.set(profile.key, { profile, visits: [] })
+    }
     for (const visit of visits) {
       const key = getPromoterKey(visit)
-      const group = groups.get(key)
-      if (group) group.push(visit)
-      else groups.set(key, [visit])
+      const entry = grouped.get(key)
+      if (entry) entry.visits.push(visit)
+      else grouped.set(key, { profile: null, visits: [visit] })
     }
 
-    const summaries: PromoterSummary[] = Array.from(groups.entries()).map(([key, group]) => {
-      const sorted = [...group].sort(
+    const now = new Date()
+    const summaries: PromoterSummary[] = Array.from(grouped.entries()).map(([key, entry]) => {
+      const sorted = [...entry.visits].sort(
         (a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime(),
       )
       const latest = sorted[0]
-      const periodVisits = sorted.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now))
       return {
         key,
-        name: latest.promoterName,
-        phone: latest.promoterPhone,
-        periodVisits,
+        name: entry.profile?.name ?? latest?.promoterName ?? "",
+        phone: entry.profile?.phone ?? latest?.promoterPhone ?? "",
+        profile: entry.profile,
+        periodVisits: sorted.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now)),
         allVisits: sorted,
       }
     })
@@ -92,13 +130,68 @@ export function PromoterVisitsStats() {
     const active = summaries.filter((promoter) => promoter.periodVisits.length > 0).length
 
     return { promoters: summaries, totalVisits: total, activePromoters: active }
-  }, [visits, period])
+  }, [visits, profiles, period])
 
   const selectedPromoter = selectedKey
     ? promoters.find((promoter) => promoter.key === selectedKey) ?? null
     : null
 
   const hasInitialError = Boolean(error) && !data
+
+  const handleTogglePaused = async (nextPaused: boolean) => {
+    if (togglingPaused) return
+    setTogglingPaused(true)
+    try {
+      await setPromoterPaused(nextPaused)
+      await mutate()
+      toast.success(nextPaused ? "تم تعطيل استقبال الزيارات مؤقتاً" : "تم إعادة تفعيل استقبال الزيارات")
+    } catch (toggleError) {
+      toast.error(
+        toggleError instanceof Error && toggleError.message
+          ? toggleError.message
+          : "تعذر تحديث إعدادات التسجيل. حاول مرة أخرى.",
+      )
+    } finally {
+      setTogglingPaused(false)
+    }
+  }
+
+  const handleToggleSuspended = async (promoter: PromoterSummary) => {
+    if (busyKey) return
+    const nextSuspended = !promoter.profile?.suspended
+    setBusyKey(promoter.key)
+    try {
+      await setPromoterSuspended({ name: promoter.name, phone: promoter.phone }, nextSuspended)
+      await mutate()
+      toast.success(nextSuspended ? `تم إيقاف ${promoter.name} مؤقتاً` : `تم إعادة تفعيل ${promoter.name}`)
+    } catch (toggleError) {
+      toast.error(
+        toggleError instanceof Error && toggleError.message
+          ? toggleError.message
+          : "تعذر تحديث حالة المندوب. حاول مرة أخرى.",
+      )
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const openCodeDialog = (promoter: PromoterSummary) => {
+    setCodeResetMode(Boolean(promoter.profile?.hasAccessCode))
+    setCodeTarget({ key: promoter.key, name: promoter.name, phone: promoter.phone })
+  }
+
+  const openDeleteDialog = (promoter: PromoterSummary) => {
+    setDeleteVisitCount(promoter.allVisits.length)
+    setDeleteTarget({ key: promoter.key, name: promoter.name, phone: promoter.phone })
+  }
+
+  const handlePromoterDeleted = async () => {
+    if (deleteTarget) {
+      if (selectedKey === deleteTarget.key) setSelectedKey(null)
+      toast.success(`تم حذف ${deleteTarget.name} وجميع زياراته`)
+    }
+    await mutate()
+  }
 
   return (
     <div className="space-y-4">
@@ -147,6 +240,40 @@ export function PromoterVisitsStats() {
               )
             })}
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3.5 sm:px-6">
+          <Label
+            htmlFor="promoter-recording-paused"
+            className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5"
+          >
+            <span
+              className={cn(
+                "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl",
+                paused ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
+              )}
+            >
+              <CirclePause className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-extrabold text-foreground">تعطيل التسجيل مؤقتاً</span>
+              <span className="mt-0.5 block text-xs font-medium leading-relaxed text-muted-foreground">
+                {paused
+                  ? "استقبال الزيارات متوقف حالياً لجميع المندوبين، ولا تُحذف أي بيانات."
+                  : "عند التفعيل يتوقف استقبال الزيارات من جميع المندوبين مؤقتاً دون حذف أي بيانات."}
+              </span>
+            </span>
+          </Label>
+          <Switch
+            id="promoter-recording-paused"
+            checked={paused}
+            onCheckedChange={handleTogglePaused}
+            disabled={togglingPaused || (isLoading && !data)}
+            aria-describedby="promoter-paused-hint"
+          />
+          <span id="promoter-paused-hint" className="sr-only">
+            {paused ? "التسجيل معطل مؤقتاً" : "التسجيل مفعل"}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-muted/30 px-4 py-3 text-sm sm:px-6">
@@ -252,6 +379,18 @@ export function PromoterVisitsStats() {
                         )}
                         <span aria-hidden="true">·</span>
                         <span>{RANGE_LABELS[period]}</span>
+                        {promoter.profile?.suspended && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-extrabold text-destructive">
+                            <CirclePause className="h-3 w-3" aria-hidden="true" />
+                            موقوف مؤقتاً
+                          </span>
+                        )}
+                        {promoter.profile?.hasAccessCode && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-extrabold text-primary">
+                            <KeyRound className="h-3 w-3" aria-hidden="true" />
+                            رمز دخول
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
@@ -284,6 +423,49 @@ export function PromoterVisitsStats() {
                         </h3>
                         <span className="text-xs font-semibold text-muted-foreground">{periodCount} زيارة</span>
                       </div>
+
+                      <fieldset className="mb-4 rounded-2xl border border-border bg-card p-3">
+                        <legend className="px-1 text-xs font-extrabold text-muted-foreground">تحكم الإدارة</legend>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openCodeDialog(promoter)}
+                            className="rounded-full font-bold"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                            {promoter.profile?.hasAccessCode ? "إعادة ضبط رمز الدخول" : "تعيين رمز الدخول"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleToggleSuspended(promoter)}
+                            disabled={busyKey === promoter.key}
+                            className="rounded-full font-bold"
+                          >
+                            {busyKey === promoter.key ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : promoter.profile?.suspended ? (
+                              <CirclePlay className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <CirclePause className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            {promoter.profile?.suspended ? "إعادة التفعيل" : "إيقاف مؤقت"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openDeleteDialog(promoter)}
+                            className="rounded-full border-destructive/40 font-bold text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            حذف المندوب
+                          </Button>
+                        </div>
+                      </fieldset>
 
                       {periodCount === 0 ? (
                         <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
@@ -359,6 +541,26 @@ export function PromoterVisitsStats() {
           </div>
         )}
       </section>
+
+      <PromoterCodeDialog
+        promoter={codeTarget}
+        resetMode={codeResetMode}
+        open={Boolean(codeTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCodeTarget(null)
+        }}
+        onSaved={() => mutate()}
+      />
+
+      <PromoterDeleteDialog
+        promoter={deleteTarget}
+        visitCount={deleteVisitCount}
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        onDeleted={handlePromoterDeleted}
+      />
     </div>
   )
 }
