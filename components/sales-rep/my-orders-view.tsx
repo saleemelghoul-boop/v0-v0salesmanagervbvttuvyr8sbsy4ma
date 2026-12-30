@@ -442,7 +442,7 @@ export function MyOrdersView() {
         }}
       >
         <DialogContent
-          className="max-h-[90vh] overflow-y-auto"
+          className="max-h-[90vh] overflow-y-auto [&_[data-slot=dialog-close]]:flex [&_[data-slot=dialog-close]]:h-9 [&_[data-slot=dialog-close]]:w-9 [&_[data-slot=dialog-close]]:items-center [&_[data-slot=dialog-close]]:justify-center [&_[data-slot=dialog-close]]:rounded-full [&_[data-slot=dialog-close]]:border [&_[data-slot=dialog-close]]:border-primary/20 [&_[data-slot=dialog-close]]:bg-primary/10 [&_[data-slot=dialog-close]]:text-primary [&_[data-slot=dialog-close]]:opacity-100 [&_[data-slot=dialog-close]]:hover:bg-primary/20 [&_[data-slot=dialog-close]]:shadow-sm"
           onPointerDownOutside={(e) => {
             if (fullScreenImage) e.preventDefault()
           }}
