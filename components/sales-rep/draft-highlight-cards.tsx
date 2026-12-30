@@ -34,10 +34,10 @@ export function DraftHighlightTile({
   const isLarge = size === "large"
 
   const tileClassName = cn(
-    "water-tile group relative isolate flex w-full flex-col items-center overflow-hidden rounded-[1.35rem] border border-border text-center sm:rounded-[1.6rem]",
+    "water-tile group relative isolate flex w-full flex-col items-center overflow-hidden rounded-[1.25rem] border border-[#1B9AAA]/25 bg-gradient-to-br from-white/85 via-[#F5F8FB]/80 to-[#1B9AAA]/12 text-center shadow-[0_4px_16px_rgba(15,76,129,0.06)] backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1B9AAA]/45 hover:shadow-[0_8px_24px_rgba(15,76,129,0.1)] dark:border-[#1B9AAA]/30 dark:from-[#0F2238]/75 dark:via-[#112A46]/65 dark:to-[#1B9AAA]/20 sm:rounded-[1.5rem]",
     isLarge
       ? "aspect-[16/11] justify-center gap-3 p-4 sm:aspect-[16/7] sm:gap-4 sm:p-6"
-      : "aspect-[4/5] justify-between p-1.5 sm:aspect-[4/3] sm:p-3",
+      : "aspect-[4/5] justify-between p-2.5 sm:aspect-[4/3] sm:p-3.5",
     showImage && "water-tile-image",
     onOpen &&
       "cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-cyan/40",
@@ -45,11 +45,11 @@ export function DraftHighlightTile({
   )
 
   const iconBadgeClassName = cn(
-    "relative z-10 flex items-center justify-center backdrop-blur-sm transition-colors",
-    isLarge ? "h-16 w-16 rounded-[1.4rem] sm:h-20 sm:w-20 sm:rounded-[1.75rem]" : "h-9 w-9 rounded-2xl sm:h-11 sm:w-11",
+    "relative z-10 flex items-center justify-center backdrop-blur-md transition-all duration-300 group-hover:scale-105",
+    isLarge ? "h-16 w-16 rounded-[1.4rem] sm:h-20 sm:w-20 sm:rounded-[1.75rem]" : "h-10 w-10 rounded-2xl sm:h-11 sm:w-11",
     showImage
       ? "bg-brand-white/25 text-brand-white ring-2 ring-brand-white/70 dark:bg-brand-navy-deep/60 dark:ring-brand-white/80"
-      : "bg-card text-primary ring-2 ring-accent/60 shadow-sm",
+      : "bg-white/85 text-[#0F4C81] ring-1 ring-[#1B9AAA]/35 shadow-[0_2px_10px_rgba(15,76,129,0.08)] dark:bg-[#0F2238]/80 dark:text-[#7AD7E2] dark:ring-[#1B9AAA]/45",
   )
 
   const iconClassName = cn(isLarge ? "h-8 w-8 sm:h-10 sm:w-10" : "h-5 w-5 sm:h-6 sm:w-6")
@@ -58,10 +58,10 @@ export function DraftHighlightTile({
     "relative z-10 max-w-full rounded-full font-extrabold leading-[1.2]",
     isLarge
       ? "px-3.5 py-1.5 text-xs sm:px-5 sm:py-2 sm:text-base"
-      : "px-1.5 py-0.5 text-[10px] sm:whitespace-nowrap sm:px-2.5 sm:text-xs",
+      : "px-2 py-0.5 text-[11px] sm:whitespace-nowrap sm:px-2.5 sm:text-xs",
     showImage
       ? "bg-brand-navy-deep/60 text-brand-white backdrop-blur-md dark:bg-brand-navy-deep/85"
-      : "text-foreground",
+      : "bg-white/70 text-[#0F172A] backdrop-blur-sm dark:bg-[#0F2238]/65 dark:text-slate-100",
   )
 
   const body = (
@@ -125,16 +125,22 @@ export function DraftHighlightCards({ className }: { className?: string }) {
   if (activeCards.length === 0) return null
 
   return (
-    <section className={cn(className)} aria-labelledby="draft-highlights-heading">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
+    <section
+      className={cn(
+        "rounded-[1.35rem] border border-[#DCE6F0] bg-gradient-to-br from-[#F5F8FB]/90 via-white/75 to-[#1B9AAA]/10 p-3 shadow-[0_4px_16px_rgba(15,76,129,0.06)] backdrop-blur-md dark:border-[#1B9AAA]/25 dark:from-[#0B192C]/80 dark:via-[#0F2238]/70 dark:to-[#1B9AAA]/15 sm:rounded-[1.6rem] sm:p-4",
+        className,
+      )}
+      aria-labelledby="draft-highlights-heading"
+    >
+      <div className="mb-3 flex items-center justify-between gap-2 px-0.5">
         <h2
           id="draft-highlights-heading"
-          className="flex items-center gap-1.5 text-[13px] font-extrabold tracking-wide text-primary"
+          className="flex items-center gap-1.5 text-[13px] font-extrabold tracking-wide text-[#0F4C81] dark:text-[#7AD7E2]"
         >
-          <Waves className="h-4 w-4 text-accent-strong" strokeWidth={2.5} aria-hidden="true" />
+          <Waves className="h-4 w-4 text-[#1B9AAA]" strokeWidth={2.5} aria-hidden="true" />
           {t("draftHighlights.heading")}
         </h2>
-        <span className="hidden text-[11px] font-semibold text-muted-foreground sm:inline">
+        <span className="hidden text-[11px] font-semibold text-[#475569] dark:text-slate-300 sm:inline">
           {t("draftHighlights.tapHint")}
         </span>
       </div>
@@ -148,7 +154,7 @@ export function DraftHighlightCards({ className }: { className?: string }) {
       ) : (
         <ul
           className={cn(
-            "grid gap-1.5 sm:gap-3",
+            "grid gap-2.5 sm:gap-3.5",
             activeCards.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3",
           )}
         >

@@ -3,7 +3,16 @@ import { supabase } from "@/lib/supabase-client"
 
 export type DraftHighlightKind = "coming_soon" | "new_arrival" | "offer"
 
-export type DraftHighlightSlotId = "slot-1" | "slot-2" | "slot-3" | "slot-4" | "slot-5"
+export type DraftHighlightSlotId =
+  | "slot-1"
+  | "slot-2"
+  | "slot-3"
+  | "slot-4"
+  | "slot-5"
+  | "slot-6"
+  | "slot-7"
+  | "slot-8"
+  | "slot-9"
 
 export interface DraftHighlightCard {
   id: DraftHighlightSlotId
@@ -52,11 +61,15 @@ export const DRAFT_HIGHLIGHTS_SWR_KEY = "draft-highlights"
 export const DRAFT_HIGHLIGHT_KINDS: readonly DraftHighlightKind[] = ["coming_soon", "new_arrival", "offer"]
 
 export const DRAFT_HIGHLIGHT_SLOTS: readonly DraftHighlightSlotDefinition[] = [
-  { id: "slot-1", fixedKind: "coming_soon", defaultKind: "coming_soon" },
-  { id: "slot-2", fixedKind: "new_arrival", defaultKind: "new_arrival" },
-  { id: "slot-3", fixedKind: "offer", defaultKind: "offer" },
-  { id: "slot-4", fixedKind: null, defaultKind: "coming_soon" },
-  { id: "slot-5", fixedKind: null, defaultKind: "new_arrival" },
+  { id: "slot-1", fixedKind: "offer", defaultKind: "offer" },
+  { id: "slot-2", fixedKind: "coming_soon", defaultKind: "coming_soon" },
+  { id: "slot-3", fixedKind: "coming_soon", defaultKind: "coming_soon" },
+  { id: "slot-4", fixedKind: "coming_soon", defaultKind: "coming_soon" },
+  { id: "slot-5", fixedKind: "new_arrival", defaultKind: "new_arrival" },
+  { id: "slot-6", fixedKind: "new_arrival", defaultKind: "new_arrival" },
+  { id: "slot-7", fixedKind: "new_arrival", defaultKind: "new_arrival" },
+  { id: "slot-8", fixedKind: null, defaultKind: "coming_soon" },
+  { id: "slot-9", fixedKind: null, defaultKind: "new_arrival" },
 ]
 
 export const DRAFT_HIGHLIGHT_DESCRIPTION_MAX_LENGTH = 600
