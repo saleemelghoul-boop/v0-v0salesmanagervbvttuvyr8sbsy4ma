@@ -242,6 +242,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       startSession(foundUser, options?.remember !== false)
+
+      if (isDentalCenterAccount(foundUser)) {
+        window.location.assign("/centers")
+      }
+
       return { ok: true }
     } catch (error) {
       return { ok: false, error: "تعذر تسجيل الدخول. حاول مرة أخرى" }
