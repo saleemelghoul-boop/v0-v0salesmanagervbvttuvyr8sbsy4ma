@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import useSWR from "swr"
 import { useTheme } from "next-themes"
-import { FileDown, LogIn, Moon, PackageCheck, Sun } from "lucide-react"
+import { FileDown, LogIn, LogOut, Moon, PackageCheck, Sun } from "lucide-react"
+import { useAuth } from "@/lib/auth-context"
 import {
   createDefaultDraftPageContent,
   DRAFT_HIGHLIGHTS_SWR_KEY,
@@ -37,6 +38,7 @@ const focusRing =
 
 export function CentersPortal() {
   const { t } = useLanguage()
+  const { user, logout } = useAuth()
   const { theme, setTheme } = useTheme()
   const { data: content = createDefaultDraftPageContent() } = useSWR(
     DRAFT_HIGHLIGHTS_SWR_KEY,
@@ -50,24 +52,11 @@ export function CentersPortal() {
     },
   )
   const [draftOpen, setDraftOpen] = useState(false)
-  const [hasCenterSession, setHasCenterSession] = useState(false)
 
   const activeCards = getActiveDraftHighlights(content.cards)
   const hasOffers = activeCards.some((card) => card.kind === "offer")
   const hasNotices = getActivePortalNotices(content.notices).length > 0
-
-  // Only used to pick the CTA label; the orders page still verifies the session itself.
-  useEffect(() => {
-    try {
-      const raw =
-        localStorage.getItem("sales_current_user") ?? sessionStorage.getItem("sales_current_user")
-      if (!raw) return
-      const stored = JSON.parse(raw) as { role?: string; email?: string | null }
-      setHasCenterSession(isDentalCenterAccount(stored))
-    } catch {
-      setHasCenterSession(false)
-    }
-  }, [])
+  const hasCenterSession = isDentalCenterAccount(user)
 
   return (
     <div className="draft-picker-surface relative min-h-screen overflow-x-clip bg-background text-foreground">
@@ -112,6 +101,19 @@ export function CentersPortal() {
                 aria-hidden="true"
               />
             </Button>
+            {hasCenterSession && (
+              <button
+                type="button"
+                onClick={logout}
+                className={cn(
+                  "inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-destructive/35 bg-destructive/5 px-3 text-xs font-extrabold text-destructive transition hover:bg-destructive/10 active:scale-[0.98] sm:px-4 sm:text-sm",
+                  focusRing,
+                )}
+              >
+                <LogOut className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                <span className="truncate">{t("portal.logout")}</span>
+              </button>
+            )}
             <Link
               href="/"
               replace={!hasCenterSession}
