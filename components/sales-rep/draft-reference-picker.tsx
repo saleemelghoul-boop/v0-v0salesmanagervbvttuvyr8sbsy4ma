@@ -64,6 +64,10 @@ interface DraftReferencePickerProps {
   onOpenChange: (open: boolean) => void
   selected: DraftReferenceItem[]
   onChange: (items: DraftReferenceItem[]) => void
+  /** Read-only catalog browsing (dental centers portal): no quantity or selection controls */
+  browseOnly?: boolean
+  title?: string
+  description?: string
 }
 
 interface DraftCatalog {
@@ -320,7 +324,15 @@ async function fetchDraftCatalog(): Promise<DraftCatalog> {
   }
 }
 
-export function DraftReferencePicker({ open, onOpenChange, selected, onChange }: DraftReferencePickerProps) {
+export function DraftReferencePicker({
+  open,
+  onOpenChange,
+  selected,
+  onChange,
+  browseOnly = false,
+  title,
+  description,
+}: DraftReferencePickerProps) {
   const { t } = useLanguage()
   const [query, setQuery] = useState("")
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
@@ -565,7 +577,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
+    if (!nextOpen && !browseOnly) {
       const cleaned = selected.filter((item) => !item.mixedQuantities?.length || item.quantity > 0)
       if (cleaned.length !== selected.length) onChange(cleaned)
     }
@@ -885,7 +897,11 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
           className="flex min-w-0 flex-col rounded-2xl border-2 border-[#F59E0B] bg-card p-2 transition hover:border-amber-600 dark:border-amber-500"
         >
           <div className="relative">
-            {selectedItem ? (
+            {browseOnly ? (
+              <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[1.75rem] bg-card">
+                <DraftProductVisual product={product} groupName={groupName} size="grid" />
+              </div>
+            ) : selectedItem ? (
               <div
                 className={cn(
                   "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[1.75rem] bg-card ring-2 ring-brand-sky",
@@ -910,7 +926,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 </span>
               </button>
             )}
-            {selectedItem && (
+            {!browseOnly && selectedItem && (
               <>
                 <span className="absolute start-1.5 top-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-brand-navy px-1.5 text-white shadow-sm">
                   <span className="numeric text-xs font-extrabold">{quantity}</span>
@@ -935,7 +951,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             <span className="numeric text-[11px] font-semibold text-muted-foreground" dir="ltr">
               {formatReferencePrice(product.price)} DL
             </span>
-            {selectedItem && !isMixed && (
+            {!browseOnly && selectedItem && !isMixed && (
               <div className="mt-1 w-full max-w-[124px]">
                 <GridQuantityControl
                   value={quantity}
@@ -945,15 +961,15 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 />
               </div>
             )}
-            {isMixed && (
+            {!browseOnly && isMixed && (
               <span className="numeric mt-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
                 × {quantity}
               </span>
             )}
           </div>
 
-          {renderVariantChips(product, selectedItem, variantOptions, allVariantOptions)}
-          {renderMixedParts(product, selectedItem)}
+          {!browseOnly && renderVariantChips(product, selectedItem, variantOptions, allVariantOptions)}
+          {!browseOnly && renderMixedParts(product, selectedItem)}
         </li>
       )
     }
@@ -968,7 +984,11 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
       >
         <div className="flex items-center gap-3">
           <div className="relative shrink-0">
-            {selectedItem ? (
+            {browseOnly ? (
+              <span className="block overflow-hidden rounded-2xl ring-1 ring-primary/10">
+                <DraftProductVisual product={product} groupName={groupName} size="list" />
+              </span>
+            ) : selectedItem ? (
               <span className="block overflow-hidden rounded-2xl ring-2 ring-brand-sky">
                 <DraftProductVisual product={product} groupName={groupName} size="list" />
               </span>
@@ -982,7 +1002,7 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 <DraftProductVisual product={product} groupName={groupName} size="list" />
               </button>
             )}
-            {selectedItem && (
+            {!browseOnly && selectedItem && (
               <>
                 <span className="absolute -start-1.5 -top-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-navy px-1.5 text-white shadow-sm ring-2 ring-background">
                   <span className="numeric text-[11px] font-extrabold">{quantity}</span>
@@ -1021,40 +1041,42 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {selectedItem ? (
-              isMixed ? (
-                <span className="numeric rounded-2xl bg-secondary px-3.5 py-2 text-sm font-extrabold text-primary">
-                  × {quantity}
-                </span>
+          {!browseOnly && (
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              {selectedItem ? (
+                isMixed ? (
+                  <span className="numeric rounded-2xl bg-secondary px-3.5 py-2 text-sm font-extrabold text-primary">
+                    × {quantity}
+                  </span>
+                ) : (
+                  <QuantityStepper
+                    value={quantity}
+                    onChange={(next) => setQuantity(product, next)}
+                    decreaseLabel={`${t("draftPicker.decrease")} ${product.name}`}
+                    increaseLabel={`${t("draftPicker.increase")} ${product.name}`}
+                    inputLabel={`${t("draftPicker.quantity")} ${product.name}`}
+                    compact
+                  />
+                )
               ) : (
-                <QuantityStepper
-                  value={quantity}
-                  onChange={(next) => setQuantity(product, next)}
-                  decreaseLabel={`${t("draftPicker.decrease")} ${product.name}`}
-                  increaseLabel={`${t("draftPicker.increase")} ${product.name}`}
-                  inputLabel={`${t("draftPicker.quantity")} ${product.name}`}
-                  compact
-                />
-              )
-            ) : (
-              <Button
-                type="button"
-                onClick={() => setQuantity(product, 1)}
-                className={cn(
-                  "h-11 rounded-2xl bg-secondary px-4 text-sm font-extrabold text-primary shadow-none hover:bg-secondary/75",
-                  focusRing,
-                )}
-              >
-                <Plus className="me-1.5 h-4 w-4" strokeWidth={2.75} aria-hidden="true" />
-                {t("draftPicker.add")}
-              </Button>
-            )}
-          </div>
+                <Button
+                  type="button"
+                  onClick={() => setQuantity(product, 1)}
+                  className={cn(
+                    "h-11 rounded-2xl bg-secondary px-4 text-sm font-extrabold text-primary shadow-none hover:bg-secondary/75",
+                    focusRing,
+                  )}
+                >
+                  <Plus className="me-1.5 h-4 w-4" strokeWidth={2.75} aria-hidden="true" />
+                  {t("draftPicker.add")}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
-        {renderVariantChips(product, selectedItem, variantOptions, allVariantOptions)}
-        {renderMixedParts(product, selectedItem)}
+        {!browseOnly && renderVariantChips(product, selectedItem, variantOptions, allVariantOptions)}
+        {!browseOnly && renderMixedParts(product, selectedItem)}
       </li>
     )
   }
@@ -1087,10 +1109,10 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
                 id="draft-picker-title"
                 className="truncate text-lg font-extrabold leading-tight text-primary sm:text-xl"
               >
-                {t("draftPicker.title")}
+                {title ?? t("draftPicker.title")}
               </h1>
               <p className="mt-0.5 line-clamp-1 text-[11px] font-medium leading-relaxed text-muted-foreground sm:text-xs">
-                {t("draftPicker.description")}
+                {description ?? t("draftPicker.description")}
               </p>
             </div>
             <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary text-primary sm:flex">
@@ -1318,37 +1340,55 @@ export function DraftReferencePicker({ open, onOpenChange, selected, onChange }:
       </main>
 
       <footer className="sticky bottom-0 z-30 shrink-0 border-t border-border/70 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-        <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-xs font-bold text-muted-foreground sm:text-sm">
-              {t("draftPicker.selected")}
-            </span>
-            <span className="numeric inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary px-2 text-sm font-extrabold text-primary">
-              {selected.length}
-            </span>
-            {selected.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className={cn("h-8 rounded-xl px-2 text-xs font-bold text-muted-foreground", focusRing)}
-                onClick={() => onChange([])}
-              >
-                {t("draftPicker.clear")}
-              </Button>
-            )}
+        {browseOnly ? (
+          <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:px-6">
+            <p className="min-w-0 flex-1 text-xs font-bold leading-relaxed text-muted-foreground sm:text-sm">
+              {t("portal.browseHint")}
+            </p>
+            <button
+              type="button"
+              onClick={() => handleOpenChange(false)}
+              className={cn(
+                "inline-flex h-12 min-w-[7.5rem] shrink-0 items-center justify-center rounded-2xl bg-brand-navy px-8 text-base font-extrabold text-white shadow-lg shadow-brand-navy/25 transition active:scale-[0.98]",
+                focusRing,
+              )}
+            >
+              {t("portal.draftClose")}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => handleOpenChange(false)}
-            className={cn(
-              "ms-auto inline-flex h-12 min-w-[7.5rem] shrink-0 items-center justify-center rounded-2xl bg-brand-navy px-8 text-base font-extrabold text-white shadow-lg shadow-brand-navy/25 transition active:scale-[0.98]",
-              focusRing,
-            )}
-          >
-            {t("draftPicker.done")}
-          </button>
-        </div>
+        ) : (
+          <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-xs font-bold text-muted-foreground sm:text-sm">
+                {t("draftPicker.selected")}
+              </span>
+              <span className="numeric inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary px-2 text-sm font-extrabold text-primary">
+                {selected.length}
+              </span>
+              {selected.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className={cn("h-8 rounded-xl px-2 text-xs font-bold text-muted-foreground", focusRing)}
+                  onClick={() => onChange([])}
+                >
+                  {t("draftPicker.clear")}
+                </Button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => handleOpenChange(false)}
+              className={cn(
+                "ms-auto inline-flex h-12 min-w-[7.5rem] shrink-0 items-center justify-center rounded-2xl bg-brand-navy px-8 text-base font-extrabold text-white shadow-lg shadow-brand-navy/25 transition active:scale-[0.98]",
+                focusRing,
+              )}
+            >
+              {t("draftPicker.done")}
+            </button>
+          </div>
+        )}
       </footer>
     </div>
   )

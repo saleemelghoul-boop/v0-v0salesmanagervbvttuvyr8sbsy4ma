@@ -42,9 +42,21 @@ export interface DraftPageInfo {
   facebookUrl: string
 }
 
+export type DraftPortalNoticeKind = "important" | "info"
+
+export interface DraftPortalNotice {
+  id: string
+  kind: DraftPortalNoticeKind
+  title: string
+  body: string
+  /** Only active notices are shown on the dental centers portal */
+  active: boolean
+}
+
 export interface DraftPageContent {
   cards: DraftHighlightCard[]
   info: DraftPageInfo
+  notices: DraftPortalNotice[]
 }
 
 export const DRAFT_HIGHLIGHTS_SWR_KEY = "draft-highlights"
@@ -68,6 +80,10 @@ export const DRAFT_DOCTOR_BIO_MAX_LENGTH = 1200
 export const DRAFT_COMPANY_NAME_MAX_LENGTH = 120
 export const DRAFT_COMPANY_DESCRIPTION_MAX_LENGTH = 1600
 export const DRAFT_FACEBOOK_URL_MAX_LENGTH = 300
+export const DRAFT_PORTAL_NOTICE_LIMIT = 6
+export const DRAFT_PORTAL_NOTICE_TITLE_MAX_LENGTH = 120
+export const DRAFT_PORTAL_NOTICE_BODY_MAX_LENGTH = 600
+export const DRAFT_PORTAL_NOTICE_KINDS: readonly DraftPortalNoticeKind[] = ["important", "info"]
 
 // The cards config lives as a JSON object in the shared public bucket, so the
 // feature works with the storage policies the app already has (no DB migration).
@@ -192,16 +208,53 @@ export function normalizeDraftPageInfo(input: unknown): DraftPageInfo {
   }
 }
 
+function normalizePortalNotice(input: unknown, index: number): DraftPortalNotice | null {
+  if (!input || typeof input !== "object") return null
+  const raw = input as Partial<Record<keyof DraftPortalNotice, unknown>>
+  const notice: DraftPortalNotice = {
+    id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim().slice(0, 80) : `notice-${index + 1}`,
+    kind: raw.kind === "info" ? "info" : "important",
+    title: normalizeText(raw.title, DRAFT_PORTAL_NOTICE_TITLE_MAX_LENGTH),
+    body: normalizeText(raw.body, DRAFT_PORTAL_NOTICE_BODY_MAX_LENGTH),
+    active: raw.active === false ? false : true,
+  }
+  if (!notice.title && !notice.body) return null
+  return notice
+}
+
+export function normalizePortalNotices(input: unknown): DraftPortalNotice[] {
+  const source = Array.isArray(input) ? input : []
+  return source
+    .slice(0, DRAFT_PORTAL_NOTICE_LIMIT)
+    .map((item, index) => normalizePortalNotice(item, index))
+    .filter((notice): notice is DraftPortalNotice => notice !== null)
+}
+
+export function createDefaultPortalNotices(): DraftPortalNotice[] {
+  return []
+}
+
+export function getActivePortalNotices(notices: DraftPortalNotice[]): DraftPortalNotice[] {
+  return notices.filter((notice) => notice.active && (notice.title || notice.body))
+}
+
 export function createDefaultDraftPageContent(): DraftPageContent {
-  return { cards: createDefaultDraftHighlights(), info: createDefaultDraftPageInfo() }
+  return {
+    cards: createDefaultDraftHighlights(),
+    info: createDefaultDraftPageInfo(),
+    notices: createDefaultPortalNotices(),
+  }
 }
 
 export function normalizeDraftPageContent(input: unknown): DraftPageContent {
   const raw =
-    input && typeof input === "object" ? (input as { cards?: unknown; info?: unknown }) : {}
+    input && typeof input === "object"
+      ? (input as { cards?: unknown; info?: unknown; notices?: unknown })
+      : {}
   return {
     cards: normalizeDraftHighlights(raw.cards),
     info: normalizeDraftPageInfo(raw.info),
+    notices: normalizePortalNotices(raw.notices),
   }
 }
 
@@ -236,10 +289,11 @@ export async function fetchDraftPageContent(): Promise<DraftPageContent> {
 export async function saveDraftPageContent(content: DraftPageContent): Promise<DraftPageContent> {
   const normalized = normalizeDraftPageContent(content)
   const payload = JSON.stringify({
-    version: 2,
+    version: 3,
     updatedAt: new Date().toISOString(),
     cards: normalized.cards,
     info: normalized.info,
+    notices: normalized.notices,
   })
   const { error } = await supabase.storage.from(ORDER_IMAGES_BUCKET).upload(
     DRAFT_HIGHLIGHT_CONFIG_PATH,
