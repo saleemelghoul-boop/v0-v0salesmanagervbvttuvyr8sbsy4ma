@@ -1,17 +1,20 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import {
+  Check,
   ChevronDown,
   CirclePause,
   CirclePlay,
   Clock3,
+  Copy,
   ExternalLink,
   KeyRound,
   Loader2,
   MapPin,
   Megaphone,
+  MessageCircle,
   MessageSquareText,
   RefreshCw,
   Trash2,
@@ -22,6 +25,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { PromoterCodeDialog } from "@/components/admin/promoter-code-dialog"
 import { PromoterDeleteDialog } from "@/components/admin/promoter-delete-dialog"
+import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
   formatVisitDateTime,
@@ -71,6 +75,33 @@ export function PromoterVisitsStats() {
   const [codeResetMode, setCodeResetMode] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<PromoterTarget | null>(null)
   const [deleteVisitCount, setDeleteVisitCount] = useState(0)
+  const [pageUrl, setPageUrl] = useState("")
+  const [linkCopied, setLinkCopied] = useState(false)
+
+  useEffect(() => {
+    setPageUrl(`${window.location.origin}/promoters`)
+  }, [])
+
+  useEffect(() => {
+    if (!linkCopied) return
+    const timer = window.setTimeout(() => setLinkCopied(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [linkCopied])
+
+  const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
+    `رابط صفحة مندوبي الدعاية لتسجيل الزيارات:\n${pageUrl || "/promoters"}`,
+  )}`
+
+  const handleCopyPageLink = async () => {
+    const url = pageUrl || `${window.location.origin}/promoters`
+    const success = await copyToClipboard(url)
+    if (success) {
+      setLinkCopied(true)
+      toast.success("تم نسخ الرابط")
+    } else {
+      toast.error("تعذر نسخ الرابط")
+    }
+  }
 
   const { data, error, isLoading, mutate } = useSWR(
     "promoter-admin-data",
@@ -527,17 +558,37 @@ export function PromoterVisitsStats() {
         )}
 
         {!hasInitialError && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-3 text-xs text-muted-foreground sm:px-6">
-            <span>شارك رابط الصفحة مع مندوبي الدعاية لتسجيل زياراتهم.</span>
-            <a
-              href="/promoters"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-extrabold text-accent-strong underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            >
-              <span dir="ltr">/promoters</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
+          <div className="flex flex-col gap-3 border-t border-border bg-muted/20 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
+            <div className="min-w-0 space-y-1.5">
+              <p className="text-xs leading-relaxed">شارك رابط الصفحة مع مندوبي الدعاية لتسجيل زياراتهم.</p>
+              <p
+                dir="ltr"
+                className="rounded-lg bg-card/80 px-2.5 py-1.5 text-start font-mono text-[11px] font-semibold leading-relaxed break-all text-foreground/80 ring-1 ring-border"
+              >
+                {pageUrl || "/promoters"}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:shrink-0 sm:grid-cols-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCopyPageLink}
+                className="h-auto min-h-10 w-full whitespace-normal px-4 py-2 text-sm font-extrabold"
+              >
+                {linkCopied ? (
+                  <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                {linkCopied ? "تم نسخ الرابط" : "نسخ الرابط"}
+              </Button>
+              <Button asChild className="h-auto min-h-10 w-full whitespace-normal px-4 py-2 text-sm font-extrabold">
+                <a href={whatsappShareHref} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  مشاركة واتساب
+                </a>
+              </Button>
+            </div>
           </div>
         )}
       </section>
