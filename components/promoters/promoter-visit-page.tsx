@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
+import { PwaInstallCard } from "@/components/promoters/pwa-install-card"
 import { isValidPhoneDigits, normalizePhone } from "@/lib/phone"
 import {
   buildPromoterWhatsAppUrl,
@@ -648,6 +649,7 @@ export function PromoterVisitPage() {
               هذه الصفحة مخصصة لمندوبي الدعاية فقط، وهي مستقلة عن حسابات مندوبي المبيعات.
             </p>
           </section>
+          <PwaInstallCard />
         </div>
       </PageFrame>
     )
@@ -680,6 +682,7 @@ export function PromoterVisitPage() {
               تبديل المندوب
             </Button>
           </section>
+          <PwaInstallCard />
         </div>
       </PageFrame>
     )
@@ -901,6 +904,8 @@ export function PromoterVisitPage() {
             </p>
           </section>
         )}
+
+        <PwaInstallCard />
       </div>
     </PageFrame>
   )
