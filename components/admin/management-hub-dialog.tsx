@@ -19,6 +19,7 @@ import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { DownloadReportButton } from "@/components/admin/download-report-button"
+import { InstallAppButton } from "@/components/admin/install-app-button"
 import {
   Dialog,
   DialogClose,
@@ -152,7 +153,10 @@ export function ManagementHubDialog({ open, onOpenChange, activeTab, onSelect }:
                     </p>
                   </div>
                 </div>
-                <DownloadReportButton className="w-full sm:w-auto" />
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                  <InstallAppButton className="w-full sm:w-auto" />
+                  <DownloadReportButton className="w-full sm:w-auto" />
+                </div>
               </div>
             </section>
           </div>

@@ -45,6 +45,11 @@ export default function RootLayout({
           rel="stylesheet"
         />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.addEventListener("beforeinstallprompt",function(event){event.preventDefault();window.__installPromptEvent=event;});`,
+          }}
+        />
         <meta name="apple-mobile-web-app-title" content="Foramen" />
         <meta name="mobile-web-app-capable" content="yes" />
       </head>

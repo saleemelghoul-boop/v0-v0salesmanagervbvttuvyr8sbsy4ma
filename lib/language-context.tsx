@@ -455,6 +455,9 @@ const translations: Record<Language, Record<string, string>> = {
     "hub.downloadReportSuccess": "تم تحميل التقرير",
     "hub.downloadReportSuccessDescription": "تم إنشاء تقرير الأداء الشهري بنجاح.",
     "hub.downloadReportError": "تعذر إنشاء التقرير. حاول مرة أخرى.",
+    "hub.installApp": "تثبيت التطبيق",
+    "hub.installAppInstalling": "جاري التثبيت...",
+    "hub.installAppDone": "التطبيق مثبت",
     // Sales reps management
     "rep.adminTitle": "إدارة المندوبين",
     "rep.adminDescription": "إضافة حسابات المندوبين وتعديل بياناتهم ومتابعة حالتهم",
@@ -1027,6 +1030,9 @@ const translations: Record<Language, Record<string, string>> = {
     "hub.downloadReportSuccess": "Report downloaded",
     "hub.downloadReportSuccessDescription": "The monthly performance report was generated successfully.",
     "hub.downloadReportError": "Could not generate the report. Please try again.",
+    "hub.installApp": "Install app",
+    "hub.installAppInstalling": "Installing...",
+    "hub.installAppDone": "App installed",
     // Sales reps management
     "rep.adminTitle": "Sales reps management",
     "rep.adminDescription": "Add sales rep accounts, edit their details, and manage their status",
