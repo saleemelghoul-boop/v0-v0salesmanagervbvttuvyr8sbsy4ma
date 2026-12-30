@@ -5,12 +5,15 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import {
   CheckCircle2,
   ChevronLeft,
+  CirclePause,
   Clock3,
   ExternalLink,
+  KeyRound,
   Loader2,
   MapPin,
   Megaphone,
   MessageCircle,
+  ShieldAlert,
   ShieldCheck,
   UserRound,
 } from "lucide-react"
@@ -27,10 +30,14 @@ import {
   findPromoter,
   formatVisitDateTime,
   formatVisitDay,
+  getPromoterAccessState,
+  getPromoterSettings,
   getVisitMapUrl,
   loadStoredPromoterIdentity,
   saveStoredPromoterIdentity,
   updatePromoterVisitNote,
+  upsertPromoterProfile,
+  verifyPromoterAccessCode,
   type PromoterIdentity,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
@@ -90,7 +97,7 @@ function BrandFooter() {
   )
 }
 
-function PageFrame({ children }: { children: ReactNode }) {
+function PageFrame({ children, notice }: { children: ReactNode; notice?: ReactNode }) {
   return (
     <main className="flex min-h-[100dvh] flex-col bg-background">
       <header className="border-b border-border bg-card">
@@ -102,9 +109,23 @@ function PageFrame({ children }: { children: ReactNode }) {
           </span>
         </div>
       </header>
+      {notice}
       {children}
       <BrandFooter />
     </main>
+  )
+}
+
+function PausedNotice() {
+  return (
+    <div role="status" className="border-b border-accent/25 bg-accent-soft">
+      <div className="mx-auto flex w-full max-w-lg items-start gap-2.5 px-4 py-3 text-sm font-semibold leading-relaxed text-accent-strong">
+        <CirclePause className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p className="min-w-0">
+          تم إيقاف استقبال الزيارات مؤقتاً من قبل الإدارة. يمكنك الاطلاع على الصفحة، وسيعود التسجيل عند إعادة التفعيل.
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -124,11 +145,16 @@ function HydrationLoader() {
 export function PromoterVisitPage() {
   const [hydrated, setHydrated] = useState(false)
   const [identity, setIdentity] = useState<PromoterIdentity | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [suspended, setSuspended] = useState(false)
 
-  const [mode, setMode] = useState<"identify" | "register">("identify")
+  const [mode, setMode] = useState<"identify" | "register" | "code">("identify")
   const [identifier, setIdentifier] = useState("")
   const [registerName, setRegisterName] = useState("")
   const [registerPhone, setRegisterPhone] = useState("")
+  const [pendingIdentity, setPendingIdentity] = useState<PromoterIdentity | null>(null)
+  const [accessCode, setAccessCode] = useState("")
+  const [codeLoading, setCodeLoading] = useState(false)
   const [loginLoading, setLoginLoading] = useState(false)
   const [loginError, setLoginError] = useState("")
 
@@ -145,8 +171,42 @@ export function PromoterVisitPage() {
   const successRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    setIdentity(loadStoredPromoterIdentity())
-    setHydrated(true)
+    let cancelled = false
+
+    const bootstrap = async () => {
+      const stored = loadStoredPromoterIdentity()
+      let nextIdentity: PromoterIdentity | null = stored
+
+      try {
+        if (stored) {
+          const state = await getPromoterAccessState(stored)
+          if (!cancelled) {
+            setPaused(state.paused)
+            if (!state.exists) {
+              clearStoredPromoterIdentity()
+              nextIdentity = null
+            } else {
+              setSuspended(state.suspended)
+            }
+          }
+        } else {
+          const settings = await getPromoterSettings()
+          if (!cancelled) setPaused(settings.paused)
+        }
+      } catch (error) {
+        console.error("[v0] Error loading promoter access state:", error)
+      }
+
+      if (!cancelled) {
+        setIdentity(nextIdentity)
+        setHydrated(true)
+      }
+    }
+
+    bootstrap()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const resetSessionFields = useCallback(() => {
@@ -154,6 +214,9 @@ export function PromoterVisitPage() {
     setIdentifier("")
     setRegisterName("")
     setRegisterPhone("")
+    setPendingIdentity(null)
+    setAccessCode("")
+    setSuspended(false)
     setLoginError("")
     setNote("")
     setRecordError("")
@@ -162,6 +225,17 @@ export function PromoterVisitPage() {
     setNoteError("")
     setNoteSaved(false)
   }, [])
+
+  const prepareRegistration = (value: string) => {
+    if (normalizePhone(value).length >= 7 && /^[\d\s+\-()٠-٩۰-۹]+$/.test(value)) {
+      setRegisterPhone(normalizePhone(value))
+      setRegisterName("")
+    } else {
+      setRegisterName(value)
+      setRegisterPhone("")
+    }
+    setMode("register")
+  }
 
   const handleIdentify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -176,17 +250,29 @@ export function PromoterVisitPage() {
     try {
       const promoter = await findPromoter(value)
       if (!promoter) {
-        if (normalizePhone(value).length >= 7 && /^[\d\s+\-()٠-٩۰-۹]+$/.test(value)) {
-          setRegisterPhone(normalizePhone(value))
-          setRegisterName("")
-        } else {
-          setRegisterName(value)
-          setRegisterPhone("")
-        }
-        setMode("register")
+        prepareRegistration(value)
         return
       }
+
+      const state = await getPromoterAccessState(promoter)
+      setPaused(state.paused)
+      if (!state.exists) {
+        prepareRegistration(value)
+        return
+      }
+      if (state.suspended) {
+        setLoginError("تم إيقاف حسابك مؤقتاً من قبل الإدارة. تواصل مع إدارة المبيعات.")
+        return
+      }
+      if (state.hasAccessCode) {
+        setPendingIdentity(promoter)
+        setAccessCode("")
+        setMode("code")
+        return
+      }
+
       saveStoredPromoterIdentity(promoter)
+      setSuspended(false)
       setIdentity(promoter)
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : "تعذر التحقق من البيانات. حاول مرة أخرى.")
@@ -195,7 +281,38 @@ export function PromoterVisitPage() {
     }
   }
 
-  const handleRegister = (event: FormEvent<HTMLFormElement>) => {
+  const handleVerifyCode = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!pendingIdentity) return
+
+    const code = normalizePhone(accessCode)
+    if (code.length < 4) {
+      setLoginError("أدخل رمز الدخول المكوّن من 4 أرقام أو أكثر.")
+      return
+    }
+
+    setCodeLoading(true)
+    setLoginError("")
+    try {
+      const verified = await verifyPromoterAccessCode(pendingIdentity, code)
+      if (!verified) {
+        setLoginError("رمز الدخول غير صحيح. حاول مرة أخرى.")
+        return
+      }
+      saveStoredPromoterIdentity(pendingIdentity)
+      setIdentity(pendingIdentity)
+      setPendingIdentity(null)
+      setAccessCode("")
+      setMode("identify")
+      setSuspended(false)
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "تعذر التحقق من رمز الدخول. حاول مرة أخرى.")
+    } finally {
+      setCodeLoading(false)
+    }
+  }
+
+  const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const name = registerName.trim().replace(/\s+/g, " ")
     const phone = normalizePhone(registerPhone)
@@ -209,11 +326,20 @@ export function PromoterVisitPage() {
       return
     }
 
-    const nextIdentity = { name, phone }
-    saveStoredPromoterIdentity(nextIdentity)
-    setIdentity(nextIdentity)
+    setLoginLoading(true)
     setLoginError("")
-    setMode("identify")
+    try {
+      await upsertPromoterProfile({ name, phone })
+      const nextIdentity = { name, phone }
+      saveStoredPromoterIdentity(nextIdentity)
+      setIdentity(nextIdentity)
+      setSuspended(false)
+      setMode("identify")
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : "تعذر حفظ بيانات المندوب. حاول مرة أخرى.")
+    } finally {
+      setLoginLoading(false)
+    }
   }
 
   const handleSwitchPromoter = () => {
@@ -234,6 +360,24 @@ export function PromoterVisitPage() {
     const capturedNote = note.trim()
 
     try {
+      const state = await getPromoterAccessState(identity)
+      setPaused(state.paused)
+      if (!state.exists) {
+        clearStoredPromoterIdentity()
+        setIdentity(null)
+        resetSessionFields()
+        setLoginError("تم حذف حسابك من قبل الإدارة. يمكنك التسجيل من جديد.")
+        return
+      }
+      if (state.suspended) {
+        setSuspended(true)
+        return
+      }
+      if (state.paused) {
+        setRecordError("تم إيقاف استقبال الزيارات مؤقتاً من قبل الإدارة. حاول لاحقاً.")
+        return
+      }
+
       const position = await getPosition()
       const visit = await createPromoterVisit({
         promoterName: identity.name,
@@ -282,7 +426,7 @@ export function PromoterVisitPage() {
 
   if (!identity) {
     return (
-      <PageFrame>
+      <PageFrame notice={paused ? <PausedNotice /> : null}>
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
           <section
             aria-labelledby="promoter-auth-title"
@@ -343,6 +487,75 @@ export function PromoterVisitPage() {
                   </Button>
                 </form>
               </>
+            ) : mode === "code" ? (
+              <>
+                <h1 id="promoter-auth-title" className="mt-5 text-2xl font-extrabold text-primary text-balance">
+                  رمز الدخول
+                </h1>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  أدخل رمز الدخول الذي حددته لك الإدارة للمتابعة
+                  {pendingIdentity ? ` — ${pendingIdentity.name}` : ""}.
+                </p>
+
+                <form onSubmit={handleVerifyCode} className="mt-6 space-y-2">
+                  <Label htmlFor="promoter-access-code" className="text-sm font-bold">
+                    رمز الدخول
+                  </Label>
+                  <Input
+                    id="promoter-access-code"
+                    name="promoter-access-code"
+                    value={accessCode}
+                    onChange={(event) => {
+                      setAccessCode(normalizePhone(event.target.value).slice(0, 10))
+                      setLoginError("")
+                    }}
+                    onKeyDown={preventComposingEnter}
+                    placeholder="••••"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    dir="ltr"
+                    autoFocus
+                    className="h-12 rounded-2xl bg-input text-center text-lg font-extrabold tracking-[0.4em]"
+                    aria-invalid={loginError ? "true" : undefined}
+                    aria-describedby={loginError ? "promoter-auth-error" : undefined}
+                  />
+                  {loginError && (
+                    <p id="promoter-auth-error" role="alert" className="pt-1 text-sm font-semibold text-destructive">
+                      {loginError}
+                    </p>
+                  )}
+                  <Button
+                    type="submit"
+                    size="lg"
+                    disabled={codeLoading}
+                    className="mt-4 h-12 w-full rounded-2xl text-base font-extrabold"
+                  >
+                    {codeLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        جاري التحقق...
+                      </>
+                    ) : (
+                      "دخول"
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setMode("identify")
+                      setPendingIdentity(null)
+                      setAccessCode("")
+                      setLoginError("")
+                    }}
+                    disabled={codeLoading}
+                    className="h-10 w-full rounded-2xl text-sm font-bold text-muted-foreground"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    رجوع للبحث بالاسم أو الهاتف
+                  </Button>
+                </form>
+              </>
             ) : (
               <>
                 <h1 id="promoter-auth-title" className="mt-5 text-2xl font-extrabold text-primary text-balance">
@@ -398,8 +611,20 @@ export function PromoterVisitPage() {
                     </p>
                   )}
                   <div className="flex flex-col gap-2 pt-1">
-                    <Button type="submit" size="lg" className="h-12 w-full rounded-2xl text-base font-extrabold">
-                      تسجيل ودخول
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={loginLoading}
+                      className="h-12 w-full rounded-2xl text-base font-extrabold"
+                    >
+                      {loginLoading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          جاري الحفظ...
+                        </>
+                      ) : (
+                        "تسجيل ودخول"
+                      )}
                     </Button>
                     <Button
                       type="button"
@@ -428,13 +653,45 @@ export function PromoterVisitPage() {
     )
   }
 
+  if (suspended) {
+    return (
+      <PageFrame notice={paused ? <PausedNotice /> : null}>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
+          <section
+            aria-labelledby="promoter-suspended-title"
+            className="rounded-[2rem] border border-border bg-card p-6 text-center shadow-xl shadow-primary/5 sm:p-8"
+          >
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive ring-1 ring-destructive/15">
+              <ShieldAlert className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h1 id="promoter-suspended-title" className="mt-5 text-2xl font-extrabold text-destructive text-balance">
+              تم إيقاف حسابك مؤقتاً
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              أوقفت الإدارة تسجيل الزيارات لهذا الحساب مؤقتاً. تواصل مع إدارة المبيعات لإعادة التفعيل.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleSwitchPromoter}
+              className="mt-6 h-12 w-full rounded-2xl text-base font-extrabold"
+            >
+              <UserRound className="h-4 w-4" aria-hidden="true" />
+              تبديل المندوب
+            </Button>
+          </section>
+        </div>
+      </PageFrame>
+    )
+  }
+
   const mapUrl = lastVisit ? getVisitMapUrl(lastVisit) : ""
   const whatsappUrl = lastVisit ? buildPromoterWhatsAppUrl(lastVisit, postNote) : ""
   const todayLabel = formatVisitDay(new Date().toISOString())
   const noteDirty = lastVisit ? postNote.trim() !== lastVisit.note : false
 
   return (
-    <PageFrame>
+    <PageFrame notice={paused ? <PausedNotice /> : null}>
       <p role="status" className="sr-only">
         {lastVisit ? "تم تسجيل الزيارة بنجاح" : ""}
       </p>
@@ -467,27 +724,31 @@ export function PromoterVisitPage() {
               تسجيل زيارة ميدانية
             </h2>
             <p id="record-visit-help" className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              اضغط الزر عند وصولك. سيتم التقاط موقعك الجغرافي ووقت الزيارة تلقائياً.
+              {paused
+                ? "التسجيل متوقف مؤقتاً من قبل الإدارة. يمكنك المحاولة مجدداً بعد إعادة التفعيل."
+                : "اضغط الزر عند وصولك. سيتم التقاط موقعك الجغرافي ووقت الزيارة تلقائياً."}
             </p>
 
             <button
               type="button"
               onClick={handleRecordVisit}
-              disabled={recording}
+              disabled={recording || paused}
               aria-describedby="record-visit-help"
-              className="mt-6 flex aspect-square w-56 touch-manipulation select-none flex-col items-center justify-center gap-3 rounded-full bg-primary text-primary-foreground shadow-2xl shadow-primary/30 ring-8 ring-accent/15 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-wait disabled:opacity-85 disabled:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:w-64"
+              className="mt-6 flex aspect-square w-56 touch-manipulation select-none flex-col items-center justify-center gap-3 rounded-full bg-primary text-primary-foreground shadow-2xl shadow-primary/30 ring-8 ring-accent/15 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:w-64"
             >
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-brand-cyan ring-1 ring-white/15">
                 {recording ? (
                   <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
+                ) : paused ? (
+                  <CirclePause className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
                   <MapPin className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
                 )}
               </span>
               <span className="max-w-[10.5rem] text-xl font-extrabold leading-snug text-balance">
-                {recording ? "جارٍ التقاط الموقع..." : "تسجيل زيارة الآن"}
+                {recording ? "جارٍ التقاط الموقع..." : paused ? "التسجيل متوقف مؤقتاً" : "تسجيل زيارة الآن"}
               </span>
-              {!recording && (
+              {!recording && !paused && (
                 <span className="text-[11px] font-semibold text-primary-foreground/65">الموقع + الوقت تلقائياً</span>
               )}
             </button>

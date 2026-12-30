@@ -9,6 +9,7 @@ import {
 import { normalizeOrderSource, type OrderSource, type OrderSourceFilter } from "./order-source"
 import { hashPassword, verifyPassword } from "./password"
 import { isValidPhoneDigits, normalizePhone } from "./phone"
+import { PROMOTER_NOTIFICATION_TYPES } from "./promoter-visits"
 
 /* =======================
    Types
@@ -1400,7 +1401,7 @@ class Database {
     let query = supabase
       .from("notifications")
       .select("id, user_id, message, type, is_read, created_at, related_order_id")
-      .neq("type", "promoter_visit")
+      .not("type", "in", `(${PROMOTER_NOTIFICATION_TYPES.map((type) => `"${type}"`).join(",")})`)
       .order("created_at", { ascending: false })
 
     if (options?.userId) {

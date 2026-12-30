@@ -1,11 +1,21 @@
 import { supabase } from "./supabase-client"
 import { isValidPhoneDigits, normalizePhone } from "./phone"
+import { hashPassword, verifyPassword } from "./password"
 
-// No dedicated tables are available in the current database, so promoter visits
-// use the existing notifications log with their own non-display type. They are
+// No dedicated tables are available in the current database, so promoter data
+// uses the existing notifications log with its own non-display types. They are
 // excluded from the app's regular notification feeds.
 export const PROMOTER_VISIT_TYPE = "promoter_visit"
+export const PROMOTER_PROFILE_TYPE = "promoter_profile"
+export const PROMOTER_SETTINGS_TYPE = "promoter_settings"
+export const PROMOTER_NOTIFICATION_TYPES = [
+  PROMOTER_VISIT_TYPE,
+  PROMOTER_PROFILE_TYPE,
+  PROMOTER_SETTINGS_TYPE,
+] as const
 const PAYLOAD_PREFIX = "PV1:"
+const PROFILE_PREFIX = "PP1:"
+const SETTINGS_PREFIX = "PS1:"
 const IDENTITY_STORAGE_KEY = "foramen_promoter_identity"
 const MAX_NAME_LENGTH = 100
 const MAX_NOTE_LENGTH = 500
@@ -38,6 +48,46 @@ interface VisitPayload {
   at: string
 }
 
+export interface PromoterProfile {
+  id: string
+  key: string
+  name: string
+  phone: string
+  suspended: boolean
+  hasAccessCode: boolean
+  accessCodeHash: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PromoterSettings {
+  paused: boolean
+}
+
+export type PromoterTarget = Pick<PromoterProfile, "key" | "name" | "phone">
+
+export interface PromoterAccessState {
+  exists: boolean
+  suspended: boolean
+  hasAccessCode: boolean
+  paused: boolean
+}
+
+interface ProfilePayload {
+  k: string
+  n: string
+  p: string
+  c: string | null
+  s: boolean
+  at: string
+  u: string
+}
+
+interface SettingsPayload {
+  paused: boolean
+  u: string
+}
+
 function cleanName(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, MAX_NAME_LENGTH) : ""
 }
@@ -55,6 +105,11 @@ function normalizeName(value: string): string {
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
     .replace(/\s+/g, " ")
+}
+
+function getIdentityKey(identity: { name: string; phone?: string }): string {
+  const digits = normalizePhone(identity.phone || "")
+  return digits ? `phone:${digits}` : `name:${normalizeName(identity.name || "")}`
 }
 
 function toIsoDate(value: unknown, fallback?: string | null): string | null {
@@ -111,6 +166,83 @@ function parseVisitRow(row: { id: string; message: string | null; created_at?: s
   }
 }
 
+function encodeProfileMessage(profile: {
+  key: string
+  name: string
+  phone: string
+  accessCodeHash: string | null
+  suspended: boolean
+  createdAt: string
+  updatedAt: string
+}): string {
+  const payload: ProfilePayload = {
+    k: profile.key,
+    n: cleanName(profile.name),
+    p: normalizePhone(profile.phone),
+    c: profile.accessCodeHash,
+    s: profile.suspended,
+    at: profile.createdAt,
+    u: profile.updatedAt,
+  }
+  return `${PROFILE_PREFIX}${JSON.stringify(payload)}`
+}
+
+function parseProfileRow(row: { id: string; message: string | null; created_at?: string | null }): PromoterProfile | null {
+  if (!row.message?.startsWith(PROFILE_PREFIX)) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(PROFILE_PREFIX.length)) as Partial<ProfilePayload>
+    const name = cleanName(payload.n)
+    const phone = normalizePhone(payload.p || "")
+    const createdAt = toIsoDate(payload.at, row.created_at)
+
+    if (name.length < 2 || !createdAt) return null
+
+    const accessCodeHash = typeof payload.c === "string" && payload.c ? payload.c : null
+    const updatedAt = toIsoDate(payload.u, createdAt) || createdAt
+
+    return {
+      id: row.id,
+      key: typeof payload.k === "string" && payload.k ? payload.k : getIdentityKey({ name, phone }),
+      name,
+      phone,
+      suspended: payload.s === true,
+      hasAccessCode: accessCodeHash !== null,
+      accessCodeHash,
+      createdAt,
+      updatedAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+function parseSettingsRow(row: { message: string | null }): PromoterSettings | null {
+  if (!row.message?.startsWith(SETTINGS_PREFIX)) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(SETTINGS_PREFIX.length)) as Partial<SettingsPayload>
+    return { paused: payload.paused === true }
+  } catch {
+    return null
+  }
+}
+
+async function fetchProfileRows() {
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_PROFILE_TYPE)
+    .order("created_at", { ascending: true })
+
+  if (error) {
+    console.error("[v0] Error loading promoter profiles:", error)
+    throw new Error("تعذر تحميل بيانات مندوبي الدعاية. حاول مرة أخرى.")
+  }
+
+  return data || []
+}
+
 export async function getPromoterVisits(limit = 3000): Promise<PromoterVisit[]> {
   const safeLimit = Math.min(Math.max(Math.trunc(limit) || 3000, 1), 5000)
   const { data, error } = await supabase
@@ -162,6 +294,15 @@ export async function createPromoterVisit(input: {
     Math.abs(input.longitude) > 180
   ) {
     throw new Error("إحداثيات الموقع غير صالحة.")
+  }
+
+  const [settings, profiles] = await Promise.all([getPromoterSettings(), getPromoterProfiles()])
+  if (settings.paused) {
+    throw new Error("تم إيقاف استقبال الزيارات مؤقتاً من قبل الإدارة. حاول لاحقاً.")
+  }
+  const profile = profiles.find((item) => item.key === getIdentityKey({ name: promoterName, phone: promoterPhone }))
+  if (profile?.suspended) {
+    throw new Error("تم إيقاف حسابك مؤقتاً من قبل الإدارة. تواصل مع إدارة المبيعات.")
   }
 
   const payload: VisitPayload = {
@@ -253,26 +394,293 @@ export async function updatePromoterVisitNote(
 }
 
 export function getPromoterKey(visit: Pick<PromoterVisit, "promoterName" | "promoterPhone">): string {
-  const digits = normalizePhone(visit.promoterPhone)
-  return digits ? `phone:${digits}` : `name:${normalizeName(visit.promoterName)}`
+  return getIdentityKey({ name: visit.promoterName, phone: visit.promoterPhone })
+}
+
+export async function getPromoterProfiles(): Promise<PromoterProfile[]> {
+  const rows = await fetchProfileRows()
+  const byKey = new Map<string, PromoterProfile>()
+
+  for (const row of rows) {
+    const profile = parseProfileRow(row)
+    if (!profile) continue
+    const current = byKey.get(profile.key)
+    if (!current || new Date(profile.updatedAt).getTime() >= new Date(current.updatedAt).getTime()) {
+      byKey.set(profile.key, profile)
+    }
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => a.name.localeCompare(b.name, "ar"))
+}
+
+export async function getPromoterSettings(): Promise<PromoterSettings> {
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_SETTINGS_TYPE)
+    .order("created_at", { ascending: false })
+
+  if (error) {
+    console.error("[v0] Error loading promoter settings:", error)
+    throw new Error("تعذر تحميل إعدادات مندوبي الدعاية. حاول مرة أخرى.")
+  }
+
+  for (const row of data || []) {
+    const settings = parseSettingsRow(row)
+    if (settings) return settings
+  }
+
+  return { paused: false }
+}
+
+export async function setPromoterPaused(paused: boolean): Promise<PromoterSettings> {
+  const next: PromoterSettings = { paused: paused === true }
+  const payload: SettingsPayload = { paused: next.paused, u: new Date().toISOString() }
+  const message = `${SETTINGS_PREFIX}${JSON.stringify(payload)}`
+
+  const { data: existingRows, error: readError } = await supabase
+    .from("notifications")
+    .select("id")
+    .eq("type", PROMOTER_SETTINGS_TYPE)
+
+  if (readError) {
+    console.error("[v0] Error reading promoter settings:", readError)
+    throw new Error("تعذر حفظ إعدادات مندوبي الدعاية. حاول مرة أخرى.")
+  }
+
+  if (existingRows && existingRows.length > 0) {
+    const { error } = await supabase
+      .from("notifications")
+      .update({ message })
+      .eq("type", PROMOTER_SETTINGS_TYPE)
+
+    if (error) {
+      console.error("[v0] Error updating promoter settings:", error)
+      throw new Error("تعذر حفظ إعدادات مندوبي الدعاية. حاول مرة أخرى.")
+    }
+
+    return next
+  }
+
+  const { error } = await supabase.from("notifications").insert({
+    type: PROMOTER_SETTINGS_TYPE,
+    message,
+    is_read: true,
+    user_id: null,
+  })
+
+  if (error) {
+    console.error("[v0] Error creating promoter settings:", error)
+    throw new Error("تعذر حفظ إعدادات مندوبي الدعاية. حاول مرة أخرى.")
+  }
+
+  return next
+}
+
+async function savePromoterProfile(input: {
+  name: string
+  phone: string
+  suspended?: boolean
+  accessCodeHash?: string | null
+}): Promise<PromoterProfile> {
+  const name = cleanName(input.name)
+  const phone = normalizePhone(input.phone)
+  if (name.length < 2) throw new Error("اسم المندوب غير صالح.")
+  if (!isValidPhoneDigits(phone)) throw new Error("رقم الهاتف غير صالح.")
+
+  const key = getIdentityKey({ name, phone })
+  const rows = await fetchProfileRows()
+  const matchingRows = rows.filter((row) => parseProfileRow(row)?.key === key)
+  const existing = matchingRows
+    .map((row) => parseProfileRow(row))
+    .filter((profile): profile is PromoterProfile => profile !== null)
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0]
+
+  const now = new Date().toISOString()
+  const next = {
+    key,
+    name,
+    phone,
+    suspended: input.suspended ?? existing?.suspended ?? false,
+    accessCodeHash: input.accessCodeHash === undefined ? (existing?.accessCodeHash ?? null) : input.accessCodeHash,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  }
+  const message = encodeProfileMessage(next)
+
+  if (matchingRows.length > 0) {
+    const { error } = await supabase
+      .from("notifications")
+      .update({ message })
+      .in("id", matchingRows.map((row) => row.id))
+
+    if (error) {
+      console.error("[v0] Error updating promoter profile:", error)
+      throw new Error("تعذر حفظ بيانات المندوب. حاول مرة أخرى.")
+    }
+
+    return {
+      id: matchingRows[0].id,
+      key: next.key,
+      name: next.name,
+      phone: next.phone,
+      suspended: next.suspended,
+      hasAccessCode: next.accessCodeHash !== null,
+      accessCodeHash: next.accessCodeHash,
+      createdAt: next.createdAt,
+      updatedAt: next.updatedAt,
+    }
+  }
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .insert({
+      type: PROMOTER_PROFILE_TYPE,
+      message,
+      is_read: true,
+      user_id: null,
+    })
+    .select("id, message, created_at")
+    .single()
+
+  if (error || !data) {
+    console.error("[v0] Error creating promoter profile:", error)
+    throw new Error("تعذر حفظ بيانات المندوب. حاول مرة أخرى.")
+  }
+
+  const created = parseProfileRow(data)
+  if (!created) throw new Error("تعذر حفظ بيانات المندوب. حاول مرة أخرى.")
+  return created
+}
+
+export async function upsertPromoterProfile(input: { name: string; phone: string }): Promise<PromoterProfile> {
+  return savePromoterProfile({ name: input.name, phone: input.phone })
+}
+
+export async function setPromoterAccessCode(
+  promoter: { name: string; phone: string },
+  code: string,
+): Promise<PromoterProfile> {
+  const clean = normalizePhone(code)
+  if (clean.length < 4 || clean.length > 10) {
+    throw new Error("رمز الدخول يجب أن يتكون من 4 إلى 10 أرقام.")
+  }
+  const accessCodeHash = await hashPassword(clean)
+  return savePromoterProfile({ name: promoter.name, phone: promoter.phone, accessCodeHash })
+}
+
+export async function setPromoterSuspended(
+  promoter: { name: string; phone: string },
+  suspended: boolean,
+): Promise<PromoterProfile> {
+  return savePromoterProfile({ name: promoter.name, phone: promoter.phone, suspended: suspended === true })
+}
+
+export async function verifyPromoterAccessCode(
+  identity: { name: string; phone: string },
+  code: string,
+): Promise<boolean> {
+  const key = getIdentityKey(identity)
+  const profiles = await getPromoterProfiles()
+  const profile = profiles.find((item) => item.key === key)
+  if (!profile?.accessCodeHash) return false
+  return verifyPassword(normalizePhone(code), profile.accessCodeHash)
+}
+
+export async function getPromoterAccessState(identity: { name: string; phone: string }): Promise<PromoterAccessState> {
+  const key = getIdentityKey(identity)
+  const [settings, profiles] = await Promise.all([getPromoterSettings(), getPromoterProfiles()])
+  const profile = profiles.find((item) => item.key === key)
+
+  if (profile) {
+    return {
+      exists: true,
+      suspended: profile.suspended,
+      hasAccessCode: profile.hasAccessCode,
+      paused: settings.paused,
+    }
+  }
+
+  const visits = await getPromoterVisits(5000)
+  const exists = visits.some((visit) => getPromoterKey(visit) === key)
+
+  return { exists, suspended: false, hasAccessCode: false, paused: settings.paused }
+}
+
+export async function deletePromoter(promoterKey: string): Promise<void> {
+  const PAGE_SIZE = 1000
+  const visitIds: string[] = []
+
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("id, message, created_at")
+      .eq("type", PROMOTER_VISIT_TYPE)
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1)
+
+    if (error) {
+      console.error("[v0] Error loading promoter visits for deletion:", error)
+      throw new Error("تعذر حذف المندوب. حاول مرة أخرى.")
+    }
+
+    const rows = data || []
+    for (const row of rows) {
+      const visit = parseVisitRow(row)
+      if (visit && getPromoterKey(visit) === promoterKey) visitIds.push(visit.id)
+    }
+    if (rows.length < PAGE_SIZE) break
+  }
+
+  for (let index = 0; index < visitIds.length; index += PAGE_SIZE) {
+    const chunk = visitIds.slice(index, index + PAGE_SIZE)
+    const { error } = await supabase.from("notifications").delete().in("id", chunk)
+    if (error) {
+      console.error("[v0] Error deleting promoter visits:", error)
+      throw new Error("تعذر حذف زيارات المندوب. حاول مرة أخرى.")
+    }
+  }
+
+  const profileRows = await fetchProfileRows()
+  const profileIds = profileRows
+    .filter((row) => parseProfileRow(row)?.key === promoterKey)
+    .map((row) => row.id)
+
+  if (profileIds.length > 0) {
+    const { error } = await supabase.from("notifications").delete().in("id", profileIds)
+    if (error) {
+      console.error("[v0] Error deleting promoter profile:", error)
+      throw new Error("تعذر حذف المندوب. حاول مرة أخرى.")
+    }
+  }
 }
 
 export async function findPromoter(identifier: string): Promise<PromoterIdentity | null> {
   const trimmed = identifier.trim()
   if (!trimmed) return null
 
+  const digits = normalizePhone(trimmed)
+  const isPhoneInput = digits.length >= 7 && /^[\d\s+\-()٠-٩۰-۹]+$/.test(trimmed)
+  const wantedName = normalizeName(trimmed)
+
+  const profiles = await getPromoterProfiles()
+  const profile = isPhoneInput
+    ? profiles.find((item) => item.phone && normalizePhone(item.phone) === digits)
+    : profiles.find((item) => normalizeName(item.name) === wantedName)
+  if (profile) {
+    return { name: profile.name, phone: profile.phone }
+  }
+
   const visits = await getPromoterVisits(5000)
   if (visits.length === 0) return null
 
-  const digits = normalizePhone(trimmed)
-  if (digits.length >= 7 && /^[\d\s+\-()٠-٩۰-۹]+$/.test(trimmed)) {
+  if (isPhoneInput) {
     const byPhone = visits.find((visit) => visit.promoterPhone && normalizePhone(visit.promoterPhone) === digits)
     if (byPhone) {
       return { name: byPhone.promoterName, phone: byPhone.promoterPhone }
     }
   }
 
-  const wantedName = normalizeName(trimmed)
   const byName = visits.find((visit) => normalizeName(visit.promoterName) === wantedName)
   if (byName) {
     return { name: byName.promoterName, phone: byName.promoterPhone }
