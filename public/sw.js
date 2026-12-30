@@ -1,4 +1,4 @@
-const CACHE_NAME = "sales-manager-v2"
+const CACHE_NAME = "sales-manager-v3"
 const STATIC_ASSETS = ["/manifest.json"]
 
 // Install event - cache only static assets
@@ -50,4 +50,44 @@ self.addEventListener("fetch", (event) => {
       }),
     )
   }
+})
+
+self.addEventListener("push", (event) => {
+  let payload = {}
+  try {
+    payload = event.data ? event.data.json() : {}
+  } catch {
+    payload = { body: event.data ? event.data.text() : "" }
+  }
+
+  const title = payload.title || "إشعار جديد"
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || "",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: payload.tag,
+      data: { url: payload.url || "/" },
+    }),
+  )
+})
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close()
+  const targetPath = (event.notification.data && event.notification.data.url) || "/"
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        try {
+          if (new URL(client.url).origin === self.location.origin) {
+            return client.focus()
+          }
+        } catch {
+          // Ignore malformed client URLs and continue searching.
+        }
+      }
+      return self.clients.openWindow(targetPath)
+    }),
+  )
 })

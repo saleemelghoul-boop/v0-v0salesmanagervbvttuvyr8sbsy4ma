@@ -35,6 +35,7 @@ import {
 interface RepOrderEditFormProps {
   order: Order
   ownerId: string
+  editorName?: string
   onSaved: (order: Order) => void
   onCancel: () => void
   onLocked: () => void
@@ -44,7 +45,7 @@ function stripBullet(line: string) {
   return line.replace(/^•\s*/, "").trim()
 }
 
-export function RepOrderEditForm({ order, ownerId, onSaved, onCancel, onLocked }: RepOrderEditFormProps) {
+export function RepOrderEditForm({ order, ownerId, editorName, onSaved, onCancel, onLocked }: RepOrderEditFormProps) {
   const { t } = useLanguage()
   const { toast } = useToast()
   const initial = parseRepOrderContent(order.text_order)
@@ -237,7 +238,7 @@ export function RepOrderEditForm({ order, ownerId, onSaved, onCancel, onLocked }
 
     setSaving(true)
     try {
-      const updated = await db.updateOwnPendingOrder(order.id, ownerId, updates)
+      const updated = await db.updateOwnPendingOrder(order.id, ownerId, updates, editorName)
       if (!updated) {
         onLocked()
         return

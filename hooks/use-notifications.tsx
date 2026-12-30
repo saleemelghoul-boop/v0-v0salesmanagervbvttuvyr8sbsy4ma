@@ -45,6 +45,14 @@ export function useNotifications(userId: string) {
     mutate()
   }, [mutate])
 
+  useEffect(() => {
+    const handleUpdated = () => {
+      void mutate()
+    }
+    window.addEventListener("foramen:notifications-updated", handleUpdated)
+    return () => window.removeEventListener("foramen:notifications-updated", handleUpdated)
+  }, [mutate])
+
   // Set app badge
   useEffect(() => {
     if ("setAppBadge" in navigator && typeof navigator.setAppBadge === "function") {

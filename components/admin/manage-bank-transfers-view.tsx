@@ -137,6 +137,9 @@ export function ManageBankTransfersView() {
       const success = await db.updateBankTransferStatus(transfer.id, "approved")
       if (success) {
         setSuccessMessage("تم قبول الحوالة بنجاح")
+        void db
+          .notifyTransferDecision(transfer, "approved")
+          .catch((error) => console.error("[v0] Error notifying transfer approval:", error))
         await refreshTransfers()
         setTimeout(() => setSuccessMessage(""), 3000)
       }
@@ -160,6 +163,9 @@ export function ManageBankTransfersView() {
       const success = await db.updateBankTransferStatus(transfer.id, "rejected", reason)
       if (success) {
         setSuccessMessage("تم رفض الحوالة")
+        void db
+          .notifyTransferDecision(transfer, "rejected", reason)
+          .catch((error) => console.error("[v0] Error notifying transfer rejection:", error))
         setRejectDialogId(null)
         setRejectNotes("")
         await refreshTransfers()
