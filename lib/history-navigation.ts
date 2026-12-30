@@ -150,27 +150,39 @@ type SetupOptions = {
   scope?: string | null
   rootTab: string
   validTabs: readonly string[]
+  exitGuard: boolean
 }
 
-function setupTabHistory({ variant, scope = null, rootTab, validTabs }: SetupOptions): string {
+function repairTabEntry(
+  entryId: string,
+  variant: string,
+  scope: string | null,
+  tab: string,
+  rootTab: string,
+): ForamenNavState {
+  return {
+    [NAV_STATE_KEY]: true,
+    entryId,
+    kind: "tab",
+    variant,
+    scope,
+    tab,
+    root: tab === rootTab,
+  }
+}
+
+function setupTabHistory({ variant, scope = null, rootTab, validTabs, exitGuard }: SetupOptions): string {
   const existing = readNavState()
   const sameSession = Boolean(existing && existing.variant === variant && (existing.scope ?? null) === scope)
 
   if (sameSession && existing) {
     clearTraversalPending()
-    if (existing.kind === "overlay") {
+    if (existing.kind === "overlay" || (existing.kind === "guard" && !exitGuard)) {
       // The overlay UI is not restored after a reload, so collapse its entry
       // back into the underlying tab entry instead of leaving a dead layer.
+      // Legacy guard entries for opt-out dashboards are collapsed the same way.
       const restoredTab = existing.tab && validTabs.includes(existing.tab) ? existing.tab : rootTab
-      const repaired: ForamenNavState = {
-        [NAV_STATE_KEY]: true,
-        entryId: existing.entryId,
-        kind: "tab",
-        variant,
-        scope,
-        tab: restoredTab,
-        root: restoredTab === rootTab,
-      }
+      const repaired = repairTabEntry(existing.entryId, variant, scope, restoredTab, rootTab)
       window.history.replaceState(repaired, "", window.location.href)
       trail = [repaired]
       trailIndex = 0
@@ -180,7 +192,7 @@ function setupTabHistory({ variant, scope = null, rootTab, validTabs }: SetupOpt
     trail = [existing]
     trailIndex = 0
 
-    if (existing.kind === "tab" && existing.root) {
+    if (exitGuard && existing.kind === "tab" && existing.root) {
       // Landed back on the root base entry (for example after reloading at the
       // dashboard root). Re-add the absorbing guard so the next back press does
       // not immediately leave the app.
@@ -213,6 +225,14 @@ function setupTabHistory({ variant, scope = null, rootTab, validTabs }: SetupOpt
   }
   window.history.replaceState(base, "", window.location.href)
 
+  if (!exitGuard) {
+    // Without a guard, the root tab owns exactly one history entry and the
+    // back gesture returns to the page that opened the dashboard.
+    trail = [base]
+    trailIndex = 0
+    return rootTab
+  }
+
   const guard: ForamenNavState = {
     [NAV_STATE_KEY]: true,
     entryId: createEntryId("guard"),
@@ -237,6 +257,7 @@ type UseTabHistoryOptions<T extends string> = {
   activeTab: T
   setActiveTab: (tab: T) => void
   exitHint: string
+  exitGuard?: boolean
 }
 
 export function useTabHistory<T extends string>({
@@ -247,6 +268,7 @@ export function useTabHistory<T extends string>({
   activeTab,
   setActiveTab,
   exitHint,
+  exitGuard = true,
 }: UseTabHistoryOptions<T>) {
   const activeTabRef = useRef(activeTab)
   activeTabRef.current = activeTab
@@ -258,6 +280,8 @@ export function useTabHistory<T extends string>({
   rootTabRef.current = rootTab
   const exitHintRef = useRef(exitHint)
   exitHintRef.current = exitHint
+  const exitGuardRef = useRef(exitGuard)
+  exitGuardRef.current = exitGuard
 
   useEffect(() => {
     const restoredTab = setupTabHistory({
@@ -265,6 +289,7 @@ export function useTabHistory<T extends string>({
       scope,
       rootTab: rootTabRef.current,
       validTabs: tabsRef.current,
+      exitGuard: exitGuardRef.current,
     })
     if (restoredTab !== activeTabRef.current && tabsRef.current.includes(restoredTab as T)) {
       activeTabRef.current = restoredTab as T
@@ -285,10 +310,27 @@ export function useTabHistory<T extends string>({
         return
       }
 
+      if (!exitGuardRef.current && current.kind === "guard") {
+        // Guard entries from older builds made repeated back presses stall on
+        // the same page. Collapse them in place into the root tab entry.
+        const restoredTab =
+          current.tab && tabsRef.current.includes(current.tab as T) ? (current.tab as T) : rootTabRef.current
+        const repaired = repairTabEntry(current.entryId, variant, scope, restoredTab, rootTabRef.current)
+        window.history.replaceState(repaired, "", window.location.href)
+        if (trailIndex >= 0 && trail[trailIndex]?.entryId === current.entryId) {
+          trail[trailIndex] = repaired
+        }
+        if (restoredTab !== activeTabRef.current) {
+          activeTabRef.current = restoredTab
+          setTabRef.current(restoredTab)
+        }
+        return
+      }
+
       const nextTab =
         current.tab && tabsRef.current.includes(current.tab as T) ? (current.tab as T) : rootTabRef.current
 
-      if (previous?.kind === "guard" && current.kind === "tab" && current.root) {
+      if (exitGuardRef.current && previous?.kind === "guard" && current.kind === "tab" && current.root) {
         // Back press at the dashboard root: absorb it, close any transient
         // dialog, and ask for another press before leaving the app.
         window.dispatchEvent(

@@ -244,7 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       startSession(foundUser, options?.remember !== false)
 
       if (isDentalCenterAccount(foundUser)) {
-        window.location.assign("/centers")
+        window.location.replace("/centers")
       }
 
       return { ok: true }
