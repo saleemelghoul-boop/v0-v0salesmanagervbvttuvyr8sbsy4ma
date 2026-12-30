@@ -20,6 +20,7 @@ export function ManageBankTransfersView() {
   const [selectedTransfer, setSelectedTransfer] = useState<BankTransfer | null>(null)
   const [viewImageDialog, setViewImageDialog] = useState(false)
   const [rejectNotes, setRejectNotes] = useState("")
+  const [rejectDialogId, setRejectDialogId] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -148,19 +149,23 @@ export function ManageBankTransfersView() {
   }
 
   const handleReject = async (transfer: BankTransfer) => {
-    if (!rejectNotes.trim()) {
+    const reason = rejectNotes.trim()
+    if (!reason) {
       alert("يرجى كتابة سبب الرفض")
       return
     }
 
     setIsProcessing(true)
     try {
-      const success = await db.updateBankTransferStatus(transfer.id, "rejected", rejectNotes)
+      const success = await db.updateBankTransferStatus(transfer.id, "rejected", reason)
       if (success) {
         setSuccessMessage("تم رفض الحوالة")
-        await refreshTransfers()
+        setRejectDialogId(null)
         setRejectNotes("")
+        await refreshTransfers()
         setTimeout(() => setSuccessMessage(""), 3000)
+      } else {
+        alert("فشل رفض الحوالة")
       }
     } catch (error) {
       console.error("[v0] Error rejecting transfer:", error)
@@ -578,16 +583,21 @@ export function ManageBankTransfersView() {
                     </div>
                   </div>
 
-                  {/* Notes if exists */}
-                  {transfer.notes && (
+                  {/* Rejection reason or notes */}
+                  {transfer.status === "rejected" && transfer.notes ? (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
+                      <p className="mb-1 font-semibold text-red-700">سبب الرفض:</p>
+                      <p className="whitespace-pre-line break-words text-red-800">{transfer.notes}</p>
+                    </div>
+                  ) : transfer.notes ? (
                     <div className="bg-secondary/30 p-2 rounded text-sm text-muted-foreground">
                       <p className="font-semibold text-xs mb-1">ملاحظات:</p>
                       <p>{transfer.notes}</p>
                     </div>
-                  )}
+                  ) : null}
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2 pt-2 border-t">
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t sm:flex sm:flex-wrap sm:items-center">
                     {transfer.transfer_image_url && (
                       <Dialog open={viewImageDialog} onOpenChange={setViewImageDialog}>
                         <DialogTrigger asChild>
@@ -595,10 +605,12 @@ export function ManageBankTransfersView() {
                             variant="outline"
                             size="sm"
                             onClick={() => setSelectedTransfer(transfer)}
-                            className="gap-2"
+                            className="col-span-2 min-w-0 gap-2 sm:flex-1"
                           >
-                            <Eye className="h-4 w-4" />
-                            عرض الصورة ({((transfer.transfer_image_size || 0) / 1024).toFixed(1)} KB)
+                            <Eye className="h-4 w-4 shrink-0" />
+                            <span className="truncate">
+                              عرض الصورة ({((transfer.transfer_image_size || 0) / 1024).toFixed(1)} KB)
+                            </span>
                           </Button>
                         </DialogTrigger>
                         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -641,23 +653,33 @@ export function ManageBankTransfersView() {
                         <Button
                           size="sm"
                           variant="default"
-                          className="flex-1 gap-1"
+                          className="min-w-0 gap-1 sm:flex-1"
                           onClick={() => handleApprove(transfer)}
                           disabled={isProcessing}
                         >
-                          <Check className="h-4 w-4" />
+                          <Check className="h-4 w-4 shrink-0" />
                           قبول
                         </Button>
 
-                        <Dialog>
+                        <Dialog
+                          open={rejectDialogId === transfer.id}
+                          onOpenChange={(open) => {
+                            if (open) {
+                              setRejectNotes("")
+                              setRejectDialogId(transfer.id)
+                            } else if (rejectDialogId === transfer.id) {
+                              setRejectDialogId(null)
+                            }
+                          }}
+                        >
                           <DialogTrigger asChild>
                             <Button
                               size="sm"
                               variant="destructive"
-                              className="flex-1 gap-1"
+                              className="min-w-0 gap-1 sm:flex-1"
                               disabled={isProcessing}
                             >
-                              <XIcon className="h-4 w-4" />
+                              <XIcon className="h-4 w-4 shrink-0" />
                               رفض
                             </Button>
                           </DialogTrigger>
@@ -691,10 +713,11 @@ export function ManageBankTransfersView() {
                     <Button
                       size="sm"
                       variant="destructive"
-                      className="flex-1 gap-1"
+                      className="col-span-2 min-w-0 gap-1 sm:flex-1"
                       onClick={() => handleDeleteSingle(transfer.id)}
                       disabled={isProcessing}
                     >
+                      <Trash2 className="h-4 w-4 shrink-0" />
                       حذف
                     </Button>
                   </div>
