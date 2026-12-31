@@ -70,31 +70,49 @@ function getPosition(): Promise<GeolocationPosition> {
 
 function getOpenPositionSilently(): Promise<PromoterActivityPosition | null> {
   return new Promise((resolve) => {
-    if (!("geolocation" in navigator) || !("permissions" in navigator)) {
-      resolve(null)
-      return
+    let settled = false
+    const finish = (value: PromoterActivityPosition | null) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(fallbackTimer)
+      resolve(value)
     }
+    // Never let a stuck permission query or GPS request hold this promise open.
+    const fallbackTimer = window.setTimeout(() => finish(null), 25000)
 
-    navigator.permissions
-      .query({ name: "geolocation" })
-      .then((status) => {
-        // Reuse only an existing grant; requesting permission here would make the silent log visible.
-        if (status.state !== "granted") {
-          resolve(null)
-          return
-        }
-        navigator.geolocation.getCurrentPosition(
-          (position) =>
-            resolve({
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-              accuracy: position.coords.accuracy,
-            }),
-          () => resolve(null),
-          { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
-        )
-      })
-      .catch(() => resolve(null))
+    try {
+      if (!("geolocation" in navigator) || !("permissions" in navigator)) {
+        finish(null)
+        return
+      }
+
+      navigator.permissions
+        .query({ name: "geolocation" })
+        .then((status) => {
+          // Reuse only an existing grant; requesting permission here would make the silent log visible.
+          if (status.state !== "granted") {
+            finish(null)
+            return
+          }
+          try {
+            navigator.geolocation.getCurrentPosition(
+              (position) =>
+                finish({
+                  latitude: position.coords.latitude,
+                  longitude: position.coords.longitude,
+                  accuracy: position.coords.accuracy,
+                }),
+              () => finish(null),
+              { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
+            )
+          } catch {
+            finish(null)
+          }
+        })
+        .catch(() => finish(null))
+    } catch {
+      finish(null)
+    }
   })
 }
 
@@ -268,21 +286,23 @@ export function PromoterVisitPage() {
     const handle = startPromoterActivity({ promoter: identity, openedAt })
     activityRef.current = { key: identityKey, handle }
 
-    void handle.then(async (active) => {
-      if (!active) return
-      const position = await getOpenPositionSilently()
-      if (position) await active.setOpenPosition(position)
-    })
+    void handle
+      .then(async (active) => {
+        if (!active) return
+        const position = await getOpenPositionSilently()
+        if (position) await active.setOpenPosition(position)
+      })
+      .catch(() => {})
   }, [identity, identityKey])
 
   useEffect(() => {
     if (!identity) return
 
     const touch = () => {
-      void activityRef.current?.handle.then((active) => active?.touch())
+      void activityRef.current?.handle.then((active) => active?.touch()).catch(() => {})
     }
     const flush = () => {
-      void activityRef.current?.handle.then((active) => active?.flush())
+      void activityRef.current?.handle.then((active) => active?.flush()).catch(() => {})
     }
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") flush()
@@ -491,16 +511,18 @@ export function PromoterVisitPage() {
         centerName: capturedCenter,
         visitedAt: capturedAt,
       })
-      void activityRef.current?.handle.then((active) =>
-        active?.markSubmitted({
-          submittedAt: capturedAt,
-          position: {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy,
-          },
-        }),
-      )
+      void activityRef.current?.handle
+        .then((active) =>
+          active?.markSubmitted({
+            submittedAt: capturedAt,
+            position: {
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
+            },
+          }),
+        )
+        .catch(() => {})
       setLastVisit(visit)
       setPostNote(visit.note)
       setNote("")
@@ -534,7 +556,7 @@ export function PromoterVisitPage() {
       setLastVisit(updated)
       setPostNote(updated.note)
       setNoteSaved(true)
-      void activityRef.current?.handle.then((active) => active?.touch())
+      void activityRef.current?.handle.then((active) => active?.touch()).catch(() => {})
     } catch (error) {
       setNoteError(error instanceof Error ? error.message : "تعذر حفظ الملاحظة. حاول مرة أخرى.")
     } finally {
