@@ -111,6 +111,18 @@ export interface PromoterActivityPosition {
   accuracy: number | null
 }
 
+export interface PromoterActivityLog {
+  id: string
+  promoterKey: string
+  promoterName: string
+  promoterPhone: string
+  openedAt: string
+  openPosition: PromoterActivityPosition | null
+  submittedAt: string | null
+  submitPosition: PromoterActivityPosition | null
+  lastActivityAt: string
+}
+
 interface ActivityPositionPayload {
   lat: number
   lng: number
@@ -331,6 +343,75 @@ function parseActivityPromoterKey(row: { message: string | null }): string | nul
   } catch {
     return null
   }
+}
+
+function parseActivityPoint(value: unknown): PromoterActivityPosition | null {
+  if (!value || typeof value !== "object") return null
+  const raw = value as Partial<ActivityPositionPayload>
+  const lat = Number(raw.lat)
+  const lng = Number(raw.lng)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return null
+  }
+  const acc = Number(raw.acc)
+  return {
+    latitude: lat,
+    longitude: lng,
+    accuracy: Number.isFinite(acc) && acc > 0 ? acc : null,
+  }
+}
+
+function parseActivityRow(row: {
+  id: string
+  message: string | null
+  created_at?: string | null
+}): PromoterActivityLog | null {
+  if (!row.message?.startsWith(ACTIVITY_PREFIX)) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(ACTIVITY_PREFIX.length)) as Partial<ActivityPayload>
+    const promoterName = cleanName(payload.n)
+    const promoterPhone = normalizePhone(payload.p || "")
+    if (promoterName.length < 2 && !promoterPhone) return null
+
+    const openedAt = toIsoDate(payload.o, row.created_at)
+    const lastActivityAt = toIsoDate(payload.la, openedAt || row.created_at)
+    if (!openedAt || !lastActivityAt) return null
+
+    const submission = payload.s && typeof payload.s === "object" ? payload.s : null
+    return {
+      id: row.id,
+      promoterKey: getIdentityKey({ name: promoterName, phone: promoterPhone }),
+      promoterName,
+      promoterPhone,
+      openedAt,
+      openPosition: parseActivityPoint(payload.op),
+      submittedAt: submission ? toIsoDate(submission.at, openedAt) : null,
+      submitPosition: submission ? parseActivityPoint(submission) : null,
+      lastActivityAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function getPromoterActivityLogs(limit = 5000): Promise<PromoterActivityLog[]> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 5000, 1), 5000)
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_ACTIVITY_TYPE)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  if (error) {
+    console.error("[v0] Error loading promoter activity logs:", error)
+    throw new Error("تعذر تحميل سجلات نشاط مندوبي الدعاية. حاول مرة أخرى.")
+  }
+
+  return (data || [])
+    .map((row) => parseActivityRow(row))
+    .filter((activity): activity is PromoterActivityLog => activity !== null)
 }
 
 async function fetchProfileRows() {

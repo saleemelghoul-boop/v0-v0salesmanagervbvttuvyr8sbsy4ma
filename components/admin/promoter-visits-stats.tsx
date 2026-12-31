@@ -26,12 +26,20 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { PromoterCodeDialog } from "@/components/admin/promoter-code-dialog"
 import { PromoterDeleteDialog } from "@/components/admin/promoter-delete-dialog"
+import { PromoterVisitAlertBadges } from "@/components/admin/promoter-visit-alert-badges"
+import { PromoterVisitAlerts } from "@/components/admin/promoter-visit-alerts"
 import { PromoterVisitReports } from "@/components/admin/promoter-visit-reports"
 import { copyToClipboard } from "@/lib/clipboard"
+import {
+  buildVisitIntegrity,
+  formatDistanceMeters,
+  formatObservedDuration,
+} from "@/lib/promoter-visit-integrity"
 import { cn } from "@/lib/utils"
 import {
   ensurePromoterVisitStats,
   formatVisitDateTime,
+  getPromoterActivityLogs,
   getPromoterKey,
   getPromoterProfiles,
   getPromoterSettings,
@@ -111,14 +119,15 @@ export function PromoterVisitsStats() {
   const { data, error, isLoading, mutate } = useSWR(
     "promoter-admin-data",
     async () => {
-      const [visits, profiles, settings] = await Promise.all([
+      const [visits, profiles, settings, activityLogs] = await Promise.all([
         getPromoterVisits(),
         getPromoterProfiles(),
         getPromoterSettings(),
+        getPromoterActivityLogs(),
       ])
       // Counted visits come from their own log so deleting a report never lowers them.
       const stats = await ensurePromoterVisitStats(visits)
-      return { visits, stats, profiles, settings }
+      return { visits, stats, profiles, settings, activityLogs }
     },
     {
       keepPreviousData: true,
@@ -132,6 +141,7 @@ export function PromoterVisitsStats() {
   const visits = data?.visits ?? []
   const stats = data?.stats ?? []
   const profiles = data?.profiles ?? []
+  const activityLogs = data?.activityLogs ?? []
   const paused = data?.settings.paused ?? false
 
   const { promoters, totalVisits, activePromoters } = useMemo(() => {
@@ -175,6 +185,13 @@ export function PromoterVisitsStats() {
 
     return { promoters: summaries, totalVisits: total, activePromoters: active }
   }, [stats, visits, profiles, period])
+
+  const integrity = useMemo(() => buildVisitIntegrity(stats, activityLogs), [stats, activityLogs])
+
+  const periodVisits = useMemo(
+    () => promoters.flatMap((promoter) => promoter.periodVisits),
+    [promoters],
+  )
 
   const selectedPromoter = selectedKey
     ? promoters.find((promoter) => promoter.key === selectedKey) ?? null
@@ -578,6 +595,38 @@ export function PromoterVisitsStats() {
                                 </span>
                               </p>
 
+                              {(() => {
+                                const visitIntegrity = integrity.get(visit.id)
+                                if (!visitIntegrity) return null
+                                const hasMetrics =
+                                  visitIntegrity.observedDurationMs !== null ||
+                                  visitIntegrity.distanceFromCenterMeters !== null
+                                if (!hasMetrics && visitIntegrity.alerts.length === 0) return null
+                                return (
+                                  <div className="mt-3 space-y-2 rounded-xl border border-border bg-muted/35 px-3 py-2.5">
+                                    <PromoterVisitAlertBadges alerts={visitIntegrity.alerts} />
+                                    <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                      {visitIntegrity.observedDurationMs !== null && (
+                                        <div className="flex items-center gap-1">
+                                          <dt className="font-bold">المدة المرصودة:</dt>
+                                          <dd className="numeric font-extrabold text-foreground">
+                                            {formatObservedDuration(visitIntegrity.observedDurationMs)}
+                                          </dd>
+                                        </div>
+                                      )}
+                                      {visitIntegrity.distanceFromCenterMeters !== null && (
+                                        <div className="flex items-center gap-1">
+                                          <dt className="font-bold">المسافة عن المركز المجدول:</dt>
+                                          <dd className="numeric font-extrabold text-foreground">
+                                            {formatDistanceMeters(visitIntegrity.distanceFromCenterMeters)}
+                                          </dd>
+                                        </div>
+                                      )}
+                                    </dl>
+                                  </div>
+                                )
+                              })()}
+
                               <div className="mt-3 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm leading-relaxed">
                                 <MessageSquareText
                                   className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
@@ -642,7 +691,14 @@ export function PromoterVisitsStats() {
         )}
       </section>
 
-      <PromoterVisitReports visits={visits} profiles={profiles} onChanged={handleReportsDeleted} />
+      <PromoterVisitAlerts visits={periodVisits} integrity={integrity} />
+
+      <PromoterVisitReports
+        visits={visits}
+        profiles={profiles}
+        activityLogs={activityLogs}
+        onChanged={handleReportsDeleted}
+      />
 
       <PromoterCodeDialog
         promoter={codeTarget}
