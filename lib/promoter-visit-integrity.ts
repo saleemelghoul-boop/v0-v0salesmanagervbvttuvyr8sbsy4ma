@@ -1,5 +1,5 @@
 import type { PromoterActivityLog, PromoterVisit } from "./promoter-visits"
-import { getPromoterKey } from "./promoter-visits"
+import { formatVisitAlertKey, getPromoterKey } from "./promoter-visits"
 
 export const OUT_OF_RANGE_METERS = 300
 export const QUICK_PASS_DURATION_MS = 60_000
@@ -179,6 +179,7 @@ function buildVisitAlerts(
 export function buildVisitIntegrity(
   visits: PromoterVisit[],
   activities: PromoterActivityLog[],
+  dismissedAlertKeys?: ReadonlySet<string>,
 ): Map<string, VisitIntegrity> {
   const matched = matchActivities(visits, activities)
   const result = new Map<string, VisitIntegrity>()
@@ -272,6 +273,15 @@ export function buildVisitIntegrity(
         distanceMeters: integrity.distanceFromCenterMeters,
         timeGapMs: nearestGap,
       })
+    }
+  }
+
+  if (dismissedAlertKeys && dismissedAlertKeys.size > 0) {
+    for (const [visitId, integrity] of result) {
+      if (integrity.alerts.length === 0) continue
+      integrity.alerts = integrity.alerts.filter(
+        (alert) => !dismissedAlertKeys.has(formatVisitAlertKey(visitId, alert.kind)),
+      )
     }
   }
 

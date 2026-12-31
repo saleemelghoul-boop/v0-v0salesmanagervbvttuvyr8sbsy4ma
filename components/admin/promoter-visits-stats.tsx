@@ -40,6 +40,7 @@ import {
   ensurePromoterVisitStats,
   formatVisitDateTime,
   getPromoterActivityLogs,
+  getPromoterAlertDismissals,
   getPromoterKey,
   getPromoterProfiles,
   getPromoterSettings,
@@ -48,11 +49,14 @@ import {
   isVisitInPeriod,
   setPromoterPaused,
   setPromoterSuspended,
+  type PromoterAlertDismissalResult,
   type PromoterPeriod,
   type PromoterProfile,
   type PromoterTarget,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
+
+const EMPTY_DISMISSED_ALERT_KEYS: ReadonlySet<string> = new Set()
 
 const PERIOD_OPTIONS: { value: PromoterPeriod; label: string }[] = [
   { value: "daily", label: "يومي" },
@@ -119,15 +123,16 @@ export function PromoterVisitsStats() {
   const { data, error, isLoading, mutate } = useSWR(
     "promoter-admin-data",
     async () => {
-      const [visits, profiles, settings, activityLogs] = await Promise.all([
+      const [visits, profiles, settings, activityLogs, dismissedAlertKeys] = await Promise.all([
         getPromoterVisits(),
         getPromoterProfiles(),
         getPromoterSettings(),
         getPromoterActivityLogs(),
+        getPromoterAlertDismissals(),
       ])
       // Counted visits come from their own log so deleting a report never lowers them.
       const stats = await ensurePromoterVisitStats(visits)
-      return { visits, stats, profiles, settings, activityLogs }
+      return { visits, stats, profiles, settings, activityLogs, dismissedAlertKeys }
     },
     {
       keepPreviousData: true,
@@ -142,6 +147,7 @@ export function PromoterVisitsStats() {
   const stats = data?.stats ?? []
   const profiles = data?.profiles ?? []
   const activityLogs = data?.activityLogs ?? []
+  const dismissedAlertKeys = data?.dismissedAlertKeys ?? EMPTY_DISMISSED_ALERT_KEYS
   const paused = data?.settings.paused ?? false
 
   const { promoters, totalVisits, activePromoters } = useMemo(() => {
@@ -186,7 +192,10 @@ export function PromoterVisitsStats() {
     return { promoters: summaries, totalVisits: total, activePromoters: active }
   }, [stats, visits, profiles, period])
 
-  const integrity = useMemo(() => buildVisitIntegrity(stats, activityLogs), [stats, activityLogs])
+  const integrity = useMemo(
+    () => buildVisitIntegrity(stats, activityLogs, dismissedAlertKeys),
+    [stats, activityLogs, dismissedAlertKeys],
+  )
 
   const periodVisits = useMemo(
     () => promoters.flatMap((promoter) => promoter.periodVisits),
@@ -261,6 +270,32 @@ export function PromoterVisitsStats() {
         (current) =>
           current
             ? { ...current, visits: current.visits.filter((visit) => !removed.has(visit.id)) }
+            : current,
+        { revalidate: false },
+      )
+      await mutate()
+    },
+    [mutate],
+  )
+
+  const handleActivityAlertsDeleted = useCallback(
+    async (result: PromoterAlertDismissalResult) => {
+      const removedActivityIds = new Set(result.deletedActivityIds)
+      // Drop deleted activity rows and hide dismissed alerts in the cached view right away,
+      // then revalidate so the change stays visible after refresh without waiting for polling.
+      await mutate(
+        (current) =>
+          current
+            ? {
+                ...current,
+                activityLogs: current.activityLogs.filter(
+                  (activity) => !removedActivityIds.has(activity.id),
+                ),
+                dismissedAlertKeys: new Set([
+                  ...(current.dismissedAlertKeys ?? []),
+                  ...result.dismissedKeys,
+                ]),
+              }
             : current,
         { revalidate: false },
       )
@@ -686,12 +721,17 @@ export function PromoterVisitsStats() {
         )}
       </section>
 
-      <PromoterVisitAlerts visits={periodVisits} integrity={integrity} />
+      <PromoterVisitAlerts
+        visits={periodVisits}
+        integrity={integrity}
+        onDeleted={handleActivityAlertsDeleted}
+      />
 
       <PromoterVisitReports
         visits={visits}
         profiles={profiles}
         activityLogs={activityLogs}
+        dismissedAlertKeys={dismissedAlertKeys}
         onChanged={handleReportsDeleted}
       />
 
