@@ -38,9 +38,12 @@ import {
   loadStoredPromoterIdentity,
   saveLastPromoterCenter,
   saveStoredPromoterIdentity,
+  startPromoterActivity,
   updatePromoterVisitNote,
   upsertPromoterProfile,
   verifyPromoterAccessCode,
+  type PromoterActivityHandle,
+  type PromoterActivityPosition,
   type PromoterIdentity,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
@@ -62,6 +65,36 @@ function getPosition(): Promise<GeolocationPosition> {
       timeout: 15000,
       maximumAge: 0,
     })
+  })
+}
+
+function getOpenPositionSilently(): Promise<PromoterActivityPosition | null> {
+  return new Promise((resolve) => {
+    if (!("geolocation" in navigator) || !("permissions" in navigator)) {
+      resolve(null)
+      return
+    }
+
+    navigator.permissions
+      .query({ name: "geolocation" })
+      .then((status) => {
+        // Reuse only an existing grant; requesting permission here would make the silent log visible.
+        if (status.state !== "granted") {
+          resolve(null)
+          return
+        }
+        navigator.geolocation.getCurrentPosition(
+          (position) =>
+            resolve({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
+            }),
+          () => resolve(null),
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
+        )
+      })
+      .catch(() => resolve(null))
   })
 }
 
@@ -173,8 +206,11 @@ export function PromoterVisitPage() {
 
   const recordingRef = useRef(false)
   const successRef = useRef<HTMLElement | null>(null)
+  const activityRef = useRef<{ key: string; handle: Promise<PromoterActivityHandle | null> } | null>(null)
+  const pageOpenedAtRef = useRef("")
 
   useEffect(() => {
+    if (!pageOpenedAtRef.current) pageOpenedAtRef.current = new Date().toISOString()
     let cancelled = false
 
     const bootstrap = async () => {
@@ -217,6 +253,53 @@ export function PromoterVisitPage() {
     if (!identity) return
     const remembered = loadLastPromoterCenter(identity)
     if (remembered) setCenterName((current) => current || remembered)
+  }, [identity])
+
+  const identityKey = identity ? `${identity.phone}|${identity.name}` : ""
+
+  useEffect(() => {
+    if (!identity || !identityKey) {
+      activityRef.current = null
+      return
+    }
+    if (activityRef.current?.key === identityKey) return
+
+    const openedAt = pageOpenedAtRef.current || new Date().toISOString()
+    const handle = startPromoterActivity({ promoter: identity, openedAt })
+    activityRef.current = { key: identityKey, handle }
+
+    void handle.then(async (active) => {
+      if (!active) return
+      const position = await getOpenPositionSilently()
+      if (position) await active.setOpenPosition(position)
+    })
+  }, [identity, identityKey])
+
+  useEffect(() => {
+    if (!identity) return
+
+    const touch = () => {
+      void activityRef.current?.handle.then((active) => active?.touch())
+    }
+    const flush = () => {
+      void activityRef.current?.handle.then((active) => active?.flush())
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flush()
+      else touch()
+    }
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") touch()
+    }, 60000)
+    window.addEventListener("pagehide", flush)
+    document.addEventListener("visibilitychange", onVisibilityChange)
+
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener("pagehide", flush)
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
   }, [identity])
 
   const resetSessionFields = useCallback(() => {
@@ -355,6 +438,7 @@ export function PromoterVisitPage() {
 
   const handleSwitchPromoter = () => {
     clearStoredPromoterIdentity()
+    pageOpenedAtRef.current = new Date().toISOString()
     setIdentity(null)
     resetSessionFields()
   }
@@ -407,6 +491,16 @@ export function PromoterVisitPage() {
         centerName: capturedCenter,
         visitedAt: capturedAt,
       })
+      void activityRef.current?.handle.then((active) =>
+        active?.markSubmitted({
+          submittedAt: capturedAt,
+          position: {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+          },
+        }),
+      )
       setLastVisit(visit)
       setPostNote(visit.note)
       setNote("")
@@ -440,6 +534,7 @@ export function PromoterVisitPage() {
       setLastVisit(updated)
       setPostNote(updated.note)
       setNoteSaved(true)
+      void activityRef.current?.handle.then((active) => active?.touch())
     } catch (error) {
       setNoteError(error instanceof Error ? error.message : "تعذر حفظ الملاحظة. حاول مرة أخرى.")
     } finally {
