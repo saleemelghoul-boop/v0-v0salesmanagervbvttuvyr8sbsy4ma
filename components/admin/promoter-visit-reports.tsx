@@ -28,8 +28,8 @@ import {
   formatReportTime,
 } from "@/lib/promoter-visit-reports"
 import {
+  deletePromoterVisitReports,
   getPromoterKey,
-  hidePromoterVisitReports,
   isVisitInPeriod,
   type PromoterPeriod,
   type PromoterProfile,
@@ -56,7 +56,7 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
 interface PromoterVisitReportsProps {
   visits: PromoterVisit[]
   profiles: PromoterProfile[]
-  onChanged: () => Promise<unknown> | void
+  onChanged: (deletedIds: string[]) => Promise<unknown> | void
 }
 
 export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVisitReportsProps) {
@@ -84,16 +84,14 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
     ? promoterKey
     : (promoterOptions[0]?.key ?? "")
 
-  const visibleVisits = useMemo(() => visits.filter((visit) => !visit.reportHidden), [visits])
-  const hiddenCount = visits.length - visibleVisits.length
-
   const rows = useMemo(() => {
     const now = new Date()
-    return visibleVisits
+    return visits
+      .filter((visit) => !visit.reportHidden)
       .filter((visit) => period === "all" || isVisitInPeriod(visit.visitedAt, period, now))
       .filter((visit) => scope === "group" || getPromoterKey(visit) === activePromoterKey)
       .sort((a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime())
-  }, [visibleVisits, period, scope, activePromoterKey])
+  }, [visits, period, scope, activePromoterKey])
 
   const selectedIds = useMemo(
     () => rows.filter((visit) => selected.has(visit.id)).map((visit) => visit.id),
@@ -135,18 +133,19 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
     setDeletingReports(true)
     setDeleteError("")
     try {
-      const removedCount = await hidePromoterVisitReports(pendingDeleteIds)
-      await onChanged()
+      const removedCount = await deletePromoterVisitReports(pendingDeleteIds)
+      const deletedIds = pendingDeleteIds
       setSelected((previous) => {
         const next = new Set(previous)
-        for (const id of pendingDeleteIds) next.delete(id)
+        for (const id of deletedIds) next.delete(id)
         return next
       })
       setPendingDeleteIds(null)
+      await onChanged(deletedIds)
       toast.success(
         removedCount > 0
-          ? `تم حذف ${removedCount} تقرير من القائمة دون تغيير عدد الزيارات الفعلي`
-          : "لم يعد التقرير موجوداً في القائمة",
+          ? `تم حذف ${removedCount} زيارة نهائياً من قاعدة البيانات`
+          : "لم تعد الزيارة موجودة في قاعدة البيانات",
       )
     } catch (error) {
       setDeleteError(
@@ -189,7 +188,7 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
             </h2>
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
               تقرير جماعي لكل المندوبين أو تقرير فردي لمندوب واحد يعرض اسم المندوب والتاريخ والوقت واسم المركز، مع
-              إمكانية التصدير والحذف دون التأثير على عدد الزيارات الفعلي.
+              إمكانية التصدير والحذف النهائي من قاعدة البيانات.
             </p>
           </div>
         </div>
@@ -290,9 +289,6 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
             <span className="font-extrabold text-foreground">{rows.length}</span>{" "}
             {scope === "group" ? "تقرير جماعي" : "تقرير فردي"}
           </span>
-          {hiddenCount > 0 && (
-            <span className="text-xs">· {hiddenCount} تقرير محذوف من القائمة (محتفظ به ضمن عدد الزيارات)</span>
-          )}
         </div>
         {rows.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
@@ -459,14 +455,14 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
               </DialogTitle>
               <DialogDescription className="text-center leading-relaxed">
                 {pendingDeleteCount === 1
-                  ? "سيتم حذف هذا التقرير من قائمة التقارير فقط."
-                  : `سيتم حذف ${pendingDeleteCount} تقارير من قائمة التقارير فقط.`}
+                  ? "سيتم حذف هذه الزيارة نهائياً من قاعدة البيانات."
+                  : `سيتم حذف ${pendingDeleteCount} زيارات نهائياً من قاعدة البيانات.`}
               </DialogDescription>
             </div>
           </DialogHeader>
 
-          <div className="rounded-xl border border-accent/30 bg-accent-soft/60 px-3 py-2.5 text-sm font-semibold leading-relaxed text-foreground">
-            لن يتأثر عدد الزيارات الفعلي لأي مندوب، وستبقى الزيارة محتسبة في إحصاءات المندوبين.
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm font-semibold leading-relaxed text-foreground">
+            لا يمكن التراجع عن هذا الإجراء، وسيقل عدد الزيارات الفعلي للمندوب فوراً.
           </div>
 
           {deleteError && (

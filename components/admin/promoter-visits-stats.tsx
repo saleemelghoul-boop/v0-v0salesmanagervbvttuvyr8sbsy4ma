@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import {
   Building2,
@@ -30,6 +30,7 @@ import { PromoterVisitReports } from "@/components/admin/promoter-visit-reports"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
+  deletePromoterVisitReports,
   formatVisitDateTime,
   getPromoterKey,
   getPromoterProfiles,
@@ -119,12 +120,39 @@ export function PromoterVisitsStats() {
       keepPreviousData: true,
       revalidateOnFocus: true,
       refreshInterval: 30000,
+      dedupingInterval: 0,
+      revalidateIfStale: true,
     },
   )
 
   const visits = data?.visits ?? []
   const profiles = data?.profiles ?? []
   const paused = data?.settings.paused ?? false
+
+  // Older report deletions only hid rows; remove those leftovers from the database once.
+  const hiddenReportKey = useMemo(
+    () =>
+      visits
+        .filter((visit) => visit.reportHidden)
+        .map((visit) => visit.id)
+        .join(","),
+    [visits],
+  )
+
+  useEffect(() => {
+    if (!hiddenReportKey) return
+    let cancelled = false
+    deletePromoterVisitReports(hiddenReportKey.split(","))
+      .then(() => {
+        if (!cancelled) mutate()
+      })
+      .catch((purgeError) => {
+        console.error("[v0] Error purging hidden promoter visits:", purgeError)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hiddenReportKey, mutate])
 
   const { promoters, totalVisits, activePromoters } = useMemo(() => {
     const grouped = new Map<string, { profile: PromoterProfile | null; visits: PromoterVisit[] }>()
@@ -133,6 +161,7 @@ export function PromoterVisitsStats() {
       grouped.set(profile.key, { profile, visits: [] })
     }
     for (const visit of visits) {
+      if (visit.reportHidden) continue
       const key = getPromoterKey(visit)
       const entry = grouped.get(key)
       if (entry) entry.visits.push(visit)
@@ -225,6 +254,19 @@ export function PromoterVisitsStats() {
     }
     await mutate()
   }
+
+  const handleReportsDeleted = useCallback(
+    async (deletedIds: string[]) => {
+      const removed = new Set(deletedIds)
+      await mutate(
+        (current) =>
+          current ? { ...current, visits: current.visits.filter((visit) => !removed.has(visit.id)) } : current,
+        { revalidate: false },
+      )
+      await mutate()
+    },
+    [mutate],
+  )
 
   return (
     <div className="space-y-4">
@@ -607,7 +649,7 @@ export function PromoterVisitsStats() {
         )}
       </section>
 
-      <PromoterVisitReports visits={visits} profiles={profiles} onChanged={() => mutate()} />
+      <PromoterVisitReports visits={visits} profiles={profiles} onChanged={handleReportsDeleted} />
 
       <PromoterCodeDialog
         promoter={codeTarget}

@@ -33,7 +33,9 @@ import {
   getPromoterAccessState,
   getPromoterSettings,
   getVisitMapUrl,
+  loadLastPromoterCenter,
   loadStoredPromoterIdentity,
+  saveLastPromoterCenter,
   saveStoredPromoterIdentity,
   updatePromoterVisitNote,
   upsertPromoterProfile,
@@ -209,6 +211,12 @@ export function PromoterVisitPage() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!identity) return
+    const remembered = loadLastPromoterCenter(identity)
+    if (remembered) setCenterName((current) => current || remembered)
+  }, [identity])
 
   const resetSessionFields = useCallback(() => {
     setMode("identify")
@@ -401,7 +409,8 @@ export function PromoterVisitPage() {
       setLastVisit(visit)
       setPostNote(visit.note)
       setNote("")
-      setCenterName("")
+      setCenterName(visit.centerName)
+      saveLastPromoterCenter(identity, visit.centerName)
 
       window.setTimeout(() => {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
