@@ -27,10 +27,17 @@ import {
   formatReportDate,
   formatReportTime,
 } from "@/lib/promoter-visit-reports"
+import { PromoterVisitAlertBadges } from "@/components/admin/promoter-visit-alert-badges"
+import {
+  buildVisitIntegrity,
+  formatDistanceMeters,
+  formatObservedDuration,
+} from "@/lib/promoter-visit-integrity"
 import {
   getPromoterKey,
   hidePromoterVisitReports,
   isVisitInPeriod,
+  type PromoterActivityLog,
   type PromoterPeriod,
   type PromoterProfile,
   type PromoterVisit,
@@ -56,10 +63,16 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
 interface PromoterVisitReportsProps {
   visits: PromoterVisit[]
   profiles: PromoterProfile[]
+  activityLogs?: PromoterActivityLog[]
   onChanged: (deletedIds: string[]) => Promise<unknown> | void
 }
 
-export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVisitReportsProps) {
+export function PromoterVisitReports({
+  visits,
+  profiles,
+  activityLogs = [],
+  onChanged,
+}: PromoterVisitReportsProps) {
   const [scope, setScope] = useState<ReportScope>("group")
   const [period, setPeriod] = useState<ReportPeriod>("all")
   const [promoterKey, setPromoterKey] = useState<string>("")
@@ -92,6 +105,14 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
       .filter((visit) => scope === "group" || getPromoterKey(visit) === activePromoterKey)
       .sort((a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime())
   }, [visits, period, scope, activePromoterKey])
+
+  const integrity = useMemo(() => buildVisitIntegrity(visits, activityLogs), [visits, activityLogs])
+
+  const alertCount = useMemo(
+    () =>
+      rows.filter((visit) => (integrity.get(visit.id)?.alerts.length ?? 0) > 0).length,
+    [rows, integrity],
+  )
 
   const selectedIds = useMemo(
     () => rows.filter((visit) => selected.has(visit.id)).map((visit) => visit.id),
@@ -188,7 +209,8 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
             </h2>
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
               تقرير جماعي لكل المندوبين أو تقرير فردي لمندوب واحد يعرض اسم المندوب والتاريخ والوقت واسم المركز، مع
-              إمكانية التصدير وحذف التقرير من القائمة دون التأثير على عدد الزيارات في الإحصاءات.
+              تنبيهات التحقق من سجل النشاط (خارج النطاق، مرور سريع، تكرار) والمدة المرصودة لكل زيارة، وإمكانية التصدير
+              وحذف التقرير من القائمة دون التأثير على عدد الزيارات في الإحصاءات.
             </p>
           </div>
         </div>
@@ -289,6 +311,11 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
             <span className="font-extrabold text-foreground">{rows.length}</span>{" "}
             {scope === "group" ? "تقرير جماعي" : "تقرير فردي"}
           </span>
+          {alertCount > 0 && (
+            <span>
+              <span className="font-extrabold text-destructive">{alertCount}</span> زيارة عليها تنبيه
+            </span>
+          )}
         </div>
         {rows.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
@@ -361,6 +388,37 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
                       <span aria-hidden="true">·</span>
                       <span className="numeric">{formatReportTime(visit.visitedAt)}</span>
                     </p>
+                    {(() => {
+                      const visitIntegrity = integrity.get(visit.id)
+                      if (!visitIntegrity) return null
+                      const hasMetrics =
+                        visitIntegrity.observedDurationMs !== null ||
+                        visitIntegrity.distanceFromCenterMeters !== null
+                      if (!hasMetrics && visitIntegrity.alerts.length === 0) return null
+                      return (
+                        <div className="space-y-1 pt-0.5">
+                          <PromoterVisitAlertBadges alerts={visitIntegrity.alerts} />
+                          <p className="flex flex-wrap gap-x-2 text-[11px] text-muted-foreground">
+                            {visitIntegrity.observedDurationMs !== null && (
+                              <span>
+                                المدة المرصودة:{" "}
+                                <span className="numeric font-bold text-foreground">
+                                  {formatObservedDuration(visitIntegrity.observedDurationMs)}
+                                </span>
+                              </span>
+                            )}
+                            {visitIntegrity.distanceFromCenterMeters !== null && (
+                              <span>
+                                المسافة عن المركز:{" "}
+                                <span className="numeric font-bold text-foreground">
+                                  {formatDistanceMeters(visitIntegrity.distanceFromCenterMeters)}
+                                </span>
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      )
+                    })()}
                   </div>
                   <button
                     type="button"
@@ -376,7 +434,7 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
           </ul>
 
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[820px] text-sm">
               <thead className="bg-muted/40 text-xs font-extrabold text-muted-foreground">
                 <tr>
                   <th scope="col" className="w-12 px-4 py-3">
@@ -397,6 +455,9 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
                   </th>
                   <th scope="col" className="px-3 py-3 text-start">
                     اسم المركز
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-start">
+                    التنبيهات والمدة المرصودة
                   </th>
                   <th scope="col" className="w-16 px-3 py-3 text-center">
                     حذف
@@ -423,6 +484,41 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
                       <td className="numeric px-3 py-3 text-foreground/85">{formatReportTime(visit.visitedAt)}</td>
                       <td className="px-3 py-3 text-foreground/85">
                         {visit.centerName || <span className="text-muted-foreground">غير محدد</span>}
+                      </td>
+                      <td className="px-3 py-3">
+                        {(() => {
+                          const visitIntegrity = integrity.get(visit.id)
+                          if (!visitIntegrity) return <span className="text-muted-foreground">—</span>
+                          const hasMetrics =
+                            visitIntegrity.observedDurationMs !== null ||
+                            visitIntegrity.distanceFromCenterMeters !== null
+                          if (!hasMetrics && visitIntegrity.alerts.length === 0) {
+                            return <span className="text-muted-foreground">—</span>
+                          }
+                          return (
+                            <div className="space-y-1">
+                              <PromoterVisitAlertBadges alerts={visitIntegrity.alerts} />
+                              <p className="flex flex-wrap gap-x-2 text-[11px] text-muted-foreground">
+                                {visitIntegrity.observedDurationMs !== null && (
+                                  <span>
+                                    المدة:{" "}
+                                    <span className="numeric font-bold text-foreground">
+                                      {formatObservedDuration(visitIntegrity.observedDurationMs)}
+                                    </span>
+                                  </span>
+                                )}
+                                {visitIntegrity.distanceFromCenterMeters !== null && (
+                                  <span>
+                                    المسافة:{" "}
+                                    <span className="numeric font-bold text-foreground">
+                                      {formatDistanceMeters(visitIntegrity.distanceFromCenterMeters)}
+                                    </span>
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                          )
+                        })()}
                       </td>
                       <td className="px-3 py-3 text-center">
                         <button

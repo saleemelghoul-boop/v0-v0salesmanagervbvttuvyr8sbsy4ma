@@ -1,4 +1,4 @@
-import { supabase } from "./supabase-client"
+import { supabase, supabaseAnonKey, supabaseUrl } from "./supabase-client"
 import { isValidPhoneDigits, normalizePhone } from "./phone"
 import { hashPassword, verifyPassword } from "./password"
 
@@ -11,15 +11,19 @@ export const PROMOTER_VISIT_TYPE = "promoter_visit"
 export const PROMOTER_VISIT_STAT_TYPE = "promoter_visit_stat"
 export const PROMOTER_PROFILE_TYPE = "promoter_profile"
 export const PROMOTER_SETTINGS_TYPE = "promoter_settings"
+// Silent page-open, submit and last-activity trail for the promoter page.
+export const PROMOTER_ACTIVITY_TYPE = "promoter_activity"
 export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_VISIT_TYPE,
   PROMOTER_VISIT_STAT_TYPE,
   PROMOTER_PROFILE_TYPE,
   PROMOTER_SETTINGS_TYPE,
+  PROMOTER_ACTIVITY_TYPE,
 ] as const
 const PAYLOAD_PREFIX = "PV1:"
 const PROFILE_PREFIX = "PP1:"
 const SETTINGS_PREFIX = "PS1:"
+const ACTIVITY_PREFIX = "PA1:"
 const IDENTITY_STORAGE_KEY = "foramen_promoter_identity"
 const MAX_NAME_LENGTH = 100
 const MAX_NOTE_LENGTH = 500
@@ -99,6 +103,54 @@ interface ProfilePayload {
 interface SettingsPayload {
   paused: boolean
   u: string
+}
+
+export interface PromoterActivityPosition {
+  latitude: number
+  longitude: number
+  accuracy: number | null
+}
+
+export interface PromoterActivityLog {
+  id: string
+  promoterKey: string
+  promoterName: string
+  promoterPhone: string
+  openedAt: string
+  openPosition: PromoterActivityPosition | null
+  submittedAt: string | null
+  submitPosition: PromoterActivityPosition | null
+  lastActivityAt: string
+}
+
+interface ActivityPositionPayload {
+  lat: number
+  lng: number
+  acc: number | null
+}
+
+interface ActivitySubmissionPayload {
+  at: string
+  lat?: number
+  lng?: number
+  acc?: number | null
+}
+
+interface ActivityPayload {
+  o: string
+  n?: string
+  p?: string
+  op?: ActivityPositionPayload
+  s?: ActivitySubmissionPayload
+  la: string
+}
+
+export interface PromoterActivityHandle {
+  id: string
+  setOpenPosition(position: PromoterActivityPosition): Promise<void>
+  markSubmitted(input: { submittedAt: string; position: PromoterActivityPosition }): Promise<void>
+  touch(at?: string): Promise<void>
+  flush(at?: string): void
 }
 
 function cleanName(value: unknown): string {
@@ -259,6 +311,107 @@ function parseSettingsRow(row: { message: string | null }): PromoterSettings | n
   } catch {
     return null
   }
+}
+
+function encodeActivityPayload(payload: ActivityPayload): string {
+  return `${ACTIVITY_PREFIX}${JSON.stringify(payload)}`
+}
+
+function toActivityPosition(position: PromoterActivityPosition): ActivityPositionPayload | null {
+  const lat = Number(position.latitude)
+  const lng = Number(position.longitude)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return null
+  }
+  const acc = Number(position.accuracy)
+  return {
+    lat: Number(lat.toFixed(7)),
+    lng: Number(lng.toFixed(7)),
+    acc: Number.isFinite(acc) && acc > 0 ? Math.round(acc * 10) / 10 : null,
+  }
+}
+
+function parseActivityPromoterKey(row: { message: string | null }): string | null {
+  if (!row.message?.startsWith(ACTIVITY_PREFIX)) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(ACTIVITY_PREFIX.length)) as Partial<ActivityPayload>
+    const name = cleanName(payload.n)
+    const phone = normalizePhone(payload.p || "")
+    if (name.length < 2 && !phone) return null
+    return getIdentityKey({ name, phone })
+  } catch {
+    return null
+  }
+}
+
+function parseActivityPoint(value: unknown): PromoterActivityPosition | null {
+  if (!value || typeof value !== "object") return null
+  const raw = value as Partial<ActivityPositionPayload>
+  const lat = Number(raw.lat)
+  const lng = Number(raw.lng)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return null
+  }
+  const acc = Number(raw.acc)
+  return {
+    latitude: lat,
+    longitude: lng,
+    accuracy: Number.isFinite(acc) && acc > 0 ? acc : null,
+  }
+}
+
+function parseActivityRow(row: {
+  id: string
+  message: string | null
+  created_at?: string | null
+}): PromoterActivityLog | null {
+  if (!row.message?.startsWith(ACTIVITY_PREFIX)) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(ACTIVITY_PREFIX.length)) as Partial<ActivityPayload>
+    const promoterName = cleanName(payload.n)
+    const promoterPhone = normalizePhone(payload.p || "")
+    if (promoterName.length < 2 && !promoterPhone) return null
+
+    const openedAt = toIsoDate(payload.o, row.created_at)
+    const lastActivityAt = toIsoDate(payload.la, openedAt || row.created_at)
+    if (!openedAt || !lastActivityAt) return null
+
+    const submission = payload.s && typeof payload.s === "object" ? payload.s : null
+    return {
+      id: row.id,
+      promoterKey: getIdentityKey({ name: promoterName, phone: promoterPhone }),
+      promoterName,
+      promoterPhone,
+      openedAt,
+      openPosition: parseActivityPoint(payload.op),
+      submittedAt: submission ? toIsoDate(submission.at, openedAt) : null,
+      submitPosition: submission ? parseActivityPoint(submission) : null,
+      lastActivityAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function getPromoterActivityLogs(limit = 5000): Promise<PromoterActivityLog[]> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 5000, 1), 5000)
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_ACTIVITY_TYPE)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  if (error) {
+    console.error("[v0] Error loading promoter activity logs:", error)
+    throw new Error("تعذر تحميل سجلات نشاط مندوبي الدعاية. حاول مرة أخرى.")
+  }
+
+  return (data || [])
+    .map((row) => parseActivityRow(row))
+    .filter((activity): activity is PromoterActivityLog => activity !== null)
 }
 
 async function fetchProfileRows() {
@@ -460,6 +613,115 @@ export async function createPromoterVisit(input: {
   }
 
   return visit
+}
+
+/**
+ * Starts a silent activity trail for one page session. It logs the page-open time,
+ * the page-open coordinates, the visit submit time and coordinates, and the last
+ * activity time. Tracking never blocks or surfaces errors to the promoter flow.
+ */
+export async function startPromoterActivity(input: {
+  promoter: PromoterIdentity
+  openedAt: string
+}): Promise<PromoterActivityHandle | null> {
+  const promoterName = cleanName(input.promoter.name)
+  const promoterPhone = normalizePhone(input.promoter.phone)
+  const openedAt = toIsoDate(input.openedAt) || new Date().toISOString()
+  if (promoterName.length < 2 || !isValidPhoneDigits(promoterPhone)) return null
+
+  const payload: ActivityPayload = {
+    o: openedAt,
+    n: promoterName,
+    p: promoterPhone,
+    la: openedAt,
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("notifications")
+      .insert({
+        type: PROMOTER_ACTIVITY_TYPE,
+        message: encodeActivityPayload(payload),
+        is_read: true,
+        user_id: null,
+      })
+      .select("id")
+      .single()
+
+    if (error || !data) {
+      console.error("[v0] Error creating promoter activity log:", error)
+      return null
+    }
+
+    const id = data.id as string
+    let queue: Promise<void> = Promise.resolve()
+
+    const persist = (): Promise<void> => {
+      // Serialize updates so rapid activity changes can never land out of order.
+      queue = queue
+        .then(async () => {
+          const { error: updateError } = await supabase
+            .from("notifications")
+            .update({ message: encodeActivityPayload(payload) })
+            .eq("id", id)
+            .eq("type", PROMOTER_ACTIVITY_TYPE)
+
+          if (updateError) {
+            console.error("[v0] Error updating promoter activity log:", updateError)
+          }
+        })
+        .catch((updateError) => {
+          console.error("[v0] Error updating promoter activity log:", updateError)
+        })
+      return queue
+    }
+
+    return {
+      id,
+      setOpenPosition(position) {
+        const normalized = toActivityPosition(position)
+        if (!normalized) return Promise.resolve()
+        payload.op = normalized
+        return persist()
+      },
+      markSubmitted({ submittedAt, position }) {
+        const normalized = toActivityPosition(position)
+        const submittedIso = toIsoDate(submittedAt) || new Date().toISOString()
+        payload.s = normalized ? { at: submittedIso, ...normalized } : { at: submittedIso }
+        payload.la = submittedIso
+        return persist()
+      },
+      touch(at) {
+        payload.la = toIsoDate(at) || new Date().toISOString()
+        return persist()
+      },
+      flush(at) {
+        payload.la = toIsoDate(at) || new Date().toISOString()
+        try {
+          // The page may be unloaded right away, so send a keepalive REST update instead of the queued client call.
+          void fetch(
+            `${supabaseUrl}/rest/v1/notifications?id=eq.${encodeURIComponent(id)}&type=eq.${PROMOTER_ACTIVITY_TYPE}`,
+            {
+              method: "PATCH",
+              keepalive: true,
+              headers: {
+                "Content-Type": "application/json",
+                apikey: supabaseAnonKey,
+                Authorization: `Bearer ${supabaseAnonKey}`,
+                Prefer: "return=minimal",
+              },
+              body: JSON.stringify({ message: encodeActivityPayload(payload) }),
+            },
+          )
+        } catch {
+          // Closing the page: best-effort update only.
+        }
+      },
+    }
+  } catch (error) {
+    console.error("[v0] Error creating promoter activity log:", error)
+    return null
+  }
 }
 
 export async function updatePromoterVisitNote(
@@ -822,8 +1084,31 @@ export async function deletePromoter(promoterKey: string): Promise<void> {
     }
   }
 
-  for (let index = 0; index < visitIds.length; index += PAGE_SIZE) {
-    const chunk = visitIds.slice(index, index + PAGE_SIZE)
+  const activityIds: string[] = []
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("id, message")
+      .eq("type", PROMOTER_ACTIVITY_TYPE)
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1)
+
+    if (error) {
+      console.error("[v0] Error loading promoter activity logs for deletion:", error)
+      throw new Error("تعذر حذف المندوب. حاول مرة أخرى.")
+    }
+
+    const rows = data || []
+    for (const row of rows) {
+      if (parseActivityPromoterKey(row) === promoterKey) activityIds.push(row.id)
+    }
+    if (rows.length < PAGE_SIZE) break
+  }
+
+  const rowIds = [...visitIds, ...activityIds]
+
+  for (let index = 0; index < rowIds.length; index += PAGE_SIZE) {
+    const chunk = rowIds.slice(index, index + PAGE_SIZE)
     const { error } = await supabase.from("notifications").delete().in("id", chunk)
     if (error) {
       console.error("[v0] Error deleting promoter visits:", error)

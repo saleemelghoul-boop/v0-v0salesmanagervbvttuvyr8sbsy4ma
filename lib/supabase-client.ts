@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 
-const supabaseUrl = "https://pgsnemlkhlhhtduxtrzi.supabase.co"
-const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBnc25lbWxraGxoaHRkdXh0cnppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgwMzMwMzAsImV4cCI6MjA4MzYwOTAzMH0._IgyB9Nq71rfRMAeSXVt4iqPf7z7d3uMA20WvzhoPC0"
+export const supabaseUrl = "https://pgsnemlkhlhhtduxtrzi.supabase.co"
+export const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBnc25lbWxraGxoaHRkdXh0cnppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgwMzMwMzAsImV4cCI6MjA4MzYwOTAzMH0._IgyB9Nq71rfRMAeSXVt4iqPf7z7d3uMA20WvzhoPC0"
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   global: {
