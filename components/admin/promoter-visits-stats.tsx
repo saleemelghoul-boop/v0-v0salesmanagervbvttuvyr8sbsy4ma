@@ -66,6 +66,8 @@ interface PromoterSummary {
   phone: string
   profile: PromoterProfile | null
   periodVisits: PromoterVisit[]
+  // Counted visits whose reports were not deleted, used for the detail list only.
+  detailVisits: PromoterVisit[]
   allVisits: PromoterVisit[]
 }
 
@@ -146,17 +148,20 @@ export function PromoterVisitsStats() {
     }
 
     const now = new Date()
+    const keptReportIds = new Set(visits.filter((visit) => !visit.reportHidden).map((visit) => visit.id))
     const summaries: PromoterSummary[] = Array.from(grouped.entries()).map(([key, entry]) => {
       const sorted = [...entry.visits].sort(
         (a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime(),
       )
       const latest = sorted[0]
+      const periodVisits = sorted.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now))
       return {
         key,
         name: entry.profile?.name ?? latest?.promoterName ?? "",
         phone: entry.profile?.phone ?? latest?.promoterPhone ?? "",
         profile: entry.profile,
-        periodVisits: sorted.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now)),
+        periodVisits,
+        detailVisits: periodVisits.filter((visit) => keptReportIds.has(visit.id)),
         allVisits: sorted,
       }
     })
@@ -169,7 +174,7 @@ export function PromoterVisitsStats() {
     const active = summaries.filter((promoter) => promoter.periodVisits.length > 0).length
 
     return { promoters: summaries, totalVisits: total, activePromoters: active }
-  }, [stats, profiles, period])
+  }, [stats, visits, profiles, period])
 
   const selectedPromoter = selectedKey
     ? promoters.find((promoter) => promoter.key === selectedKey) ?? null
@@ -530,9 +535,13 @@ export function PromoterVisitsStats() {
                         <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
                           لا توجد زيارات لهذا المندوب خلال الفترة المحددة.
                         </p>
+                      ) : selectedPromoter.detailVisits.length === 0 ? (
+                        <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm leading-relaxed text-muted-foreground">
+                          تم حذف تفاصيل التقارير، وعدد الزيارات محفوظ في الإحصاءات.
+                        </p>
                       ) : (
                         <ol className="space-y-3">
-                          {selectedPromoter.periodVisits.map((visit) => (
+                          {selectedPromoter.detailVisits.map((visit) => (
                             <li key={visit.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
                               <div className="flex flex-wrap items-start justify-between gap-2">
                                 <p className="flex items-center gap-2 text-sm font-extrabold text-foreground">
