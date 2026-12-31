@@ -66,7 +66,7 @@ export default function RootLayout({
                     fontWeight: "600",
                     padding: "14px 20px",
                     borderRadius: "14px",
-                    fontFamily: "inherit",
+                    fontFamily: "var(--font-sans)",
                   },
                 }}
                 richColors

@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -411,6 +412,10 @@ export function PromoterVisitPage() {
       setNote("")
       setCenterName(visit.centerName)
       saveLastPromoterCenter(identity, visit.centerName)
+      toast.success("تم تسجيل الزيارة بنجاح", {
+        description: visit.centerName ? `المركز: ${visit.centerName}` : undefined,
+        duration: 4000,
+      })
 
       window.setTimeout(() => {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
