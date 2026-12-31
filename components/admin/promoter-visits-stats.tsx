@@ -30,6 +30,7 @@ import { PromoterVisitReports } from "@/components/admin/promoter-visit-reports"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
+  ensurePromoterVisitStats,
   formatVisitDateTime,
   getPromoterKey,
   getPromoterProfiles,
@@ -113,7 +114,9 @@ export function PromoterVisitsStats() {
         getPromoterProfiles(),
         getPromoterSettings(),
       ])
-      return { visits, profiles, settings }
+      // Counted visits come from their own log so deleting a report never lowers them.
+      const stats = await ensurePromoterVisitStats(visits)
+      return { visits, stats, profiles, settings }
     },
     {
       keepPreviousData: true,
@@ -125,6 +128,7 @@ export function PromoterVisitsStats() {
   )
 
   const visits = data?.visits ?? []
+  const stats = data?.stats ?? []
   const profiles = data?.profiles ?? []
   const paused = data?.settings.paused ?? false
 
@@ -134,7 +138,7 @@ export function PromoterVisitsStats() {
     for (const profile of profiles) {
       grouped.set(profile.key, { profile, visits: [] })
     }
-    for (const visit of visits) {
+    for (const visit of stats) {
       const key = getPromoterKey(visit)
       const entry = grouped.get(key)
       if (entry) entry.visits.push(visit)
@@ -165,7 +169,7 @@ export function PromoterVisitsStats() {
     const active = summaries.filter((promoter) => promoter.periodVisits.length > 0).length
 
     return { promoters: summaries, totalVisits: total, activePromoters: active }
-  }, [visits, profiles, period])
+  }, [stats, profiles, period])
 
   const selectedPromoter = selectedKey
     ? promoters.find((promoter) => promoter.key === selectedKey) ?? null

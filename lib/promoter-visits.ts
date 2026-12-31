@@ -6,10 +6,14 @@ import { hashPassword, verifyPassword } from "./password"
 // uses the existing notifications log with its own non-display types. They are
 // excluded from the app's regular notification feeds.
 export const PROMOTER_VISIT_TYPE = "promoter_visit"
+// Visit statistics live in their own append-only rows so removing a visit report
+// from the reports list can never reduce the promoter's counted visits.
+export const PROMOTER_VISIT_STAT_TYPE = "promoter_visit_stat"
 export const PROMOTER_PROFILE_TYPE = "promoter_profile"
 export const PROMOTER_SETTINGS_TYPE = "promoter_settings"
 export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_VISIT_TYPE,
+  PROMOTER_VISIT_STAT_TYPE,
   PROMOTER_PROFILE_TYPE,
   PROMOTER_SETTINGS_TYPE,
 ] as const
@@ -53,6 +57,8 @@ interface VisitPayload {
   at: string
   c?: string
   d?: boolean
+  // Set on statistics rows to point back at the original visit id.
+  v?: string
 }
 
 export interface PromoterProfile {
@@ -177,7 +183,7 @@ function parseVisitRow(row: { id: string; message: string | null; created_at?: s
     const accuracy = Number(payload.acc)
 
     return {
-      id: row.id,
+      id: typeof payload.v === "string" && payload.v ? payload.v : row.id,
       promoterName,
       promoterPhone: typeof payload.p === "string" ? normalizePhone(payload.p) : "",
       latitude,
@@ -290,6 +296,79 @@ export async function getPromoterVisits(limit = 3000): Promise<PromoterVisit[]> 
     .sort((a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime())
 }
 
+function sortVisitsByDate(visits: PromoterVisit[]): PromoterVisit[] {
+  return [...visits].sort((a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime())
+}
+
+async function listVisitStatRows(limit = 5000): Promise<PromoterVisit[]> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 5000, 1), 5000)
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_VISIT_STAT_TYPE)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  if (error) {
+    console.error("[v0] Error loading promoter visit stats:", error)
+    throw new Error("تعذر تحميل إحصاءات الزيارات. حاول مرة أخرى.")
+  }
+
+  const byVisitId = new Map<string, PromoterVisit>()
+  for (const row of data || []) {
+    const visit = parseVisitRow(row)
+    if (visit && !byVisitId.has(visit.id)) byVisitId.set(visit.id, visit)
+  }
+
+  return sortVisitsByDate(Array.from(byVisitId.values()))
+}
+
+/**
+ * Returns every counted visit for the statistics panels. These rows are append-only and are
+ * never removed when a visit report is deleted from the reports list.
+ */
+export async function getPromoterVisitStats(limit = 5000): Promise<PromoterVisit[]> {
+  return listVisitStatRows(limit)
+}
+
+/**
+ * Guarantees existing visit reports created before statistics rows were introduced are counted,
+ * then returns the complete statistics list.
+ */
+export async function ensurePromoterVisitStats(reportVisits: PromoterVisit[]): Promise<PromoterVisit[]> {
+  const stats = await listVisitStatRows(5000)
+  const knownIds = new Set(stats.map((visit) => visit.id))
+  const missing = reportVisits.filter((visit) => !knownIds.has(visit.id))
+
+  if (missing.length === 0) return stats
+
+  const rows = missing.map((visit) => ({
+    type: PROMOTER_VISIT_STAT_TYPE,
+    message: encodePayload({
+      ...toVisitPayload({ ...visit, reportHidden: false }),
+      v: visit.id,
+    } satisfies VisitPayload),
+    is_read: true,
+    user_id: null,
+  }))
+
+  const merged = new Map<string, PromoterVisit>(stats.map((visit) => [visit.id, visit]))
+  for (let index = 0; index < rows.length; index += 100) {
+    const chunk = rows.slice(index, index + 100)
+    const { data, error } = await supabase.from("notifications").insert(chunk).select("id, message, created_at")
+    if (error) {
+      console.error("[v0] Error backfilling promoter visit stats:", error)
+      continue
+    }
+    for (const row of data || []) {
+      const visit = parseVisitRow(row)
+      if (visit && !merged.has(visit.id)) merged.set(visit.id, visit)
+    }
+  }
+
+  return sortVisitsByDate(Array.from(merged.values()))
+}
+
 export async function createPromoterVisit(input: {
   promoterName: string
   promoterPhone: string
@@ -369,6 +448,17 @@ export async function createPromoterVisit(input: {
     throw new Error("تعذر حفظ بيانات الزيارة.")
   }
 
+  const { error: statError } = await supabase.from("notifications").insert({
+    type: PROMOTER_VISIT_STAT_TYPE,
+    message: encodePayload({ ...payload, v: visit.id } satisfies VisitPayload),
+    is_read: true,
+    user_id: null,
+  })
+
+  if (statError) {
+    console.error("[v0] Error recording promoter visit stat:", statError)
+  }
+
   return visit
 }
 
@@ -413,6 +503,18 @@ export async function updatePromoterVisitNote(
   const updated = parseVisitRow(data)
   if (!updated) {
     throw new Error("تعذر حفظ الملاحظة.")
+  }
+
+  if (/^[a-zA-Z0-9-]+$/.test(visitId)) {
+    const { error: statError } = await supabase
+      .from("notifications")
+      .update({ message: encodePayload({ ...payload, v: visitId } satisfies VisitPayload) })
+      .eq("type", PROMOTER_VISIT_STAT_TYPE)
+      .ilike("message", `%"v":"${visitId}"%`)
+
+    if (statError) {
+      console.error("[v0] Error syncing promoter visit stat note:", statError)
+    }
   }
 
   return updated
@@ -697,25 +799,27 @@ export async function deletePromoter(promoterKey: string): Promise<void> {
   const PAGE_SIZE = 1000
   const visitIds: string[] = []
 
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("notifications")
-      .select("id, message, created_at")
-      .eq("type", PROMOTER_VISIT_TYPE)
-      .order("created_at", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1)
+  for (const type of [PROMOTER_VISIT_TYPE, PROMOTER_VISIT_STAT_TYPE]) {
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("id, message, created_at")
+        .eq("type", type)
+        .order("created_at", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1)
 
-    if (error) {
-      console.error("[v0] Error loading promoter visits for deletion:", error)
-      throw new Error("تعذر حذف المندوب. حاول مرة أخرى.")
-    }
+      if (error) {
+        console.error("[v0] Error loading promoter visits for deletion:", error)
+        throw new Error("تعذر حذف المندوب. حاول مرة أخرى.")
+      }
 
-    const rows = data || []
-    for (const row of rows) {
-      const visit = parseVisitRow(row)
-      if (visit && getPromoterKey(visit) === promoterKey) visitIds.push(visit.id)
+      const rows = data || []
+      for (const row of rows) {
+        const visit = parseVisitRow(row)
+        if (visit && getPromoterKey(visit) === promoterKey) visitIds.push(row.id)
+      }
+      if (rows.length < PAGE_SIZE) break
     }
-    if (rows.length < PAGE_SIZE) break
   }
 
   for (let index = 0; index < visitIds.length; index += PAGE_SIZE) {
