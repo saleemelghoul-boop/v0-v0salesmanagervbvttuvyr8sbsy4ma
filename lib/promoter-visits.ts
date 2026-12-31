@@ -19,6 +19,7 @@ const SETTINGS_PREFIX = "PS1:"
 const IDENTITY_STORAGE_KEY = "foramen_promoter_identity"
 const MAX_NAME_LENGTH = 100
 const MAX_NOTE_LENGTH = 500
+const MAX_CENTER_LENGTH = 120
 
 export type PromoterPeriod = "daily" | "weekly" | "monthly" | "yearly"
 
@@ -35,6 +36,10 @@ export interface PromoterVisit {
   longitude: number
   accuracy: number | null
   note: string
+  centerName: string
+  // Reports can be removed from the reports list without touching the visit itself,
+  // so the promoter's actual visit count never goes down.
+  reportHidden: boolean
   visitedAt: string
 }
 
@@ -46,6 +51,8 @@ interface VisitPayload {
   acc: number | null
   note: string
   at: string
+  c?: string
+  d?: boolean
 }
 
 export interface PromoterProfile {
@@ -94,6 +101,24 @@ function cleanName(value: unknown): string {
 
 function cleanNote(value: unknown): string {
   return typeof value === "string" ? value.trim().slice(0, MAX_NOTE_LENGTH) : ""
+}
+
+function cleanCenterName(value: unknown): string {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, MAX_CENTER_LENGTH) : ""
+}
+
+function toVisitPayload(visit: PromoterVisit): VisitPayload {
+  return {
+    n: visit.promoterName,
+    p: visit.promoterPhone,
+    lat: visit.latitude,
+    lng: visit.longitude,
+    acc: visit.accuracy,
+    note: visit.note,
+    at: visit.visitedAt,
+    c: visit.centerName || undefined,
+    d: visit.reportHidden || undefined,
+  }
 }
 
 function normalizeName(value: string): string {
@@ -159,6 +184,8 @@ function parseVisitRow(row: { id: string; message: string | null; created_at?: s
       longitude,
       accuracy: Number.isFinite(accuracy) && accuracy > 0 ? accuracy : null,
       note: cleanNote(payload.note),
+      centerName: cleanCenterName(payload.c),
+      reportHidden: payload.d === true,
       visitedAt,
     }
   } catch {
@@ -270,11 +297,13 @@ export async function createPromoterVisit(input: {
   longitude: number
   accuracy?: number | null
   note?: string
+  centerName: string
   visitedAt?: string
 }): Promise<PromoterVisit> {
   const promoterName = cleanName(input.promoterName)
   const promoterPhone = normalizePhone(input.promoterPhone)
   const note = cleanNote(input.note)
+  const centerName = cleanCenterName(input.centerName)
   const visitedAt = toIsoDate(input.visitedAt) || new Date().toISOString()
   const accuracy =
     typeof input.accuracy === "number" && Number.isFinite(input.accuracy) && input.accuracy > 0
@@ -286,6 +315,9 @@ export async function createPromoterVisit(input: {
   }
   if (!isValidPhoneDigits(promoterPhone)) {
     throw new Error("رقم الهاتف غير صالح.")
+  }
+  if (centerName.length < 2) {
+    throw new Error("اسم المركز غير صالح.")
   }
   if (
     !Number.isFinite(input.latitude) ||
@@ -313,6 +345,7 @@ export async function createPromoterVisit(input: {
     acc: accuracy,
     note,
     at: visitedAt,
+    c: centerName,
   }
 
   const { data, error } = await supabase
@@ -362,15 +395,7 @@ export async function updatePromoterVisitNote(
     throw new Error("لا يمكنك تعديل ملاحظات زيارة مندوب آخر.")
   }
 
-  const payload: VisitPayload = {
-    n: visit.promoterName,
-    p: visit.promoterPhone,
-    lat: visit.latitude,
-    lng: visit.longitude,
-    acc: visit.accuracy,
-    note: clean,
-    at: visit.visitedAt,
-  }
+  const payload = toVisitPayload({ ...visit, note: clean })
 
   const { data, error } = await supabase
     .from("notifications")
@@ -388,6 +413,67 @@ export async function updatePromoterVisitNote(
   const updated = parseVisitRow(data)
   if (!updated) {
     throw new Error("تعذر حفظ الملاحظة.")
+  }
+
+  return updated
+}
+
+/**
+ * Removes visits from the reports list only. The visit record itself stays intact,
+ * so the promoter's actual visit counters are unaffected.
+ */
+export async function hidePromoterVisitReports(visitIds: string[]): Promise<number> {
+  const ids = Array.from(
+    new Set(visitIds.filter((id) => typeof id === "string" && id.trim().length > 0 && id.length <= 100)),
+  )
+  if (ids.length === 0) return 0
+
+  const { data: rows, error: readError } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_VISIT_TYPE)
+    .in("id", ids)
+
+  if (readError) {
+    console.error("[v0] Error loading promoter visit reports:", readError)
+    throw new Error("تعذر حذف التقرير. حاول مرة أخرى.")
+  }
+
+  const targets = (rows || [])
+    .map((row) => parseVisitRow(row))
+    .filter((visit): visit is PromoterVisit => visit !== null && !visit.reportHidden)
+
+  if (targets.length === 0) return 0
+
+  const results = await Promise.allSettled(
+    targets.map((visit) =>
+      supabase
+        .from("notifications")
+        .update({ message: encodePayload(toVisitPayload({ ...visit, reportHidden: true })) })
+        .eq("id", visit.id)
+        .eq("type", PROMOTER_VISIT_TYPE),
+    ),
+  )
+
+  let updated = 0
+  let failed = 0
+  for (const result of results) {
+    if (result.status === "fulfilled" && !result.value.error) updated += 1
+    else {
+      failed += 1
+      console.error(
+        "[v0] Error hiding promoter visit report:",
+        result.status === "fulfilled" ? result.value.error : result.reason,
+      )
+    }
+  }
+
+  if (failed > 0) {
+    throw new Error(
+      updated > 0
+        ? `تم حذف ${updated} تقرير وتعذر حذف ${failed}. حاول مرة أخرى.`
+        : "تعذر حذف التقرير. حاول مرة أخرى.",
+    )
   }
 
   return updated
@@ -761,6 +847,7 @@ export function buildPromoterWhatsAppUrl(visit: PromoterVisit, noteOverride?: st
   const lines = [
     "زيارة دعاية",
     `المندوب: ${visit.promoterName}`,
+    `المركز: ${visit.centerName || "غير محدد"}`,
     `الموقع: ${getVisitMapUrl(visit)}`,
     `الوقت: ${formatVisitDateTime(visit.visitedAt)}`,
   ]

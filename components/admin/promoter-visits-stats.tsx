@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import {
+  Building2,
   Check,
   ChevronDown,
   CirclePause,
@@ -25,6 +26,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { PromoterCodeDialog } from "@/components/admin/promoter-code-dialog"
 import { PromoterDeleteDialog } from "@/components/admin/promoter-delete-dialog"
+import { PromoterVisitReports } from "@/components/admin/promoter-visit-reports"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
@@ -523,7 +525,19 @@ export function PromoterVisitsStats() {
                                 </a>
                               </div>
 
-                              <p className="mt-2">
+                              <p className="mt-2 flex items-start gap-1.5 text-sm">
+                                <Building2
+                                  className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <span className="min-w-0 break-words font-bold text-foreground">
+                                  {visit.centerName || (
+                                    <span className="font-normal text-muted-foreground">المركز غير محدد</span>
+                                  )}
+                                </span>
+                              </p>
+
+                              <p className="mt-1">
                                 <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">
                                   {visit.latitude.toFixed(5)}, {visit.longitude.toFixed(5)}
                                 </span>
@@ -592,6 +606,8 @@ export function PromoterVisitsStats() {
           </div>
         )}
       </section>
+
+      <PromoterVisitReports visits={visits} profiles={profiles} onChanged={() => mutate()} />
 
       <PromoterCodeDialog
         promoter={codeTarget}

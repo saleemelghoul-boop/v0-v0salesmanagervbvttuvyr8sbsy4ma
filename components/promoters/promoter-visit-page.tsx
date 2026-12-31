@@ -158,6 +158,7 @@ export function PromoterVisitPage() {
   const [loginLoading, setLoginLoading] = useState(false)
   const [loginError, setLoginError] = useState("")
 
+  const [centerName, setCenterName] = useState("")
   const [note, setNote] = useState("")
   const [recording, setRecording] = useState(false)
   const [recordError, setRecordError] = useState("")
@@ -218,6 +219,7 @@ export function PromoterVisitPage() {
     setAccessCode("")
     setSuspended(false)
     setLoginError("")
+    setCenterName("")
     setNote("")
     setRecordError("")
     setLastVisit(null)
@@ -350,11 +352,18 @@ export function PromoterVisitPage() {
 
   const handleRecordVisit = async () => {
     if (!identity || recordingRef.current) return
+    const capturedCenter = centerName.trim().replace(/\s+/g, " ")
+    setNoteError("")
+    setNoteSaved(false)
+    if (capturedCenter.length < 2) {
+      setRecordError("أدخل اسم المركز قبل تسجيل الزيارة.")
+      document.getElementById("promoter-visit-center")?.focus()
+      return
+    }
+
     recordingRef.current = true
     setRecording(true)
     setRecordError("")
-    setNoteError("")
-    setNoteSaved(false)
 
     const capturedAt = new Date().toISOString()
     const capturedNote = note.trim()
@@ -386,11 +395,13 @@ export function PromoterVisitPage() {
         longitude: position.coords.longitude,
         accuracy: position.coords.accuracy,
         note: capturedNote,
+        centerName: capturedCenter,
         visitedAt: capturedAt,
       })
       setLastVisit(visit)
       setPostNote(visit.note)
       setNote("")
+      setCenterName("")
 
       window.setTimeout(() => {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -726,15 +737,40 @@ export function PromoterVisitPage() {
             <p id="record-visit-help" className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">
               {paused
                 ? "التسجيل متوقف مؤقتاً من قبل الإدارة. يمكنك المحاولة مجدداً بعد إعادة التفعيل."
-                : "اضغط الزر عند وصولك. سيتم التقاط موقعك الجغرافي ووقت الزيارة تلقائياً."}
+                : "أدخل اسم المركز ثم اضغط الزر عند وصولك. سيتم التقاط موقعك الجغرافي ووقت الزيارة تلقائياً."}
             </p>
+
+            <div className="mt-6 w-full text-start">
+              <Label htmlFor="promoter-visit-center" className="text-sm font-bold">
+                اسم المركز <span className="font-normal text-muted-foreground">(مطلوب)</span>
+              </Label>
+              <Input
+                id="promoter-visit-center"
+                value={centerName}
+                onChange={(event) => {
+                  setCenterName(event.target.value.slice(0, 120))
+                  if (recordError) setRecordError("")
+                }}
+                placeholder="مثال: مركز النور لطب الأسنان"
+                maxLength={120}
+                autoComplete="off"
+                disabled={recording}
+                aria-required="true"
+                aria-invalid={recordError === "أدخل اسم المركز قبل تسجيل الزيارة." || undefined}
+                aria-describedby="promoter-visit-center-hint"
+                className="mt-2 h-12 rounded-2xl bg-input text-base"
+              />
+              <p id="promoter-visit-center-hint" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                اكتب اسم المركز الذي زرته، وسيظهر في تقارير الزيارات.
+              </p>
+            </div>
 
             <button
               type="button"
               onClick={handleRecordVisit}
               disabled={recording || paused}
               aria-describedby="record-visit-help"
-              className="mt-6 flex aspect-square w-56 touch-manipulation select-none flex-col items-center justify-center gap-3 rounded-full bg-primary text-primary-foreground shadow-2xl shadow-primary/30 ring-8 ring-accent/15 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:w-64"
+              className="mt-5 flex aspect-square w-56 touch-manipulation select-none flex-col items-center justify-center gap-3 rounded-full bg-primary text-primary-foreground shadow-2xl shadow-primary/30 ring-8 ring-accent/15 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:w-64"
             >
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-brand-cyan ring-1 ring-white/15">
                 {recording ? (
@@ -808,6 +844,10 @@ export function PromoterVisitPage() {
             </div>
 
             <dl className="mt-4 grid gap-2.5 rounded-2xl bg-muted/60 px-4 py-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <dt className="text-muted-foreground">المركز</dt>
+                <dd className="font-bold text-foreground">{lastVisit.centerName || "غير محدد"}</dd>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <dt className="text-muted-foreground">الموقع على الخريطة</dt>
                 <dd>
