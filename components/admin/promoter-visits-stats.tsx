@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import {
+  Building2,
   Check,
   ChevronDown,
   CirclePause,
@@ -25,9 +26,11 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { PromoterCodeDialog } from "@/components/admin/promoter-code-dialog"
 import { PromoterDeleteDialog } from "@/components/admin/promoter-delete-dialog"
+import { PromoterVisitReports } from "@/components/admin/promoter-visit-reports"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
+  ensurePromoterVisitStats,
   formatVisitDateTime,
   getPromoterKey,
   getPromoterProfiles,
@@ -63,6 +66,8 @@ interface PromoterSummary {
   phone: string
   profile: PromoterProfile | null
   periodVisits: PromoterVisit[]
+  // Counted visits whose reports were not deleted, used for the detail list only.
+  detailVisits: PromoterVisit[]
   allVisits: PromoterVisit[]
 }
 
@@ -111,16 +116,21 @@ export function PromoterVisitsStats() {
         getPromoterProfiles(),
         getPromoterSettings(),
       ])
-      return { visits, profiles, settings }
+      // Counted visits come from their own log so deleting a report never lowers them.
+      const stats = await ensurePromoterVisitStats(visits)
+      return { visits, stats, profiles, settings }
     },
     {
       keepPreviousData: true,
       revalidateOnFocus: true,
       refreshInterval: 30000,
+      dedupingInterval: 0,
+      revalidateIfStale: true,
     },
   )
 
   const visits = data?.visits ?? []
+  const stats = data?.stats ?? []
   const profiles = data?.profiles ?? []
   const paused = data?.settings.paused ?? false
 
@@ -130,7 +140,7 @@ export function PromoterVisitsStats() {
     for (const profile of profiles) {
       grouped.set(profile.key, { profile, visits: [] })
     }
-    for (const visit of visits) {
+    for (const visit of stats) {
       const key = getPromoterKey(visit)
       const entry = grouped.get(key)
       if (entry) entry.visits.push(visit)
@@ -138,17 +148,20 @@ export function PromoterVisitsStats() {
     }
 
     const now = new Date()
+    const keptReportIds = new Set(visits.filter((visit) => !visit.reportHidden).map((visit) => visit.id))
     const summaries: PromoterSummary[] = Array.from(grouped.entries()).map(([key, entry]) => {
       const sorted = [...entry.visits].sort(
         (a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime(),
       )
       const latest = sorted[0]
+      const periodVisits = sorted.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now))
       return {
         key,
         name: entry.profile?.name ?? latest?.promoterName ?? "",
         phone: entry.profile?.phone ?? latest?.promoterPhone ?? "",
         profile: entry.profile,
-        periodVisits: sorted.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now)),
+        periodVisits,
+        detailVisits: periodVisits.filter((visit) => keptReportIds.has(visit.id)),
         allVisits: sorted,
       }
     })
@@ -161,7 +174,7 @@ export function PromoterVisitsStats() {
     const active = summaries.filter((promoter) => promoter.periodVisits.length > 0).length
 
     return { promoters: summaries, totalVisits: total, activePromoters: active }
-  }, [visits, profiles, period])
+  }, [stats, visits, profiles, period])
 
   const selectedPromoter = selectedKey
     ? promoters.find((promoter) => promoter.key === selectedKey) ?? null
@@ -223,6 +236,26 @@ export function PromoterVisitsStats() {
     }
     await mutate()
   }
+
+  const handleReportsDeleted = useCallback(
+    async (deletedIds: string[]) => {
+      const hidden = new Set(deletedIds)
+      await mutate(
+        (current) =>
+          current
+            ? {
+                ...current,
+                visits: current.visits.map((visit) =>
+                  hidden.has(visit.id) ? { ...visit, reportHidden: true } : visit,
+                ),
+              }
+            : current,
+        { revalidate: false },
+      )
+      await mutate()
+    },
+    [mutate],
+  )
 
   return (
     <div className="space-y-4">
@@ -502,9 +535,13 @@ export function PromoterVisitsStats() {
                         <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
                           لا توجد زيارات لهذا المندوب خلال الفترة المحددة.
                         </p>
+                      ) : selectedPromoter.detailVisits.length === 0 ? (
+                        <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm leading-relaxed text-muted-foreground">
+                          تم حذف تفاصيل التقارير، وعدد الزيارات محفوظ في الإحصاءات.
+                        </p>
                       ) : (
                         <ol className="space-y-3">
-                          {selectedPromoter.periodVisits.map((visit) => (
+                          {selectedPromoter.detailVisits.map((visit) => (
                             <li key={visit.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
                               <div className="flex flex-wrap items-start justify-between gap-2">
                                 <p className="flex items-center gap-2 text-sm font-extrabold text-foreground">
@@ -523,7 +560,19 @@ export function PromoterVisitsStats() {
                                 </a>
                               </div>
 
-                              <p className="mt-2">
+                              <p className="mt-2 flex items-start gap-1.5 text-sm">
+                                <Building2
+                                  className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <span className="min-w-0 break-words font-bold text-foreground">
+                                  {visit.centerName || (
+                                    <span className="font-normal text-muted-foreground">المركز غير محدد</span>
+                                  )}
+                                </span>
+                              </p>
+
+                              <p className="mt-1">
                                 <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">
                                   {visit.latitude.toFixed(5)}, {visit.longitude.toFixed(5)}
                                 </span>
@@ -592,6 +641,8 @@ export function PromoterVisitsStats() {
           </div>
         )}
       </section>
+
+      <PromoterVisitReports visits={visits} profiles={profiles} onChanged={handleReportsDeleted} />
 
       <PromoterCodeDialog
         promoter={codeTarget}

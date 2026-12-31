@@ -1,4 +1,4 @@
-const CACHE_NAME = "sales-manager-v4"
+const CACHE_NAME = "sales-manager-v5"
 const STATIC_ASSETS = ["/manifest.json"]
 
 // Install event - cache only static assets
@@ -42,12 +42,16 @@ self.addEventListener("fetch", (event) => {
     return
   }
 
-  // For static assets only, use cache-first strategy
+  // For static assets only, prefer the network so updates land without stale caches
   if (STATIC_ASSETS.some((asset) => url.pathname.endsWith(asset))) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        return cached || fetch(event.request)
-      }),
+      fetch(event.request)
+        .then((response) => {
+          const copy = response.clone()
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
+          return response
+        })
+        .catch(() => caches.match(event.request)),
     )
   }
 })

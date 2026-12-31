@@ -8,6 +8,11 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     headers: {
       "x-client-info": "sales-manager-app",
     },
+    // Always read fresh rows so deletes and edits show up right away.
+    fetch: (input, init) => {
+      const method = (init?.method || "GET").toUpperCase()
+      return fetch(input, method === "GET" ? { ...init, cache: "no-store" } : init)
+    },
   },
   db: {
     schema: "public",
