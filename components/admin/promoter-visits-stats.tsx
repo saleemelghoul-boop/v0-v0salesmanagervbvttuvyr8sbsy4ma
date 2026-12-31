@@ -256,16 +256,11 @@ export function PromoterVisitsStats() {
 
   const handleReportsDeleted = useCallback(
     async (deletedIds: string[]) => {
-      const hidden = new Set(deletedIds)
+      const removed = new Set(deletedIds)
       await mutate(
         (current) =>
           current
-            ? {
-                ...current,
-                visits: current.visits.map((visit) =>
-                  hidden.has(visit.id) ? { ...visit, reportHidden: true } : visit,
-                ),
-              }
+            ? { ...current, visits: current.visits.filter((visit) => !removed.has(visit.id)) }
             : current,
         { revalidate: false },
       )

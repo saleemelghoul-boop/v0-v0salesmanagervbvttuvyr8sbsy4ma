@@ -783,10 +783,11 @@ export async function updatePromoterVisitNote(
 }
 
 /**
- * Removes visits from the reports list only. The visit record itself stays intact,
- * so the promoter's actual visit counters are unaffected.
+ * Permanently deletes the selected visit report rows from the database.
+ * Every visit is written to the append-only statistics log before its report row is
+ * removed, so each promoter's counted visits never go down after a deletion.
  */
-export async function hidePromoterVisitReports(visitIds: string[]): Promise<number> {
+export async function deletePromoterVisitReports(visitIds: string[]): Promise<number> {
   const ids = Array.from(
     new Set(visitIds.filter((id) => typeof id === "string" && id.trim().length > 0 && id.length <= 100)),
   )
@@ -803,44 +804,47 @@ export async function hidePromoterVisitReports(visitIds: string[]): Promise<numb
     throw new Error("تعذر حذف التقرير. حاول مرة أخرى.")
   }
 
-  const targets = (rows || [])
+  const reportRows = rows || []
+  const targets = reportRows
     .map((row) => parseVisitRow(row))
-    .filter((visit): visit is PromoterVisit => visit !== null && !visit.reportHidden)
+    .filter((visit): visit is PromoterVisit => visit !== null)
 
   if (targets.length === 0) return 0
 
-  const results = await Promise.allSettled(
-    targets.map((visit) =>
-      supabase
-        .from("notifications")
-        .update({ message: encodePayload(toVisitPayload({ ...visit, reportHidden: true })) })
-        .eq("id", visit.id)
-        .eq("type", PROMOTER_VISIT_TYPE),
-    ),
-  )
-
-  let updated = 0
-  let failed = 0
-  for (const result of results) {
-    if (result.status === "fulfilled" && !result.value.error) updated += 1
-    else {
-      failed += 1
-      console.error(
-        "[v0] Error hiding promoter visit report:",
-        result.status === "fulfilled" ? result.value.error : result.reason,
-      )
-    }
-  }
-
-  if (failed > 0) {
-    throw new Error(
-      updated > 0
-        ? `تم حذف ${updated} تقرير وتعذر حذف ${failed}. حاول مرة أخرى.`
-        : "تعذر حذف التقرير. حاول مرة أخرى.",
+  // Lock in the counted visit before the report row disappears.
+  const stats = await ensurePromoterVisitStats(targets)
+  const countedIds = new Set(stats.map((visit) => visit.id))
+  const missingCounts = targets.filter((visit) => !countedIds.has(visit.id))
+  if (missingCounts.length > 0) {
+    console.error(
+      "[v0] Aborting promoter report delete because visit stats could not be recorded:",
+      missingCounts.map((visit) => visit.id),
     )
+    throw new Error("تعذر تثبيت عدد الزيارات قبل الحذف. حاول مرة أخرى.")
   }
 
-  return updated
+  const rowIds = reportRows.map((row) => row.id)
+  const { data: deletedRows, error: deleteError } = await supabase
+    .from("notifications")
+    .delete()
+    .eq("type", PROMOTER_VISIT_TYPE)
+    .in("id", rowIds)
+    .select("id")
+
+  if (deleteError) {
+    console.error("[v0] Error deleting promoter visit reports:", deleteError)
+    throw new Error("تعذر حذف التقرير. حاول مرة أخرى.")
+  }
+
+  const deleted = deletedRows?.length ?? 0
+  if (deleted === 0) {
+    throw new Error("تعذر حذف التقرير من قاعدة البيانات. حاول مرة أخرى.")
+  }
+  if (deleted < rowIds.length) {
+    throw new Error(`تم حذف ${deleted} تقرير وتعذر حذف ${rowIds.length - deleted}. حاول مرة أخرى.`)
+  }
+
+  return deleted
 }
 
 export function getPromoterKey(visit: Pick<PromoterVisit, "promoterName" | "promoterPhone">): string {

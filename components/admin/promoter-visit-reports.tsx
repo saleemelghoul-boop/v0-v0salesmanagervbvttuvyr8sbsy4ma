@@ -34,8 +34,8 @@ import {
   formatObservedDuration,
 } from "@/lib/promoter-visit-integrity"
 import {
+  deletePromoterVisitReports,
   getPromoterKey,
-  hidePromoterVisitReports,
   isVisitInPeriod,
   type PromoterActivityLog,
   type PromoterPeriod,
@@ -154,7 +154,7 @@ export function PromoterVisitReports({
     setDeletingReports(true)
     setDeleteError("")
     try {
-      const removedCount = await hidePromoterVisitReports(pendingDeleteIds)
+      const removedCount = await deletePromoterVisitReports(pendingDeleteIds)
       const deletedIds = pendingDeleteIds
       setSelected((previous) => {
         const next = new Set(previous)
@@ -165,7 +165,7 @@ export function PromoterVisitReports({
       await onChanged(deletedIds)
       toast.success(
         removedCount > 0
-          ? `تم حذف ${removedCount} تقرير من القائمة مع بقاء عدد الزيارات في الإحصاءات`
+          ? `تم حذف ${removedCount} تقرير نهائياً مع بقاء عدد الزيارات في الإحصاءات`
           : "لم يعد التقرير موجوداً في القائمة",
       )
     } catch (error) {
@@ -210,7 +210,7 @@ export function PromoterVisitReports({
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
               تقرير جماعي لكل المندوبين أو تقرير فردي لمندوب واحد يعرض اسم المندوب والتاريخ والوقت واسم المركز، مع
               تنبيهات التحقق من سجل النشاط (خارج النطاق، مرور سريع، تكرار) والمدة المرصودة لكل زيارة، وإمكانية التصدير
-              وحذف التقرير من القائمة دون التأثير على عدد الزيارات في الإحصاءات.
+              وحذف التقرير نهائياً دون التأثير على عدد الزيارات في الإحصاءات.
             </p>
           </div>
         </div>
@@ -551,8 +551,8 @@ export function PromoterVisitReports({
               </DialogTitle>
               <DialogDescription className="text-center leading-relaxed">
                 {pendingDeleteCount === 1
-                  ? "سيتم حذف تقرير الزيارة من القائمة."
-                  : `سيتم حذف ${pendingDeleteCount} تقارير زيارات من القائمة.`}
+                  ? "سيتم حذف تقرير الزيارة نهائياً من قاعدة البيانات."
+                  : `سيتم حذف ${pendingDeleteCount} تقارير زيارات نهائياً من قاعدة البيانات.`}
               </DialogDescription>
             </div>
           </DialogHeader>
