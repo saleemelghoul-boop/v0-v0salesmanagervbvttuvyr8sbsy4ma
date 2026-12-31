@@ -64,6 +64,7 @@ interface PromoterVisitReportsProps {
   visits: PromoterVisit[]
   profiles: PromoterProfile[]
   activityLogs?: PromoterActivityLog[]
+  dismissedAlertKeys?: ReadonlySet<string>
   onChanged: (deletedIds: string[]) => Promise<unknown> | void
 }
 
@@ -71,6 +72,7 @@ export function PromoterVisitReports({
   visits,
   profiles,
   activityLogs = [],
+  dismissedAlertKeys,
   onChanged,
 }: PromoterVisitReportsProps) {
   const [scope, setScope] = useState<ReportScope>("group")
@@ -106,7 +108,10 @@ export function PromoterVisitReports({
       .sort((a, b) => new Date(b.visitedAt).getTime() - new Date(a.visitedAt).getTime())
   }, [visits, period, scope, activePromoterKey])
 
-  const integrity = useMemo(() => buildVisitIntegrity(visits, activityLogs), [visits, activityLogs])
+  const integrity = useMemo(
+    () => buildVisitIntegrity(visits, activityLogs, dismissedAlertKeys),
+    [visits, activityLogs, dismissedAlertKeys],
+  )
 
   const alertCount = useMemo(
     () =>

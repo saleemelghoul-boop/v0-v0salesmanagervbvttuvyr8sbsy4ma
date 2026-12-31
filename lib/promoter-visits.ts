@@ -13,17 +13,24 @@ export const PROMOTER_PROFILE_TYPE = "promoter_profile"
 export const PROMOTER_SETTINGS_TYPE = "promoter_settings"
 // Silent page-open, submit and last-activity trail for the promoter page.
 export const PROMOTER_ACTIVITY_TYPE = "promoter_activity"
+// Hidden alert keys are stored so deleted duplicate alerts never reappear from saved visits.
+export const PROMOTER_ALERT_DISMISSAL_TYPE = "promoter_alert_dismissal"
 export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_VISIT_TYPE,
   PROMOTER_VISIT_STAT_TYPE,
   PROMOTER_PROFILE_TYPE,
   PROMOTER_SETTINGS_TYPE,
   PROMOTER_ACTIVITY_TYPE,
+  PROMOTER_ALERT_DISMISSAL_TYPE,
 ] as const
 const PAYLOAD_PREFIX = "PV1:"
 const PROFILE_PREFIX = "PP1:"
 const SETTINGS_PREFIX = "PS1:"
 const ACTIVITY_PREFIX = "PA1:"
+const DISMISSAL_PREFIX = "PD1:"
+const MAX_RECORD_ID_LENGTH = 160
+const MAX_ALERT_KEY_LENGTH = 220
+const ALERT_KEY_PATTERN = /^[^\s:]{1,160}:(out_of_range|quick_pass|duplicate)$/
 const IDENTITY_STORAGE_KEY = "foramen_promoter_identity"
 const MAX_NAME_LENGTH = 100
 const MAX_NOTE_LENGTH = 500
@@ -151,6 +158,33 @@ export interface PromoterActivityHandle {
   markSubmitted(input: { submittedAt: string; position: PromoterActivityPosition }): Promise<void>
   touch(at?: string): Promise<void>
   flush(at?: string): void
+}
+
+export interface PromoterAlertDismissalTarget {
+  visitId: string
+  alertKinds: string[]
+  activityId: string | null
+}
+
+export interface PromoterAlertDismissalResult {
+  dismissedKeys: string[]
+  dismissedVisitIds: string[]
+  deletedActivityIds: string[]
+  failedActivityIds: string[]
+  failedVisitIds: string[]
+}
+
+export const EMPTY_PROMOTER_ALERT_DISMISSAL_RESULT: PromoterAlertDismissalResult = {
+  dismissedKeys: [],
+  dismissedVisitIds: [],
+  deletedActivityIds: [],
+  failedActivityIds: [],
+  failedVisitIds: [],
+}
+
+interface DismissalPayload {
+  k: string[]
+  at: string
 }
 
 function cleanName(value: unknown): string {
@@ -847,21 +881,85 @@ export async function deletePromoterVisitReports(visitIds: string[]): Promise<nu
   return deleted
 }
 
-/**
- * Permanently deletes promoter_activity log rows that produced verification alerts.
- * Visit reports and promoter_visit_stat rows are never touched, so each promoter's counted
- * visits stay exactly the same after the alert is cleared.
- */
-export async function deletePromoterActivityLogs(activityIds: string[]): Promise<number> {
-  const ids = Array.from(
-    new Set(
-      activityIds.filter((id) => typeof id === "string" && id.trim().length > 0 && id.length <= 100),
-    ),
-  )
-  if (ids.length === 0) return 0
+export function formatVisitAlertKey(visitId: string, kind: string): string {
+  return `${visitId}:${kind}`
+}
+
+function isValidRecordId(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= MAX_RECORD_ID_LENGTH
+}
+
+function isValidAlertKey(value: unknown): value is string {
+  return typeof value === "string" && value.length <= MAX_ALERT_KEY_LENGTH && ALERT_KEY_PATTERN.test(value)
+}
+
+function describeDatabaseFailure(
+  error: { code?: string | null; message?: string | null; details?: string | null } | null | undefined,
+  fallback: string,
+  rlsMessage: string,
+): string {
+  const code = error?.code ?? ""
+  const text = `${error?.message ?? ""} ${error?.details ?? ""}`.toLowerCase()
+  if (
+    code === "42501" ||
+    code === "PGRST301" ||
+    text.includes("row-level security") ||
+    text.includes("permission denied") ||
+    text.includes("insufficient privilege")
+  ) {
+    return rlsMessage
+  }
+  return fallback
+}
+
+function parseDismissalRow(row: { message: string | null }): string[] {
+  if (!row.message?.startsWith(DISMISSAL_PREFIX)) return []
+
+  try {
+    const payload = JSON.parse(row.message.slice(DISMISSAL_PREFIX.length)) as Partial<DismissalPayload>
+    if (!Array.isArray(payload.k)) return []
+    return payload.k.filter(isValidAlertKey)
+  } catch {
+    return []
+  }
+}
+
+export async function getPromoterAlertDismissals(limit = 5000): Promise<Set<string>> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 5000, 1), 5000)
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message")
+    .eq("type", PROMOTER_ALERT_DISMISSAL_TYPE)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  if (error) {
+    console.error("[v0] Error loading dismissed promoter alerts:", error)
+    throw new Error(
+      describeDatabaseFailure(
+        error,
+        "تعذر تحميل التنبيهات المحذوفة. حاول مرة أخرى.",
+        "تعذر تحميل التنبيهات المحذوفة: صلاحيات القراءة (RLS) على جدول notifications تمنع الوصول.",
+      ),
+    )
+  }
+
+  const keys = new Set<string>()
+  for (const row of data || []) {
+    for (const key of parseDismissalRow(row)) keys.add(key)
+  }
+  return keys
+}
+
+async function deletePromoterActivityRows(
+  activityIds: string[],
+): Promise<{ deletedIds: string[]; failedIds: string[] }> {
+  const ids = Array.from(new Set(activityIds.filter(isValidRecordId)))
+  if (ids.length === 0) return { deletedIds: [], failedIds: [] }
 
   const CHUNK_SIZE = 100
-  let deleted = 0
+  const deletedIds: string[] = []
+  const unresolvedIds: string[] = []
 
   for (let index = 0; index < ids.length; index += CHUNK_SIZE) {
     const chunk = ids.slice(index, index + CHUNK_SIZE)
@@ -874,13 +972,156 @@ export async function deletePromoterActivityLogs(activityIds: string[]): Promise
 
     if (error) {
       console.error("[v0] Error deleting promoter activity logs:", error)
-      throw new Error("تعذر حذف تنبيهات النشاط. حاول مرة أخرى.")
+      throw new Error(
+        describeDatabaseFailure(
+          error,
+          "تعذر حذف سجل النشاط من قاعدة البيانات. حاول مرة أخرى.",
+          "تعذر حذف سجل النشاط: صلاحيات قاعدة البيانات (RLS) على جدول notifications تمنع الحذف. فعّل سياسة الحذف ثم أعد المحاولة.",
+        ),
+      )
     }
 
-    deleted += data?.length ?? 0
+    const deletedNow = new Set((data || []).map((row) => row.id as string))
+    for (const id of chunk) {
+      if (deletedNow.has(id)) deletedIds.push(id)
+      else unresolvedIds.push(id)
+    }
   }
 
-  return deleted
+  // A delete silently filtered by RLS returns no rows and no error, so verify what remains.
+  const stillPresent = new Set<string>()
+  for (let index = 0; index < unresolvedIds.length; index += CHUNK_SIZE) {
+    const chunk = unresolvedIds.slice(index, index + CHUNK_SIZE)
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("id")
+      .eq("type", PROMOTER_ACTIVITY_TYPE)
+      .in("id", chunk)
+
+    if (error) {
+      console.error("[v0] Error verifying promoter activity deletion:", error)
+      for (const id of chunk) stillPresent.add(id)
+      continue
+    }
+
+    for (const row of data || []) stillPresent.add(row.id as string)
+  }
+
+  const failedIds = unresolvedIds.filter((id) => stillPresent.has(id))
+  // Rows that no longer exist were already deleted earlier, so the alert can still be cleared.
+  const alreadyGoneIds = unresolvedIds.filter((id) => !stillPresent.has(id))
+  return { deletedIds: [...deletedIds, ...alreadyGoneIds], failedIds }
+}
+
+async function persistPromoterAlertDismissals(keys: string[]): Promise<void> {
+  const unique = Array.from(new Set(keys.filter(isValidAlertKey)))
+  if (unique.length === 0) return
+
+  const CHUNK_SIZE = 200
+  const dismissedAt = new Date().toISOString()
+  const rows = []
+  for (let index = 0; index < unique.length; index += CHUNK_SIZE) {
+    const chunk = unique.slice(index, index + CHUNK_SIZE)
+    const payload: DismissalPayload = { k: chunk, at: dismissedAt }
+    rows.push({
+      type: PROMOTER_ALERT_DISMISSAL_TYPE,
+      message: `${DISMISSAL_PREFIX}${JSON.stringify(payload)}`,
+      is_read: true,
+      user_id: null,
+    })
+  }
+
+  const { data, error } = await supabase.from("notifications").insert(rows).select("id")
+
+  if (error) {
+    console.error("[v0] Error storing dismissed promoter alerts:", error)
+    throw new Error(
+      describeDatabaseFailure(
+        error,
+        "تعذر حفظ التنبيهات المحذوفة في قاعدة البيانات. حاول مرة أخرى.",
+        "تعذر حفظ التنبيهات المحذوفة: صلاحيات قاعدة البيانات (RLS) على جدول notifications تمنع الإضافة. فعّل سياسة الإضافة ثم أعد المحاولة.",
+      ),
+    )
+  }
+
+  if (!data || data.length < rows.length) {
+    throw new Error("تعذر حفظ التنبيهات المحذوفة في قاعدة البيانات. حاول مرة أخرى.")
+  }
+}
+
+function normalizeDismissalTargets(
+  targets: PromoterAlertDismissalTarget[],
+): PromoterAlertDismissalTarget[] {
+  const byVisit = new Map<string, { alertKinds: Set<string>; activityId: string | null }>()
+
+  for (const target of targets) {
+    if (!target || !isValidRecordId(target.visitId)) continue
+    const visitId = target.visitId.trim()
+    const entry = byVisit.get(visitId) ?? { alertKinds: new Set<string>(), activityId: null }
+
+    for (const kind of target.alertKinds || []) {
+      if (isValidAlertKey(formatVisitAlertKey(visitId, kind))) entry.alertKinds.add(kind)
+    }
+    if (!entry.activityId && isValidRecordId(target.activityId)) {
+      entry.activityId = target.activityId.trim()
+    }
+    byVisit.set(visitId, entry)
+  }
+
+  return Array.from(byVisit.entries()).map(([visitId, entry]) => ({
+    visitId,
+    alertKinds: Array.from(entry.alertKinds),
+    activityId: entry.activityId,
+  }))
+}
+
+/**
+ * Permanently deletes the promoter_activity rows behind the selected alerts and records the
+ * hidden alert keys so duplicate alerts computed from saved visits stay dismissed after reload.
+ * Visit reports and promoter_visit_stat rows are never touched, so counted visits never drop.
+ */
+export async function dismissPromoterAlerts(
+  targets: PromoterAlertDismissalTarget[],
+): Promise<PromoterAlertDismissalResult> {
+  const normalized = normalizeDismissalTargets(targets)
+  if (normalized.length === 0) return { ...EMPTY_PROMOTER_ALERT_DISMISSAL_RESULT }
+
+  const activityIds = normalized
+    .map((target) => target.activityId)
+    .filter((id): id is string => isValidRecordId(id))
+  const { deletedIds, failedIds } = await deletePromoterActivityRows(activityIds)
+  const failedActivitySet = new Set(failedIds)
+
+  const dismissedVisitIds: string[] = []
+  const failedVisitIds: string[] = []
+  const dismissedKeys: string[] = []
+
+  for (const target of normalized) {
+    if (target.activityId && failedActivitySet.has(target.activityId)) {
+      failedVisitIds.push(target.visitId)
+      continue
+    }
+    dismissedVisitIds.push(target.visitId)
+    for (const kind of target.alertKinds) {
+      dismissedKeys.push(formatVisitAlertKey(target.visitId, kind))
+    }
+  }
+
+  if (dismissedVisitIds.length === 0) {
+    throw new Error(
+      "تعذر حذف سجل النشاط من قاعدة البيانات. تحقق من صلاحيات الحذف (RLS) على جدول notifications ثم أعد المحاولة.",
+    )
+  }
+
+  await persistPromoterAlertDismissals(dismissedKeys)
+
+  return {
+    dismissedKeys,
+    dismissedVisitIds,
+    deletedActivityIds: deletedIds,
+    failedActivityIds: failedIds,
+    failedVisitIds,
+  }
 }
 
 export function getPromoterKey(visit: Pick<PromoterVisit, "promoterName" | "promoterPhone">): string {

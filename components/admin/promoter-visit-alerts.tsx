@@ -39,9 +39,12 @@ import {
   type VisitIntegrity,
 } from "@/lib/promoter-visit-integrity"
 import {
-  deletePromoterActivityLogs,
+  dismissPromoterAlerts,
+  EMPTY_PROMOTER_ALERT_DISMISSAL_RESULT,
   formatVisitDateTime,
   getVisitMapUrl,
+  type PromoterAlertDismissalResult,
+  type PromoterAlertDismissalTarget,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
 import { PromoterVisitAlertBadges } from "@/components/admin/promoter-visit-alert-badges"
@@ -50,7 +53,7 @@ import { cn } from "@/lib/utils"
 interface PromoterVisitAlertsProps {
   visits: PromoterVisit[]
   integrity: Map<string, VisitIntegrity>
-  onDeleted?: (activityIds: string[]) => Promise<unknown> | void
+  onDeleted?: (result: PromoterAlertDismissalResult) => Promise<unknown> | void
 }
 
 type AlertRow = { visit: PromoterVisit; integrity: VisitIntegrity }
@@ -87,10 +90,12 @@ const FILTER_OPTIONS: {
   },
 ]
 
-// Deletion removes the promoter_activity log behind the alert row. Duplicate alerts are
-// computed from the preserved visit statistics, so a duplicate-only alert can remain.
-function getDeletableActivityId(integrity: VisitIntegrity): string | null {
-  return integrity.activityId ?? null
+function toDismissalTarget(row: AlertRow): PromoterAlertDismissalTarget {
+  return {
+    visitId: row.visit.id,
+    alertKinds: row.integrity.alerts.map((alert) => alert.kind),
+    activityId: row.integrity.activityId,
+  }
 }
 
 function normalizeSearch(value: string): string {
@@ -109,7 +114,9 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
   const [query, setQuery] = useState("")
   const [expanded, setExpanded] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
-  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null)
+  const [pendingDeleteTargets, setPendingDeleteTargets] = useState<PromoterAlertDismissalTarget[] | null>(
+    null,
+  )
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState("")
 
@@ -148,29 +155,19 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
     })
   }, [rows, activeFilter, query])
 
-  const deletableIds = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          filteredRows
-            .map((row) => getDeletableActivityId(row.integrity))
-            .filter((id): id is string => typeof id === "string" && id.length > 0),
-        ),
-      ),
-    [filteredRows],
-  )
+  const selectableIds = useMemo(() => filteredRows.map((row) => row.visit.id), [filteredRows])
 
   const selectedIds = useMemo(
-    () => deletableIds.filter((id) => selected.has(id)),
-    [deletableIds, selected],
+    () => selectableIds.filter((id) => selected.has(id)),
+    [selectableIds, selected],
   )
 
   const selectedCount = selectedIds.length
-  const allSelected = deletableIds.length > 0 && selectedCount === deletableIds.length
+  const allSelected = selectableIds.length > 0 && selectedCount === selectableIds.length
   const visibleRows = expanded ? filteredRows : filteredRows.slice(0, MAX_COLLAPSED_ROWS)
   const hasMoreRows = filteredRows.length > MAX_COLLAPSED_ROWS
   const hasActiveFilter = activeFilter !== "all" || query.trim().length > 0
-  const pendingDeleteCount = pendingDeleteIds?.length ?? 0
+  const pendingDeleteCount = pendingDeleteTargets?.length ?? 0
 
   const toggleFilter = (kind: VisitAlertKind) => {
     setActiveFilter((previous) => (previous === kind ? "all" : kind))
@@ -183,11 +180,11 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
     setExpanded(false)
   }
 
-  const toggleRow = (activityId: string) => {
+  const toggleRow = (visitId: string) => {
     setSelected((previous) => {
       const next = new Set(previous)
-      if (next.has(activityId)) next.delete(activityId)
-      else next.add(activityId)
+      if (next.has(visitId)) next.delete(visitId)
+      else next.add(visitId)
       return next
     })
   }
@@ -196,47 +193,78 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
     setSelected((previous) => {
       const next = new Set(previous)
       if (allSelected) {
-        for (const id of deletableIds) next.delete(id)
+        for (const id of selectableIds) next.delete(id)
       } else {
-        for (const id of deletableIds) next.add(id)
+        for (const id of selectableIds) next.add(id)
       }
       return next
     })
   }
 
-  const openDeleteDialog = (ids: string[]) => {
-    if (ids.length === 0) return
+  const openDeleteDialog = (visitIds: string[]) => {
+    if (visitIds.length === 0) return
+    const wanted = new Set(visitIds)
+    const targets = rows.filter((row) => wanted.has(row.visit.id)).map(toDismissalTarget)
+    if (targets.length === 0) return
     setDeleteError("")
-    setPendingDeleteIds(ids)
+    setPendingDeleteTargets(targets)
   }
 
   const handleConfirmDelete = async () => {
-    if (!pendingDeleteIds || pendingDeleteIds.length === 0 || deleting) return
-    const ids = pendingDeleteIds
+    if (!pendingDeleteTargets || pendingDeleteTargets.length === 0 || deleting) return
+    const targets = pendingDeleteTargets
     setDeleting(true)
     setDeleteError("")
     try {
-      const removed = await deletePromoterActivityLogs(ids)
+      const result = await dismissPromoterAlerts(targets)
+      const dismissedVisitIds = new Set(result.dismissedVisitIds)
       setSelected((previous) => {
         const next = new Set(previous)
-        for (const id of ids) next.delete(id)
+        for (const visitId of dismissedVisitIds) next.delete(visitId)
         return next
       })
-      setPendingDeleteIds(null)
-      if (onDeleted) await onDeleted(ids)
-      if (removed === 0) {
-        toast.error("لم يعد سجل النشاط موجوداً في قاعدة البيانات")
-      } else if (removed < ids.length) {
-        toast.warning(`تم حذف ${removed} سجل نشاط وتعذر حذف ${ids.length - removed}. حاول مرة أخرى.`)
-      } else {
-        toast.success(`تم حذف ${removed} سجل نشاط مع بقاء عدد زيارات كل مندوب كما هو`)
+
+      const refreshFromDatabase = async () => {
+        if (!onDeleted) return
+        try {
+          await onDeleted(result)
+        } catch (refreshError) {
+          console.error("[v0] Error refreshing promoter alerts after delete:", refreshError)
+        }
       }
+
+      if (result.failedVisitIds.length > 0) {
+        await refreshFromDatabase()
+        const message = `تم حذف ${result.dismissedVisitIds.length} تنبيه وتعذر حذف ${result.failedVisitIds.length}. قد تكون صلاحيات الحذف (RLS) على جدول notifications تمنع الباقي. حاول مرة أخرى.`
+        setDeleteError(message)
+        setPendingDeleteTargets(targets.filter((target) => !dismissedVisitIds.has(target.visitId)))
+        toast.error(message)
+        return
+      }
+
+      setPendingDeleteTargets(null)
+      const activityNote =
+        result.deletedActivityIds.length > 0
+          ? ` مع حذف ${result.deletedActivityIds.length} سجل نشاط من قاعدة البيانات`
+          : ""
+      toast.success(
+        `تم حذف ${result.dismissedVisitIds.length} تنبيه${activityNote} مع بقاء عدد زيارات كل مندوب كما هو`,
+      )
+      await refreshFromDatabase()
     } catch (error) {
-      setDeleteError(
+      const message =
         error instanceof Error && error.message
           ? error.message
-          : "تعذر حذف تنبيهات النشاط. حاول مرة أخرى.",
-      )
+          : "تعذر حذف التنبيهات. حاول مرة أخرى."
+      setDeleteError(message)
+      toast.error(message)
+      if (onDeleted) {
+        try {
+          await onDeleted(EMPTY_PROMOTER_ALERT_DISMISSAL_RESULT)
+        } catch {
+          // Refreshing from the database is best-effort after a failed delete.
+        }
+      }
     } finally {
       setDeleting(false)
     }
@@ -245,7 +273,7 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
   const handleDialogOpenChange = (open: boolean) => {
     if (deleting) return
     if (!open) {
-      setPendingDeleteIds(null)
+      setPendingDeleteTargets(null)
       setDeleteError("")
     }
   }
@@ -303,8 +331,9 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
       <p className="border-b border-border bg-muted/30 px-4 py-2.5 text-xs leading-relaxed text-muted-foreground sm:px-6">
         الحدود المستخدمة: خارج النطاق عند تجاوز المسافة {OUT_OF_RANGE_METERS} م بعد خصم دقة تحديد الموقع، والمرور
         السريع عند مدة مرصودة أقل من {formatObservedDuration(QUICK_PASS_DURATION_MS)}. اضغط على أي شارة لفلترة
-        التنبيهات. الحذف يزيل سجل النشاط (promoter_activity) المرتبط بالتنبيه فقط، ولا يمس تقارير الزيارات أو
-        سجلات promoter_visit_stat، وتنبيهات التكرار تبقى محسوبة من الزيارات المحفوظة.
+        التنبيهات. الحذف يزيل سجل النشاط (promoter_activity) من قاعدة البيانات ويحفظ معرف التنبيه كمخفي (dismissed)
+        حتى لا يعود للظهور من الزيارات المحفوظة بعد التحديث، بينما تبقى سجلات promoter_visit_stat وتقارير الزيارات
+        كما هي دون نقصان عدد زيارات أي مندوب.
       </p>
 
       <div className="flex flex-col gap-3 border-b border-border bg-muted/20 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between">
@@ -342,7 +371,7 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
         </div>
       </div>
 
-      {deletableIds.length > 0 && (
+      {filteredRows.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5 sm:px-6">
           <Label
             htmlFor="promoter-alert-select-all"
@@ -352,9 +381,9 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
               id="promoter-alert-select-all"
               checked={allSelected}
               onCheckedChange={toggleAll}
-              aria-label="تحديد كل التنبيهات القابلة للحذف"
+              aria-label="تحديد كل التنبيهات المعروضة"
             />
-            تحديد الكل ({deletableIds.length})
+            تحديد الكل ({selectableIds.length})
           </Label>
           <div className="flex flex-wrap items-center gap-2">
             {selectedCount > 0 && (
@@ -373,11 +402,11 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => openDeleteDialog(deletableIds)}
+              onClick={() => openDeleteDialog(selectableIds)}
               className="rounded-full border-destructive/40 font-bold text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              حذف الكل ({deletableIds.length})
+              مسح الكل ({selectableIds.length})
             </Button>
           </div>
         </div>
@@ -400,8 +429,7 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
         <>
           <ol className="divide-y divide-border">
             {visibleRows.map(({ visit, integrity: visitIntegrity }) => {
-              const activityId = getDeletableActivityId(visitIntegrity)
-              const isSelected = Boolean(activityId && selected.has(activityId))
+              const isSelected = selected.has(visit.id)
               const alertNames = visitIntegrity.alerts.map((alert) => alert.label).join("، ")
               return (
                 <li
@@ -411,16 +439,12 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
                     isSelected && "bg-destructive/5",
                   )}
                 >
-                  {activityId ? (
-                    <Checkbox
-                      className="mt-0.5 sm:mt-0"
-                      checked={isSelected}
-                      onCheckedChange={() => toggleRow(activityId)}
-                      aria-label={`تحديد تنبيه ${visit.promoterName} في ${visit.centerName || "مركز غير محدد"}`}
-                    />
-                  ) : (
-                    <span className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
+                  <Checkbox
+                    className="mt-0.5 sm:mt-0"
+                    checked={isSelected}
+                    onCheckedChange={() => toggleRow(visit.id)}
+                    aria-label={`تحديد تنبيه ${visit.promoterName} في ${visit.centerName || "مركز غير محدد"}`}
+                  />
 
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
                     <p className="max-w-full truncate text-sm font-extrabold text-foreground">
@@ -460,17 +484,15 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
                       الخريطة
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </a>
-                    {activityId && (
-                      <button
-                        type="button"
-                        onClick={() => openDeleteDialog([activityId])}
-                        aria-label={`حذف تنبيه ${visit.promoterName} (${alertNames})`}
-                        title="حذف التنبيه"
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => openDeleteDialog([visit.id])}
+                      aria-label={`حذف تنبيه ${visit.promoterName} (${alertNames})`}
+                      title="حذف التنبيه"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
                   </div>
                 </li>
               )
@@ -499,7 +521,7 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
         </>
       )}
 
-      <Dialog open={pendingDeleteIds !== null} onOpenChange={handleDialogOpenChange}>
+      <Dialog open={pendingDeleteTargets !== null} onOpenChange={handleDialogOpenChange}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-md">
           <DialogHeader className="space-y-3">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive ring-1 ring-destructive/20">
@@ -507,12 +529,12 @@ export function PromoterVisitAlerts({ visits, integrity, onDeleted }: PromoterVi
             </span>
             <div className="space-y-1.5">
               <DialogTitle className="text-center text-lg font-extrabold">
-                {pendingDeleteCount === 1 ? "حذف تنبيه النشاط" : "حذف تنبيهات النشاط المحددة"}
+                {pendingDeleteCount === 1 ? "حذف تنبيه التحقق" : "حذف تنبيهات التحقق المحددة"}
               </DialogTitle>
               <DialogDescription className="text-center leading-relaxed">
                 {pendingDeleteCount === 1
-                  ? "سيتم حذف سجل النشاط المرتبط بهذا التنبيه نهائياً من قاعدة البيانات."
-                  : `سيتم حذف ${pendingDeleteCount} سجل نشاط مرتبط بهذه التنبيهات نهائياً من قاعدة البيانات.`}
+                  ? "سيتم حذف سجل النشاط المرتبط بهذا التنبيه نهائياً من قاعدة البيانات، وحفظ التنبيه كمخفي (dismissed) حتى لا يعود للظهور بعد التحديث."
+                  : `سيتم حذف سجلات النشاط المرتبطة بـ ${pendingDeleteCount} تنبيه نهائياً من قاعدة البيانات، وحفظها كمخفية (dismissed) حتى لا تعود للظهور بعد التحديث.`}
               </DialogDescription>
             </div>
           </DialogHeader>
