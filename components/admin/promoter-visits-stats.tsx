@@ -30,7 +30,6 @@ import { PromoterVisitReports } from "@/components/admin/promoter-visit-reports"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
-  deletePromoterVisitReports,
   formatVisitDateTime,
   getPromoterKey,
   getPromoterProfiles,
@@ -129,31 +128,6 @@ export function PromoterVisitsStats() {
   const profiles = data?.profiles ?? []
   const paused = data?.settings.paused ?? false
 
-  // Older report deletions only hid rows; remove those leftovers from the database once.
-  const hiddenReportKey = useMemo(
-    () =>
-      visits
-        .filter((visit) => visit.reportHidden)
-        .map((visit) => visit.id)
-        .join(","),
-    [visits],
-  )
-
-  useEffect(() => {
-    if (!hiddenReportKey) return
-    let cancelled = false
-    deletePromoterVisitReports(hiddenReportKey.split(","))
-      .then(() => {
-        if (!cancelled) mutate()
-      })
-      .catch((purgeError) => {
-        console.error("[v0] Error purging hidden promoter visits:", purgeError)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [hiddenReportKey, mutate])
-
   const { promoters, totalVisits, activePromoters } = useMemo(() => {
     const grouped = new Map<string, { profile: PromoterProfile | null; visits: PromoterVisit[] }>()
 
@@ -161,7 +135,6 @@ export function PromoterVisitsStats() {
       grouped.set(profile.key, { profile, visits: [] })
     }
     for (const visit of visits) {
-      if (visit.reportHidden) continue
       const key = getPromoterKey(visit)
       const entry = grouped.get(key)
       if (entry) entry.visits.push(visit)
@@ -257,10 +230,17 @@ export function PromoterVisitsStats() {
 
   const handleReportsDeleted = useCallback(
     async (deletedIds: string[]) => {
-      const removed = new Set(deletedIds)
+      const hidden = new Set(deletedIds)
       await mutate(
         (current) =>
-          current ? { ...current, visits: current.visits.filter((visit) => !removed.has(visit.id)) } : current,
+          current
+            ? {
+                ...current,
+                visits: current.visits.map((visit) =>
+                  hidden.has(visit.id) ? { ...visit, reportHidden: true } : visit,
+                ),
+              }
+            : current,
         { revalidate: false },
       )
       await mutate()

@@ -418,13 +418,11 @@ export async function updatePromoterVisitNote(
   return updated
 }
 
-const DELETE_CHUNK_SIZE = 100
-
 /**
- * Permanently removes visit records from the database so reports, counters and
- * statistics all reflect the deletion immediately.
+ * Removes visits from the reports list only. The visit record itself stays intact,
+ * so the promoter's actual visit counters are unaffected.
  */
-export async function deletePromoterVisitReports(visitIds: string[]): Promise<number> {
+export async function hidePromoterVisitReports(visitIds: string[]): Promise<number> {
   const ids = Array.from(
     new Set(visitIds.filter((id) => typeof id === "string" && id.trim().length > 0 && id.length <= 100)),
   )
@@ -437,40 +435,48 @@ export async function deletePromoterVisitReports(visitIds: string[]): Promise<nu
     .in("id", ids)
 
   if (readError) {
-    console.error("[v0] Error loading promoter visits for deletion:", readError)
-    throw new Error("تعذر حذف الزيارة من قاعدة البيانات. حاول مرة أخرى.")
+    console.error("[v0] Error loading promoter visit reports:", readError)
+    throw new Error("تعذر حذف التقرير. حاول مرة أخرى.")
   }
 
-  const targetIds = (rows || [])
+  const targets = (rows || [])
     .map((row) => parseVisitRow(row))
-    .filter((visit): visit is PromoterVisit => visit !== null)
-    .map((visit) => visit.id)
+    .filter((visit): visit is PromoterVisit => visit !== null && !visit.reportHidden)
 
-  if (targetIds.length === 0) return 0
+  if (targets.length === 0) return 0
 
-  let deleted = 0
-  for (let index = 0; index < targetIds.length; index += DELETE_CHUNK_SIZE) {
-    const chunk = targetIds.slice(index, index + DELETE_CHUNK_SIZE)
-    const { data: removed, error: deleteError } = await supabase
-      .from("notifications")
-      .delete()
-      .eq("type", PROMOTER_VISIT_TYPE)
-      .in("id", chunk)
-      .select("id")
+  const results = await Promise.allSettled(
+    targets.map((visit) =>
+      supabase
+        .from("notifications")
+        .update({ message: encodePayload(toVisitPayload({ ...visit, reportHidden: true })) })
+        .eq("id", visit.id)
+        .eq("type", PROMOTER_VISIT_TYPE),
+    ),
+  )
 
-    if (deleteError) {
-      console.error("[v0] Error deleting promoter visits:", deleteError)
-      throw new Error(
-        deleted > 0
-          ? `تم حذف ${deleted} زيارة وتعذر حذف الباقي. حاول مرة أخرى.`
-          : "تعذر حذف الزيارة من قاعدة البيانات. حاول مرة أخرى.",
+  let updated = 0
+  let failed = 0
+  for (const result of results) {
+    if (result.status === "fulfilled" && !result.value.error) updated += 1
+    else {
+      failed += 1
+      console.error(
+        "[v0] Error hiding promoter visit report:",
+        result.status === "fulfilled" ? result.value.error : result.reason,
       )
     }
-
-    deleted += removed?.length ?? 0
   }
 
-  return deleted
+  if (failed > 0) {
+    throw new Error(
+      updated > 0
+        ? `تم حذف ${updated} تقرير وتعذر حذف ${failed}. حاول مرة أخرى.`
+        : "تعذر حذف التقرير. حاول مرة أخرى.",
+    )
+  }
+
+  return updated
 }
 
 export function getPromoterKey(visit: Pick<PromoterVisit, "promoterName" | "promoterPhone">): string {

@@ -28,8 +28,8 @@ import {
   formatReportTime,
 } from "@/lib/promoter-visit-reports"
 import {
-  deletePromoterVisitReports,
   getPromoterKey,
+  hidePromoterVisitReports,
   isVisitInPeriod,
   type PromoterPeriod,
   type PromoterProfile,
@@ -133,7 +133,7 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
     setDeletingReports(true)
     setDeleteError("")
     try {
-      const removedCount = await deletePromoterVisitReports(pendingDeleteIds)
+      const removedCount = await hidePromoterVisitReports(pendingDeleteIds)
       const deletedIds = pendingDeleteIds
       setSelected((previous) => {
         const next = new Set(previous)
@@ -144,8 +144,8 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
       await onChanged(deletedIds)
       toast.success(
         removedCount > 0
-          ? `تم حذف ${removedCount} زيارة نهائياً من قاعدة البيانات`
-          : "لم تعد الزيارة موجودة في قاعدة البيانات",
+          ? `تم حذف ${removedCount} تقرير من القائمة مع بقاء عدد الزيارات في الإحصاءات`
+          : "لم يعد التقرير موجوداً في القائمة",
       )
     } catch (error) {
       setDeleteError(
@@ -188,7 +188,7 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
             </h2>
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
               تقرير جماعي لكل المندوبين أو تقرير فردي لمندوب واحد يعرض اسم المندوب والتاريخ والوقت واسم المركز، مع
-              إمكانية التصدير والحذف النهائي من قاعدة البيانات.
+              إمكانية التصدير وحذف التقرير من القائمة دون التأثير على عدد الزيارات في الإحصاءات.
             </p>
           </div>
         </div>
@@ -455,14 +455,14 @@ export function PromoterVisitReports({ visits, profiles, onChanged }: PromoterVi
               </DialogTitle>
               <DialogDescription className="text-center leading-relaxed">
                 {pendingDeleteCount === 1
-                  ? "سيتم حذف هذه الزيارة نهائياً من قاعدة البيانات."
-                  : `سيتم حذف ${pendingDeleteCount} زيارات نهائياً من قاعدة البيانات.`}
+                  ? "سيتم حذف تقرير الزيارة من القائمة."
+                  : `سيتم حذف ${pendingDeleteCount} تقارير زيارات من القائمة.`}
               </DialogDescription>
             </div>
           </DialogHeader>
 
           <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm font-semibold leading-relaxed text-foreground">
-            لا يمكن التراجع عن هذا الإجراء، وسيقل عدد الزيارات الفعلي للمندوب فوراً.
+            لن يتغير عدد الزيارات في الإحصاءات، وسيبقى العدد كما هو بعد الحذف.
           </div>
 
           {deleteError && (
