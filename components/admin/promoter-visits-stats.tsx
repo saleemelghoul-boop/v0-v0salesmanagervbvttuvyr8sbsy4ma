@@ -269,6 +269,26 @@ export function PromoterVisitsStats() {
     [mutate],
   )
 
+  const handleActivityAlertsDeleted = useCallback(
+    async (activityIds: string[]) => {
+      const removed = new Set(activityIds)
+      // Drop the deleted activity rows from the cached view right away, then revalidate
+      // from the database so alerts disappear without waiting for the polling interval.
+      await mutate(
+        (current) =>
+          current
+            ? {
+                ...current,
+                activityLogs: current.activityLogs.filter((activity) => !removed.has(activity.id)),
+              }
+            : current,
+        { revalidate: false },
+      )
+      await mutate()
+    },
+    [mutate],
+  )
+
   return (
     <div className="space-y-4">
       <section
@@ -686,7 +706,11 @@ export function PromoterVisitsStats() {
         )}
       </section>
 
-      <PromoterVisitAlerts visits={periodVisits} integrity={integrity} />
+      <PromoterVisitAlerts
+        visits={periodVisits}
+        integrity={integrity}
+        onDeleted={handleActivityAlertsDeleted}
+      />
 
       <PromoterVisitReports
         visits={visits}

@@ -847,6 +847,42 @@ export async function deletePromoterVisitReports(visitIds: string[]): Promise<nu
   return deleted
 }
 
+/**
+ * Permanently deletes promoter_activity log rows that produced verification alerts.
+ * Visit reports and promoter_visit_stat rows are never touched, so each promoter's counted
+ * visits stay exactly the same after the alert is cleared.
+ */
+export async function deletePromoterActivityLogs(activityIds: string[]): Promise<number> {
+  const ids = Array.from(
+    new Set(
+      activityIds.filter((id) => typeof id === "string" && id.trim().length > 0 && id.length <= 100),
+    ),
+  )
+  if (ids.length === 0) return 0
+
+  const CHUNK_SIZE = 100
+  let deleted = 0
+
+  for (let index = 0; index < ids.length; index += CHUNK_SIZE) {
+    const chunk = ids.slice(index, index + CHUNK_SIZE)
+    const { data, error } = await supabase
+      .from("notifications")
+      .delete()
+      .eq("type", PROMOTER_ACTIVITY_TYPE)
+      .in("id", chunk)
+      .select("id")
+
+    if (error) {
+      console.error("[v0] Error deleting promoter activity logs:", error)
+      throw new Error("تعذر حذف تنبيهات النشاط. حاول مرة أخرى.")
+    }
+
+    deleted += data?.length ?? 0
+  }
+
+  return deleted
+}
+
 export function getPromoterKey(visit: Pick<PromoterVisit, "promoterName" | "promoterPhone">): string {
   return getIdentityKey({ name: visit.promoterName, phone: visit.promoterPhone })
 }
