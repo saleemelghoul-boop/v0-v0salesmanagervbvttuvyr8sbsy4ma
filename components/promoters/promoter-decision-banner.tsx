@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { Bell, Briefcase, CalendarDays, CheckCircle2, Check, Loader2, X, XCircle } from "lucide-react"
+import { Bell, Briefcase, CalendarDays, CheckCircle2, Check, Eye, EyeOff, Loader2, X, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -28,13 +28,16 @@ function formatDays(days: number): string {
 }
 
 export function PromoterDecisionBanner({ identity }: { identity: PromoterIdentity }) {
+  const [showHistory, setShowHistory] = useState(false)
+  const [hideRead, setHideRead] = useState(false)
   const { data, mutate } = useSWR(
-    ["promoter-latest-decision", identity.phone],
-    () => getPromoterLeaveRequestsFor(identity),
-    { revalidateOnFocus: true, refreshInterval: 60000, dedupingInterval: 0 },
+    ["promoter-latest-decision", identity.phone, showHistory],
+    () => getPromoterLeaveRequestsFor(identity, showHistory ? 200 : 2),
+    { revalidateOnFocus: false, refreshInterval: 0, dedupingInterval: 30000 },
   )
   const [dismissing, setDismissing] = useState(false)
   const [readingId, setReadingId] = useState<string | null>(null)
+  const [markingAllRead, setMarkingAllRead] = useState(false)
   const [dismissedIds, setDismissedIds] = useState<string[]>([])
 
   const latestDecision = useMemo(() => {
@@ -59,7 +62,28 @@ export function PromoterDecisionBanner({ identity }: { identity: PromoterIdentit
         .sort((a, b) => new Date(b.reviewedAt as string).getTime() - new Date(a.reviewedAt as string).getTime()),
     [data],
   )
-  const unreadCount = decisionNotifications.filter((item) => !item.notificationRead).length
+  const unreadNotifications = decisionNotifications.filter((item) => !item.notificationRead)
+  const unreadCount = unreadNotifications.length
+  const visibleNotifications = hideRead
+    ? decisionNotifications.filter((item) => !item.notificationRead)
+    : decisionNotifications
+
+  const handleMarkAllRead = async () => {
+    if (markingAllRead || unreadNotifications.length === 0) return
+    setMarkingAllRead(true)
+    try {
+      await Promise.all(unreadNotifications.map((notification) =>
+        acknowledgePromoterDecisionNotification(notification.id, identity),
+      ))
+      await mutate()
+      toast.success("تم تأكيد قراءة الإشعارات الظاهرة")
+    } catch (error) {
+      console.error("[v0] Error marking promoter decision notifications as read:", error)
+      toast.error(error instanceof Error ? error.message : "تعذر تأكيد قراءة الإشعارات. حاول مرة أخرى.")
+    } finally {
+      setMarkingAllRead(false)
+    }
+  }
 
   const handleDismiss = async () => {
     if (!request || dismissing) return
@@ -96,17 +120,54 @@ export function PromoterDecisionBanner({ identity }: { identity: PromoterIdentit
     <>
       {decisionNotifications.length > 0 ? (
         <section aria-labelledby="promoter-decision-notifications-title" className="mb-5 rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <header className="mb-3 flex items-center justify-between gap-3">
-            <h2 id="promoter-decision-notifications-title" className="flex items-center gap-2 text-sm font-extrabold text-foreground">
-              <Bell className="h-4 w-4 text-primary" aria-hidden="true" />
-              إشعارات القرارات
-            </h2>
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground" aria-live="polite">
-              {unreadCount > 0 ? `${unreadCount} غير مقروء` : "كلها مقروءة"}
-            </span>
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 id="promoter-decision-notifications-title" className="flex items-center gap-2 text-sm font-extrabold text-foreground">
+                <Bell className="h-4 w-4 text-primary" aria-hidden="true" />
+                إشعارات القرارات
+              </h2>
+              <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground" aria-live="polite">
+                {unreadCount > 0 ? `${unreadCount} غير مقروء` : "كلها مقروءة"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setHideRead((hidden) => !hidden)}
+                className="h-8 rounded-full px-3 text-xs font-bold"
+                aria-pressed={hideRead}
+              >
+                {hideRead ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
+                {hideRead ? "إظهار المقروءة" : "إخفاء المقروءة"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleMarkAllRead()}
+                disabled={markingAllRead || unreadCount === 0}
+                className="h-8 rounded-full px-3 text-xs font-bold"
+              >
+                {markingAllRead ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                كلها مقروءة
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowHistory((showing) => !showing)}
+                className="h-8 rounded-full px-3 text-xs font-bold"
+                aria-expanded={showHistory}
+              >
+                {showHistory ? "إخفاء السجل" : "عرض المقروءة / السجل"}
+              </Button>
+            </div>
           </header>
+          {visibleNotifications.length > 0 ? (
           <ul className="flex flex-col gap-3">
-            {decisionNotifications.map((notification) => {
+            {visibleNotifications.map((notification) => {
               const approved = notification.status === "approved"
               return (
                 <li
@@ -163,6 +224,9 @@ export function PromoterDecisionBanner({ identity }: { identity: PromoterIdentit
               )
             })}
           </ul>
+          ) : (
+            <p className="py-3 text-center text-sm text-muted-foreground">لا توجد إشعارات غير مقروءة.</p>
+          )}
         </section>
       ) : null}
 
