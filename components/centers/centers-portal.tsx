@@ -31,6 +31,7 @@ import { PortalProductsCard } from "@/components/centers/portal-products-card"
 import { PortalHighlightZone } from "@/components/centers/portal-highlight-zone"
 import { PortalNoticesZone } from "@/components/centers/portal-notices-zone"
 import { PortalFutureZone } from "@/components/centers/portal-future-zone"
+import { CenterNotificationsButton } from "@/components/centers/center-notifications-button"
 
 const NO_DRAFT_ITEMS: DraftReferenceItem[] = []
 
@@ -85,6 +86,7 @@ export function CentersPortal() {
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <LanguageSwitcher />
+            {hasCenterSession && <CenterNotificationsButton />}
             <Button
               variant="ghost"
               size="icon"
