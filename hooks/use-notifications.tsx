@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import useSWR from "swr"
+import { toast } from "sonner"
 import { db } from "@/lib/database"
 
 // Separate fetcher for notifications only - broadcast messages use global cache
@@ -35,16 +36,54 @@ export function useNotifications(userId: string) {
   )
   const unreadCount = notifications.filter((notification) => !notification.is_read).length
 
+  const markAsRead = useCallback(async (notificationId: string) => {
+    const current = data ?? []
+    const notification = current.find((item) => item.id === notificationId && item.user_id === userId)
+    if (!notification || notification.is_read) return
+
+    const updated = current.map((item) =>
+      item.id === notificationId ? { ...item, is_read: true } : item,
+    )
+    await mutate(updated, { revalidate: false })
+
+    const event = new CustomEvent("foramen:notifications-updated", {
+      detail: { userId, notificationId, isRead: true },
+    })
+    window.dispatchEvent(event)
+
+    try {
+      await db.markNotificationAsRead(notificationId)
+    } catch (error) {
+      await mutate(current, { revalidate: false })
+      window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
+        detail: { userId, notificationId, isRead: false },
+      }))
+      const message = error instanceof Error ? error.message : "Unknown database error"
+      console.error("[v0] Could not persist notification read state:", error)
+      toast.error(`تعذر حفظ قراءة الإشعار: ${message}`)
+    }
+  }, [data, mutate, userId])
+
   // Refresh function
   const refreshNotifications = useCallback(() => mutate(), [mutate])
 
   useEffect(() => {
-    const handleUpdated = () => {
-      void mutate()
+    const handleUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; notificationId?: string; isRead?: boolean }>).detail
+      if (!detail?.notificationId || detail.userId !== userId || typeof detail.isRead !== "boolean") {
+        void mutate()
+        return
+      }
+
+      void mutate((current = []) => current.map((notification) =>
+        notification.id === detail.notificationId
+          ? { ...notification, is_read: detail.isRead! }
+          : notification,
+      ), { revalidate: false })
     }
     window.addEventListener("foramen:notifications-updated", handleUpdated)
     return () => window.removeEventListener("foramen:notifications-updated", handleUpdated)
-  }, [mutate])
+  }, [mutate, userId])
 
   // Set app badge
   useEffect(() => {
@@ -58,5 +97,5 @@ export function useNotifications(userId: string) {
     }
   }, [unreadCount, unreadMessages])
 
-  return { notifications, unreadCount, unreadMessages, error, isLoading, isValidating, refreshNotifications }
+  return { notifications, unreadCount, unreadMessages, error, isLoading, isValidating, refreshNotifications, markAsRead }
 }

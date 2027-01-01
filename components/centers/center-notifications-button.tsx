@@ -27,6 +27,7 @@ export function CenterNotificationsButton() {
     isLoading,
     isValidating,
     refreshNotifications,
+    markAsRead,
   } = useNotifications(user?.id ?? "")
   const isArabic = language === "ar"
 
@@ -114,28 +115,35 @@ export function CenterNotificationsButton() {
 
                     return (
                       <li key={notification.id ?? `${notification.created_at}-${index}`}>
-                        <Card className={notification.is_read ? "opacity-75" : "border-primary/35"}>
-                          <CardContent className="flex items-start gap-3 p-3.5">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                              <Icon className="size-4" aria-hidden="true" />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="break-words text-sm font-semibold text-foreground">
-                                  {notification.message}
-                                </p>
-                                {!notification.is_read && (
-                                  <Badge variant="secondary">{isArabic ? "جديد" : "New"}</Badge>
+                        <button
+                          type="button"
+                          className="w-full rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={isArabic ? `فتح الإشعار: ${notification.message}` : `Open notification: ${notification.message}`}
+                          onClick={() => notification.id && void markAsRead(notification.id)}
+                        >
+                          <Card className={notification.is_read ? "opacity-75" : "border-primary/35"}>
+                            <CardContent className="flex items-start gap-3 p-3.5">
+                              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <Icon className="size-4" aria-hidden="true" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="break-words text-sm font-semibold text-foreground">
+                                    {notification.message}
+                                  </p>
+                                  {!notification.is_read && (
+                                    <Badge variant="secondary">{isArabic ? "جديد" : "New"}</Badge>
+                                  )}
+                                </div>
+                                {notification.created_at && (
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    {new Date(notification.created_at).toLocaleString(isArabic ? "ar-SA" : "en-US")}
+                                  </p>
                                 )}
                               </div>
-                              {notification.created_at && (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {new Date(notification.created_at).toLocaleString(isArabic ? "ar-SA" : "en-US")}
-                                </p>
-                              )}
-                            </div>
-                          </CardContent>
-                        </Card>
+                            </CardContent>
+                          </Card>
+                        </button>
                       </li>
                     )
                   })}

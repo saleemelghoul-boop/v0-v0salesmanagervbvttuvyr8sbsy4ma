@@ -1436,7 +1436,23 @@ class Database {
   }
 
   async markNotificationAsRead(notificationId: string): Promise<void> {
-    await supabase.from("notifications").update({ is_read: true }).eq("id", notificationId)
+    const { data, error } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", notificationId)
+      .select("id")
+      .maybeSingle()
+
+    if (error) {
+      console.error("[v0] Error marking notification as read:", error)
+      throw error
+    }
+
+    if (!data) {
+      const notFoundError = new Error("Notification was not found or could not be updated")
+      console.error("[v0] Error marking notification as read:", notFoundError)
+      throw notFoundError
+    }
   }
 
   async deleteNotification(notificationId: string): Promise<void> {

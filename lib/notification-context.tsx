@@ -75,6 +75,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
   const [prefsLoaded, setPrefsLoaded] = useState(false)
 
   const seenRef = useRef<Set<string>>(new Set())
+  const optimisticReadIdsRef = useRef<Set<string>>(new Set())
   const baselineReadyRef = useRef(false)
   const pollingRef = useRef(false)
 
@@ -102,6 +103,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
       const pendingCount = transfers.filter((t) => t.status === "pending").length
 
       setUnreadCount(myUnread)
+      optimisticReadIdsRef.current.clear()
       setUnreadMessages(activeMessages)
       setPendingTransfers(pendingCount)
 
@@ -216,7 +218,27 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
     if (!userId) return
     void refreshNotifications()
     const interval = window.setInterval(() => void refreshNotifications(), COUNT_REFRESH_INTERVAL_MS)
-    const handleUpdated = () => void refreshNotifications()
+    const handleUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        userId?: string
+        notificationId?: string
+        isRead?: boolean
+      }>).detail
+
+      if (detail?.userId === userId && detail.notificationId && typeof detail.isRead === "boolean") {
+        if (detail.isRead) {
+          if (!optimisticReadIdsRef.current.has(detail.notificationId)) {
+            optimisticReadIdsRef.current.add(detail.notificationId)
+            setUnreadCount((count) => Math.max(0, count - 1))
+          }
+        } else if (optimisticReadIdsRef.current.delete(detail.notificationId)) {
+          setUnreadCount((count) => count + 1)
+        }
+        return
+      }
+
+      void refreshNotifications()
+    }
     window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated)
     return () => {
       window.clearInterval(interval)
