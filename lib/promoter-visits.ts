@@ -21,6 +21,8 @@ export const PROMOTER_WHATSAPP_TYPE = "promoter_whatsapp_schedule"
 export const PROMOTER_TARGETS_TYPE = "promoter_target_settings"
 // Leave requests submitted by promoter reps from the visit card.
 export const PROMOTER_LEAVE_TYPE = "promoter_leave_request"
+// One durable internal decision notice per leave request, keyed by a stable notification id.
+export const PROMOTER_DECISION_NOTIFICATION_TYPE = "promoter_decision_notification"
 export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_VISIT_TYPE,
   PROMOTER_VISIT_STAT_TYPE,
@@ -31,6 +33,7 @@ export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_WHATSAPP_TYPE,
   PROMOTER_TARGETS_TYPE,
   PROMOTER_LEAVE_TYPE,
+  PROMOTER_DECISION_NOTIFICATION_TYPE,
 ] as const
 const PAYLOAD_PREFIX = "PV1:"
 const PROFILE_PREFIX = "PP1:"
@@ -38,6 +41,7 @@ const SETTINGS_PREFIX = "PS1:"
 const ACTIVITY_PREFIX = "PA1:"
 const DISMISSAL_PREFIX = "PD1:"
 const LEAVE_PREFIX = "PL1:"
+const DECISION_NOTIFICATION_PREFIX = "PN1:"
 const MAX_LEAVE_DAYS = 365
 const MAX_RECORD_ID_LENGTH = 160
 const MAX_ALERT_KEY_LENGTH = 220
@@ -101,6 +105,8 @@ export interface PromoterLeaveRequest {
   reviewedAt: string | null
   // The promoter dismissed the decision banner for this request.
   acknowledged: boolean
+  rejectionReason: string
+  notificationRead: boolean
 }
 
 interface LeavePayload {
@@ -116,6 +122,17 @@ interface LeavePayload {
   ak?: boolean
   // Archived requests stay in storage for audit but are excluded from lists, targets and stats.
   ar?: boolean
+}
+
+interface PromoterDecisionNotificationPayload {
+  requestId: string
+  promoterName: string
+  promoterPhone: string
+  kind: PromoterRequestKind
+  days: number
+  status: Exclude<PromoterRequestStatus, "pending">
+  rejectionReason: string
+  reviewedAt: string
 }
 
 export interface PromoterProfile {
@@ -360,10 +377,166 @@ function parseLeaveRow(row: { id: string; message: string | null; created_at?: s
       requestedAt: requestedAt || new Date().toISOString(),
       reviewedAt: status === "pending" ? null : toIsoDate(payload.rv, row.created_at),
       acknowledged: payload.ak === true,
+      rejectionReason: "",
+      notificationRead: true,
     }
   } catch {
     return null
   }
+}
+
+function getPromoterDecisionNotificationId(requestId: string): string {
+  const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35]
+  const hex = seeds
+    .map((seed) => {
+      let hash = seed
+      for (let index = 0; index < requestId.length; index += 1) {
+        hash = Math.imul(hash ^ requestId.charCodeAt(index), 16777619)
+      }
+      return (hash >>> 0).toString(16).padStart(8, "0")
+    })
+    .join("")
+  const versioned = `${hex.slice(0, 12)}5${hex.slice(13, 16)}`
+  const variant = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16)
+  const value = `${versioned}${variant}${hex.slice(17)}`
+  return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`
+}
+
+function parsePromoterDecisionNotification(row: {
+  id: string
+  message: string | null
+  is_read?: boolean | null
+  created_at?: string | null
+}): PromoterLeaveRequest | null {
+  if (!row.message?.startsWith(DECISION_NOTIFICATION_PREFIX)) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(DECISION_NOTIFICATION_PREFIX.length)) as Partial<
+      PromoterDecisionNotificationPayload
+    >
+    const promoterName = cleanName(payload.promoterName)
+    const promoterPhone = normalizePhone(payload.promoterPhone || "")
+    const days = Number(payload.days)
+    const reviewedAt = toIsoDate(payload.reviewedAt, row.created_at)
+    if (
+      !payload.requestId ||
+      promoterName.length < 2 ||
+      !isValidPhoneDigits(promoterPhone) ||
+      !Number.isInteger(days) ||
+      days < 1 ||
+      days > MAX_LEAVE_DAYS ||
+      (payload.status !== "approved" && payload.status !== "rejected") ||
+      !reviewedAt
+    ) {
+      return null
+    }
+
+    return {
+      id: payload.requestId,
+      promoterName,
+      promoterPhone,
+      kind: payload.kind === "assignment" ? "assignment" : "leave",
+      days,
+      reason: "",
+      status: payload.status,
+      requestedAt: reviewedAt,
+      reviewedAt,
+      acknowledged: true,
+      rejectionReason: payload.status === "rejected" ? cleanNote(payload.rejectionReason) : "",
+      notificationRead: row.is_read === true,
+    }
+  } catch {
+    return null
+  }
+}
+
+async function getPromoterDecisionNotifications(limit = 5000, promoterPhone?: string): Promise<PromoterLeaveRequest[]> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 5000, 1), 5000)
+  let query = supabase
+    .from("notifications")
+    .select("id, message, is_read, created_at")
+    .eq("type", PROMOTER_DECISION_NOTIFICATION_TYPE)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  const normalizedPhone = promoterPhone ? normalizePhone(promoterPhone) : ""
+  if (normalizedPhone) {
+    const phoneFilter = `%${JSON.stringify({ promoterPhone: normalizedPhone }).slice(1, -1)}%`
+    query = query.like("message", phoneFilter)
+  }
+
+  const { data, error } = await query
+  if (error) {
+    console.error("[v0] Error loading promoter decision notifications:", error)
+    throw new Error("تعذر تحميل إشعارات قرارات المندوب. حاول مرة أخرى.")
+  }
+
+  return (data || [])
+    .map((row) => parsePromoterDecisionNotification(row))
+    .filter((notice): notice is PromoterLeaveRequest => notice !== null)
+}
+
+async function persistPromoterDecisionNotification(
+  request: PromoterLeaveRequest,
+  status: Exclude<PromoterRequestStatus, "pending">,
+  rejectionReason: string,
+  reviewedAt: string,
+  onlyIfMissing = false,
+): Promise<void> {
+  const id = getPromoterDecisionNotificationId(request.id)
+  if (onlyIfMissing) {
+    const { data: existing, error: readError } = await supabase
+      .from("notifications")
+      .select("id")
+      .eq("id", id)
+      .eq("type", PROMOTER_DECISION_NOTIFICATION_TYPE)
+      .maybeSingle()
+
+    if (readError) throw readError
+    if (existing) return
+  }
+
+  const payload: PromoterDecisionNotificationPayload = {
+    requestId: request.id,
+    promoterName: request.promoterName,
+    promoterPhone: request.promoterPhone,
+    kind: request.kind,
+    days: request.days,
+    status,
+    rejectionReason: status === "rejected" ? cleanNote(rejectionReason) : "",
+    reviewedAt,
+  }
+  const { error } = await supabase.from("notifications").upsert(
+    {
+      id,
+      type: PROMOTER_DECISION_NOTIFICATION_TYPE,
+      message: `${DECISION_NOTIFICATION_PREFIX}${JSON.stringify(payload)}`,
+      is_read: false,
+      user_id: null,
+    },
+    { onConflict: "id" },
+  )
+  if (error) {
+    console.error("[v0] Error saving promoter decision notification:", error)
+    throw new Error("تعذر حفظ إشعار القرار للمندوب. حاول مرة أخرى.")
+  }
+}
+
+function attachPromoterDecisionNotifications(
+  requests: PromoterLeaveRequest[],
+  notifications: PromoterLeaveRequest[],
+): PromoterLeaveRequest[] {
+  const byRequestId = new Map(notifications.map((notification) => [notification.id, notification]))
+  return requests.map((request) => {
+    const notification = byRequestId.get(request.id)
+    return notification
+      ? {
+          ...request,
+          rejectionReason: notification.rejectionReason,
+          notificationRead: notification.notificationRead,
+        }
+      : request
+  })
 }
 
 function encodeProfileMessage(profile: {
@@ -812,21 +985,28 @@ export async function getPromoterLeaveRequests(limit = 2000): Promise<PromoterLe
     throw new Error("تعذر تحميل طلبات مندوبي الدعاية. حاول مرة أخرى.")
   }
 
-  return (data || [])
+  const requests = (data || [])
     .map((row) => parseLeaveRow(row))
     .filter((request): request is PromoterLeaveRequest => request !== null)
     .sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime())
+  const notifications = await getPromoterDecisionNotifications(5000)
+  return attachPromoterDecisionNotifications(requests, notifications)
 }
 
 export async function reviewPromoterLeaveRequest(
   id: string,
   status: Exclude<PromoterRequestStatus, "pending">,
+  rejectionReason = "",
 ): Promise<PromoterLeaveRequest> {
   if (typeof id !== "string" || !id || id.length > MAX_RECORD_ID_LENGTH) {
     throw new Error("معرّف الطلب غير صالح.")
   }
   if (status !== "approved" && status !== "rejected") {
     throw new Error("حالة الاعتماد غير صالحة.")
+  }
+  const cleanedRejectionReason = cleanNote(rejectionReason)
+  if (status === "rejected" && cleanedRejectionReason.length < 2) {
+    throw new Error("سبب الرفض مطلوب ويجب ألا يقل عن حرفين.")
   }
 
   const { data: existing, error: readError } = await supabase
@@ -846,7 +1026,25 @@ export async function reviewPromoterLeaveRequest(
     throw new Error("لم يتم العثور على الطلب.")
   }
 
+  if (current.status !== "pending") {
+    if (current.status !== status) {
+      throw new Error("سبق اتخاذ قرار على هذا الطلب.")
+    }
+    const reviewedAt = current.reviewedAt ?? new Date().toISOString()
+    const decisions = await getPromoterDecisionNotifications(5000, current.promoterPhone)
+    const savedDecision = decisions.find((item) => item.id === current.id)
+    await persistPromoterDecisionNotification(
+      current,
+      status,
+      savedDecision?.rejectionReason ?? "",
+      reviewedAt,
+      true,
+    )
+    return attachPromoterDecisionNotifications([current], decisions)[0]
+  }
+
   const reviewedAt = new Date().toISOString()
+  await persistPromoterDecisionNotification(current, status, cleanedRejectionReason, reviewedAt)
   const payload: LeavePayload = {
     n: current.promoterName,
     p: current.promoterPhone,
@@ -876,7 +1074,11 @@ export async function reviewPromoterLeaveRequest(
     throw new Error("تعذر حفظ حالة الطلب.")
   }
 
-  return updated
+  return {
+    ...updated,
+    rejectionReason: status === "rejected" ? cleanedRejectionReason : "",
+    notificationRead: false,
+  }
 }
 
 export async function archivePromoterLeaveRequest(id: string): Promise<void> {
@@ -949,10 +1151,51 @@ export async function getPromoterLeaveRequestsFor(
   }
 
   const key = getIdentityKey({ name: promoterName, phone: promoterPhone })
-  return (data || [])
+  const requests = (data || [])
     .map((row) => parseLeaveRow(row))
     .filter((request): request is PromoterLeaveRequest => request !== null)
     .filter((request) => getIdentityKey({ name: request.promoterName, phone: request.promoterPhone }) === key)
+  const notifications = await getPromoterDecisionNotifications(5000, promoterPhone)
+  return attachPromoterDecisionNotifications(requests, notifications)
+}
+
+export async function acknowledgePromoterDecisionNotification(
+  requestId: string,
+  identity: PromoterIdentity,
+): Promise<void> {
+  if (typeof requestId !== "string" || !requestId || requestId.length > MAX_RECORD_ID_LENGTH) {
+    throw new Error("معرّف الإشعار غير صالح.")
+  }
+  const phone = normalizePhone(identity.phone)
+  if (!isValidPhoneDigits(phone)) throw new Error("هوية المندوب غير صالحة.")
+
+  const id = getPromoterDecisionNotificationId(requestId)
+  const { data: existing, error: readError } = await supabase
+    .from("notifications")
+    .select("id, message, is_read, created_at")
+    .eq("id", id)
+    .eq("type", PROMOTER_DECISION_NOTIFICATION_TYPE)
+    .maybeSingle()
+
+  if (readError) {
+    console.error("[v0] Error reading promoter decision notification:", readError)
+    throw new Error("تعذر تأكيد قراءة الإشعار. حاول مرة أخرى.")
+  }
+  const notification = existing ? parsePromoterDecisionNotification(existing) : null
+  if (!notification || normalizePhone(notification.promoterPhone) !== phone) {
+    throw new Error("لم يتم العثور على الإشعار.")
+  }
+  if (notification.notificationRead) return
+
+  const { error } = await supabase
+    .from("notifications")
+    .update({ is_read: true })
+    .eq("id", id)
+    .eq("type", PROMOTER_DECISION_NOTIFICATION_TYPE)
+  if (error) {
+    console.error("[v0] Error acknowledging promoter decision notification:", error)
+    throw new Error("تعذر تأكيد قراءة الإشعار. حاول مرة أخرى.")
+  }
 }
 
 export async function acknowledgePromoterLeaveRequest(id: string): Promise<void> {

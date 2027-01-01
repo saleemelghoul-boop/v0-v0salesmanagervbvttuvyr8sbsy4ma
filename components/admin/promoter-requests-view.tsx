@@ -27,6 +27,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { formatVisitDateTime } from "@/lib/promoter-visits"
 import {
   archivePromoterLeaveRequest,
@@ -92,6 +94,9 @@ export function PromoterRequestsView() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [archiveTarget, setArchiveTarget] = useState<PromoterLeaveRequest | null>(null)
   const [archiving, setArchiving] = useState(false)
+  const [rejectTarget, setRejectTarget] = useState<PromoterLeaveRequest | null>(null)
+  const [rejectionReason, setRejectionReason] = useState("")
+  const [rejecting, setRejecting] = useState(false)
 
   const pendingTotal = useMemo(
     () => (data?.requests ?? []).filter((request) => request.status === "pending").length,
@@ -132,11 +137,15 @@ export function PromoterRequestsView() {
       .sort((a, b) => b.pendingCount - a.pendingCount || a.name.localeCompare(b.name, "ar"))
   }, [data, filter])
 
-  const handleReview = async (request: PromoterLeaveRequest, status: "approved" | "rejected") => {
-    if (busyId) return
+  const handleReview = async (
+    request: PromoterLeaveRequest,
+    status: "approved" | "rejected",
+    decisionReason = "",
+  ): Promise<boolean> => {
+    if (busyId) return false
     setBusyId(request.id)
     try {
-      await reviewPromoterLeaveRequest(request.id, status)
+      await reviewPromoterLeaveRequest(request.id, status, decisionReason)
       await mutate()
       if (status === "approved") {
         toast.success("تم اعتماد الطلب", {
@@ -144,14 +153,33 @@ export function PromoterRequestsView() {
         })
       } else {
         toast.success("تم رفض الطلب", {
-          description: `لم تُحتسب أي زيارات في تارجت ${request.promoterName}`,
+          description: `سبب الرفض: ${decisionReason.trim()}`,
         })
       }
+      return true
     } catch (reviewError) {
       console.error("[v0] Error reviewing promoter request:", reviewError)
       toast.error(reviewError instanceof Error ? reviewError.message : "تعذر تحديث حالة الطلب. حاول مرة أخرى.")
+      return false
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const handleReject = async () => {
+    if (!rejectTarget || rejecting) return
+    const cleanedReason = rejectionReason.trim()
+    if (cleanedReason.length < 2) {
+      toast.error("اكتب سبب الرفض قبل تأكيد القرار.")
+      return
+    }
+
+    setRejecting(true)
+    const saved = await handleReview(rejectTarget, "rejected", cleanedReason)
+    setRejecting(false)
+    if (saved) {
+      setRejectTarget(null)
+      setRejectionReason("")
     }
   }
 
@@ -327,10 +355,17 @@ export function PromoterRequestsView() {
                             </span>
                           </div>
                           {request.reason ? (
-                            <p className="text-sm leading-relaxed text-foreground">{request.reason}</p>
+                            <p className="text-sm leading-relaxed text-foreground">
+                              <span className="font-bold">سبب الطلب: </span>{request.reason}
+                            </p>
                           ) : (
                             <p className="text-sm italic text-muted-foreground">بدون سبب مذكور</p>
                           )}
+                          {request.status === "rejected" && request.rejectionReason ? (
+                            <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm leading-relaxed text-destructive">
+                              <span className="font-extrabold">سبب الرفض: </span>{request.rejectionReason}
+                            </p>
+                          ) : null}
                           <p className="text-xs text-muted-foreground">
                             أُرسل: {formatVisitDateTime(request.requestedAt)}
                             {request.reviewedAt ? ` · تمت المراجعة: ${formatVisitDateTime(request.reviewedAt)}` : ""}
@@ -358,7 +393,10 @@ export function PromoterRequestsView() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => void handleReview(request, "rejected")}
+                                onClick={() => {
+                                  setRejectTarget(request)
+                                  setRejectionReason("")
+                                }}
                                 disabled={Boolean(busyId)}
                                 className="rounded-full border-destructive/40 font-extrabold text-destructive hover:bg-destructive/10"
                               >
@@ -408,6 +446,58 @@ export function PromoterRequestsView() {
           ))}
         </div>
       )}
+
+      <AlertDialog
+        open={Boolean(rejectTarget)}
+        onOpenChange={(open) => {
+          if (!open && !rejecting) {
+            setRejectTarget(null)
+            setRejectionReason("")
+          }
+        }}
+      >
+        <AlertDialogContent className="sm:max-w-lg">
+          <AlertDialogHeader className="text-start sm:text-start">
+            <AlertDialogTitle className="font-extrabold">تأكيد رفض الطلب</AlertDialogTitle>
+            <AlertDialogDescription className="leading-relaxed">
+              اكتب سبب الرفض ليظهر للمندوب في إشعاره الداخلي وبانر القرار.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="promoter-rejection-reason" className="font-bold">
+              سبب الرفض <span className="text-destructive">(مطلوب)</span>
+            </Label>
+            <Textarea
+              id="promoter-rejection-reason"
+              value={rejectionReason}
+              onChange={(event) => setRejectionReason(event.target.value)}
+              placeholder="اكتب سبباً واضحاً ومختصراً للرفض"
+              maxLength={500}
+              rows={4}
+              aria-required="true"
+              aria-invalid={Boolean(rejectionReason.trim()) && rejectionReason.trim().length < 2}
+              disabled={rejecting}
+              autoFocus
+            />
+            <p className="text-xs text-muted-foreground">حتى 500 حرفاً.</p>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rejecting} className="font-bold">
+              إلغاء
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void handleReject()}
+              disabled={rejecting || Boolean(busyId) || rejectionReason.trim().length < 2}
+              className="font-extrabold"
+            >
+              {rejecting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <X className="h-4 w-4" aria-hidden="true" />}
+              {rejecting ? "جارٍ حفظ الرفض..." : "تأكيد الرفض"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={Boolean(archiveTarget)}
