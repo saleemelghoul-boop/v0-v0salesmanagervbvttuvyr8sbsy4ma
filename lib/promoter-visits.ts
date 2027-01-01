@@ -118,6 +118,10 @@ interface LeavePayload {
   k?: PromoterRequestKind
   st?: PromoterRequestStatus
   rv?: string
+  rejectionReason?: string
+  rejection_reason?: string
+  reason?: string
+  notes?: string
   // The promoter dismissed the decision banner for this request.
   ak?: boolean
   // Archived requests stay in storage for audit but are excluded from lists, targets and stats.
@@ -132,6 +136,9 @@ interface PromoterDecisionNotificationPayload {
   days: number
   status: Exclude<PromoterRequestStatus, "pending">
   rejectionReason: string
+  rejection_reason?: string
+  reason?: string
+  notes?: string
   reviewedAt: string
 }
 
@@ -258,6 +265,14 @@ function cleanNote(value: unknown): string {
   return typeof value === "string" ? value.trim().slice(0, MAX_NOTE_LENGTH) : ""
 }
 
+function cleanRejectionReason(...values: unknown[]): string {
+  for (const value of values) {
+    const cleaned = cleanNote(value)
+    if (cleaned) return cleaned
+  }
+  return ""
+}
+
 function cleanCenterName(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, MAX_CENTER_LENGTH) : ""
 }
@@ -377,7 +392,10 @@ function parseLeaveRow(row: { id: string; message: string | null; created_at?: s
       requestedAt: requestedAt || new Date().toISOString(),
       reviewedAt: status === "pending" ? null : toIsoDate(payload.rv, row.created_at),
       acknowledged: payload.ak === true,
-      rejectionReason: "",
+      rejectionReason:
+        status === "rejected"
+          ? cleanRejectionReason(payload.rejectionReason, payload.rejection_reason, payload.reason, payload.notes)
+          : "",
       notificationRead: true,
     }
   } catch {
@@ -442,7 +460,10 @@ function parsePromoterDecisionNotification(row: {
       requestedAt: reviewedAt,
       reviewedAt,
       acknowledged: true,
-      rejectionReason: payload.status === "rejected" ? cleanNote(payload.rejectionReason) : "",
+      rejectionReason:
+        payload.status === "rejected"
+          ? cleanRejectionReason(payload.rejectionReason, payload.rejection_reason, payload.reason, payload.notes)
+          : "",
       notificationRead: row.is_read === true,
     }
   } catch {
@@ -532,7 +553,7 @@ function attachPromoterDecisionNotifications(
     return notification
       ? {
           ...request,
-          rejectionReason: notification.rejectionReason,
+          rejectionReason: notification.rejectionReason || request.rejectionReason,
           notificationRead: notification.notificationRead,
         }
       : request

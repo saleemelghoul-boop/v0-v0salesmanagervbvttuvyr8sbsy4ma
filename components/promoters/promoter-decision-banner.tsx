@@ -29,7 +29,7 @@ function formatDays(days: number): string {
 
 export function PromoterDecisionBanner({ identity }: { identity: PromoterIdentity }) {
   const [showHistory, setShowHistory] = useState(false)
-  const [hideRead, setHideRead] = useState(false)
+  const [hideRead, setHideRead] = useState(true)
   const { data, mutate } = useSWR(
     ["promoter-latest-decision", identity.phone, showHistory],
     () => getPromoterLeaveRequestsFor(identity, showHistory ? 200 : 2),
@@ -157,7 +157,11 @@ export function PromoterDecisionBanner({ identity }: { identity: PromoterIdentit
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => setShowHistory((showing) => !showing)}
+                onClick={() => {
+                  const nextShowHistory = !showHistory
+                  setShowHistory(nextShowHistory)
+                  setHideRead(!nextShowHistory)
+                }}
                 className="h-8 rounded-full px-3 text-xs font-bold"
                 aria-expanded={showHistory}
               >
