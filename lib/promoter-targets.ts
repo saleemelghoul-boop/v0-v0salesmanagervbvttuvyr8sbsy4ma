@@ -1,31 +1,24 @@
 import { supabase } from "./supabase-client"
 import { toWhatsAppNumber } from "./phone"
-import { PROMOTER_TARGETS_TYPE } from "./promoter-visits"
+import { getPeriodBounds, PROMOTER_TARGETS_TYPE } from "./promoter-visits"
 
 export type PromoterTargetPeriod = "daily" | "weekly" | "monthly"
 
 export interface PromoterTargetSettings {
   dailyVisits: number
   workingDays: number
-  // Manual overrides for the auto-calculated weekly and monthly targets.
-  weeklyOverride: number | null
-  monthlyOverride: number | null
 }
 
 export const DEFAULT_PROMOTER_TARGET_SETTINGS: PromoterTargetSettings = {
   dailyVisits: 5,
-  workingDays: 25,
-  weeklyOverride: null,
-  monthlyOverride: null,
+  workingDays: 24,
 }
 
-export const PROMOTER_TARGET_WEEKLY_MULTIPLIER = 6
+export const PROMOTER_TARGET_WEEKLY_MULTIPLIER = 5
 export const MIN_DAILY_VISITS = 1
 export const MAX_DAILY_VISITS = 100
 export const MIN_WORKING_DAYS = 1
 export const MAX_WORKING_DAYS = 31
-export const MIN_PERIOD_TARGET = 1
-export const MAX_PERIOD_TARGET = 10000
 
 export const PROMOTER_TARGET_PERIODS: { value: PromoterTargetPeriod; label: string; targetLabel: string }[] = [
   { value: "daily", label: "يومي", targetLabel: "الهدف اليومي" },
@@ -51,60 +44,42 @@ export function clampWorkingDays(value: unknown): number {
   return clampInteger(value, MIN_WORKING_DAYS, MAX_WORKING_DAYS, DEFAULT_PROMOTER_TARGET_SETTINGS.workingDays)
 }
 
-export function clampPeriodTarget(value: unknown): number {
-  return clampInteger(value, MIN_PERIOD_TARGET, MAX_PERIOD_TARGET, MIN_PERIOD_TARGET)
-}
-
 export interface PromoterTargetValues {
   daily: number
   weekly: number
   monthly: number
-  weeklyAuto: number
-  monthlyAuto: number
-  weeklyIsManual: boolean
-  monthlyIsManual: boolean
 }
 
 export function getPromoterTargetValues(settings: PromoterTargetSettings): PromoterTargetValues {
   const daily = clampDailyVisits(settings?.dailyVisits)
   const workingDays = clampWorkingDays(settings?.workingDays)
-  const weeklyAuto = daily * PROMOTER_TARGET_WEEKLY_MULTIPLIER
-  const monthlyAuto = daily * workingDays
-  const weeklyIsManual = settings?.weeklyOverride !== null && settings?.weeklyOverride !== undefined
-  const monthlyIsManual = settings?.monthlyOverride !== null && settings?.monthlyOverride !== undefined
   return {
     daily,
-    weeklyAuto,
-    monthlyAuto,
-    weekly: weeklyIsManual ? clampPeriodTarget(settings.weeklyOverride) : weeklyAuto,
-    monthly: monthlyIsManual ? clampPeriodTarget(settings.monthlyOverride) : monthlyAuto,
-    weeklyIsManual,
-    monthlyIsManual,
+    weekly: daily * PROMOTER_TARGET_WEEKLY_MULTIPLIER,
+    monthly: daily * workingDays,
   }
 }
 
-export function normalizePromoterTargetSettings(input: Partial<PromoterTargetSettings> | null | undefined): PromoterTargetSettings {
-  const dailyVisits = clampDailyVisits(input?.dailyVisits)
-  const workingDays = clampWorkingDays(input?.workingDays)
-  const weeklyAuto = dailyVisits * PROMOTER_TARGET_WEEKLY_MULTIPLIER
-  const monthlyAuto = dailyVisits * workingDays
+export function normalizePromoterTargetSettings(
+  input: Partial<PromoterTargetSettings> | null | undefined,
+): PromoterTargetSettings {
+  return {
+    dailyVisits: clampDailyVisits(input?.dailyVisits),
+    workingDays: clampWorkingDays(input?.workingDays),
+  }
+}
 
-  const rawWeekly = input?.weeklyOverride
-  const rawMonthly = input?.monthlyOverride
-  const weeklyOverride =
-    rawWeekly === null || rawWeekly === undefined
-      ? null
-      : clampPeriodTarget(rawWeekly) === weeklyAuto
-        ? null
-        : clampPeriodTarget(rawWeekly)
-  const monthlyOverride =
-    rawMonthly === null || rawMonthly === undefined
-      ? null
-      : clampPeriodTarget(rawMonthly) === monthlyAuto
-        ? null
-        : clampPeriodTarget(rawMonthly)
+const RANGE_DATE_FORMATTER = new Intl.DateTimeFormat("ar-IQ-u-nu-latn", {
+  day: "numeric",
+  month: "long",
+})
 
-  return { dailyVisits, workingDays, weeklyOverride, monthlyOverride }
+/** Human readable label for the date range the active target is measured against. */
+export function formatPromoterTargetRange(period: PromoterTargetPeriod, now = new Date()): string {
+  const { start, end } = getPeriodBounds(period, now)
+  if (period === "daily") return RANGE_DATE_FORMATTER.format(start)
+  const lastDay = new Date(end.getTime() - 1)
+  return `${RANGE_DATE_FORMATTER.format(start)} – ${RANGE_DATE_FORMATTER.format(lastDay)}`
 }
 
 const SETTINGS_PREFIX = "PT1:"
@@ -112,21 +87,15 @@ const SETTINGS_PREFIX = "PT1:"
 interface TargetSettingsPayload {
   d: number
   w: number
-  wo: number | null
-  mo: number | null
   u: string
 }
 
 function parseTargetSettingsRow(row: { message: string | null }): PromoterTargetSettings | null {
   if (!row.message?.startsWith(SETTINGS_PREFIX)) return null
   try {
+    // Older rows also carried weekly/monthly overrides; only the two base fields are used now.
     const payload = JSON.parse(row.message.slice(SETTINGS_PREFIX.length)) as Partial<TargetSettingsPayload>
-    return normalizePromoterTargetSettings({
-      dailyVisits: payload.d,
-      workingDays: payload.w,
-      weeklyOverride: payload.wo ?? null,
-      monthlyOverride: payload.mo ?? null,
-    })
+    return normalizePromoterTargetSettings({ dailyVisits: payload.d, workingDays: payload.w })
   } catch {
     return null
   }
@@ -157,8 +126,6 @@ export async function savePromoterTargetSettings(input: PromoterTargetSettings):
   const payload: TargetSettingsPayload = {
     d: next.dailyVisits,
     w: next.workingDays,
-    wo: next.weeklyOverride,
-    mo: next.monthlyOverride,
     u: new Date().toISOString(),
   }
   const message = `${SETTINGS_PREFIX}${JSON.stringify(payload)}`
@@ -210,7 +177,7 @@ export interface PromoterTargetRow {
   reached: boolean
 }
 
-function getVisitUnit(count: number): string {
+export function getVisitUnit(count: number): string {
   if (count === 2) return "زيارتين"
   if (count >= 3 && count <= 10) return "زيارات"
   return "زيارة"

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import useSWR from "swr"
 import {
   AlertCircle,
+  CalendarDays,
   Check,
   CheckCircle2,
   Copy,
@@ -11,7 +12,6 @@ import {
   Loader2,
   MessageCircle,
   RefreshCw,
-  RotateCcw,
   Target,
   Users,
 } from "lucide-react"
@@ -28,12 +28,13 @@ import {
   buildPromotersGroupReminderText,
   buildPromoterTargetWhatsAppUrl,
   clampDailyVisits,
-  clampPeriodTarget,
   clampWorkingDays,
   DEFAULT_PROMOTER_TARGET_SETTINGS,
   downloadPromoterTargetsCsv,
+  formatPromoterTargetRange,
   formatVisitTarget,
   getPromoterTargetPeriodMeta,
+  getVisitUnit,
   getPromoterTargetSettings,
   getPromoterTargetValues,
   normalizePromoterTargetSettings,
@@ -60,8 +61,6 @@ type SaveState = "idle" | "saving" | "saved" | "error"
 interface TargetDraft {
   daily: string
   workingDays: string
-  weekly: string
-  monthly: string
 }
 
 interface PeriodResult {
@@ -82,8 +81,6 @@ function toDraft(settings: PromoterTargetSettings): TargetDraft {
   return {
     daily: String(values.daily),
     workingDays: String(settings.workingDays),
-    weekly: String(values.weekly),
-    monthly: String(values.monthly),
   }
 }
 
@@ -107,6 +104,7 @@ export function PromoterTargetsView() {
     },
   )
 
+  const [now, setNow] = useState(() => new Date())
   const [settings, setSettings] = useState<PromoterTargetSettings>(DEFAULT_PROMOTER_TARGET_SETTINGS)
   const [draft, setDraft] = useState<TargetDraft>(() => toDraft(DEFAULT_PROMOTER_TARGET_SETTINGS))
   const [saveState, setSaveState] = useState<SaveState>("idle")
@@ -118,6 +116,23 @@ export function PromoterTargetsView() {
   const settingsRef = useRef<PromoterTargetSettings>(DEFAULT_PROMOTER_TARGET_SETTINGS)
   const saveTimerRef = useRef<number | null>(null)
   const pendingRef = useRef<PromoterTargetSettings | null>(null)
+
+  // Keep the measured date range (today / week / month) fresh so counts reset on their own
+  // when the day, week or month rolls over without reloading the page.
+  useEffect(() => {
+    const tick = () => setNow(new Date())
+    const interval = window.setInterval(tick, 60000)
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") tick()
+    }
+    document.addEventListener("visibilitychange", handleVisibility)
+    window.addEventListener("focus", tick)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", handleVisibility)
+      window.removeEventListener("focus", tick)
+    }
+  }, [])
 
   useEffect(() => {
     if (!data || hydratedRef.current) return
@@ -185,72 +200,17 @@ export function PromoterTargetsView() {
   }
 
   const handleDailyChange = (raw: string) => {
+    setDraft((previous) => ({ ...previous, daily: raw }))
     const parsed = Number.parseInt(raw, 10)
-    if (!Number.isFinite(parsed)) {
-      setDraft((previous) => ({ ...previous, daily: raw }))
-      return
-    }
-    const next: PromoterTargetSettings = { ...settingsRef.current, dailyVisits: clampDailyVisits(parsed) }
-    const values = getPromoterTargetValues(next)
-    setDraft((previous) => ({
-      ...previous,
-      daily: raw,
-      weekly: next.weeklyOverride === null ? String(values.weekly) : previous.weekly,
-      monthly: next.monthlyOverride === null ? String(values.monthly) : previous.monthly,
-    }))
-    commitSettings(next)
+    if (!Number.isFinite(parsed)) return
+    commitSettings({ ...settingsRef.current, dailyVisits: clampDailyVisits(parsed) })
   }
 
   const handleWorkingDaysChange = (raw: string) => {
+    setDraft((previous) => ({ ...previous, workingDays: raw }))
     const parsed = Number.parseInt(raw, 10)
-    if (!Number.isFinite(parsed)) {
-      setDraft((previous) => ({ ...previous, workingDays: raw }))
-      return
-    }
-    const next: PromoterTargetSettings = { ...settingsRef.current, workingDays: clampWorkingDays(parsed) }
-    const values = getPromoterTargetValues(next)
-    setDraft((previous) => ({
-      ...previous,
-      workingDays: raw,
-      monthly: next.monthlyOverride === null ? String(values.monthly) : previous.monthly,
-    }))
-    commitSettings(next)
-  }
-
-  const handleWeeklyChange = (raw: string) => {
-    const parsed = Number.parseInt(raw, 10)
-    if (!Number.isFinite(parsed)) {
-      setDraft((previous) => ({ ...previous, weekly: raw }))
-      return
-    }
-    const value = clampPeriodTarget(parsed)
-    const auto = getPromoterTargetValues(settingsRef.current).weeklyAuto
-    setDraft((previous) => ({ ...previous, weekly: raw }))
-    commitSettings({ ...settingsRef.current, weeklyOverride: value === auto ? null : value })
-  }
-
-  const handleMonthlyChange = (raw: string) => {
-    const parsed = Number.parseInt(raw, 10)
-    if (!Number.isFinite(parsed)) {
-      setDraft((previous) => ({ ...previous, monthly: raw }))
-      return
-    }
-    const value = clampPeriodTarget(parsed)
-    const auto = getPromoterTargetValues(settingsRef.current).monthlyAuto
-    setDraft((previous) => ({ ...previous, monthly: raw }))
-    commitSettings({ ...settingsRef.current, monthlyOverride: value === auto ? null : value })
-  }
-
-  const resetWeeklyToAuto = () => {
-    const next: PromoterTargetSettings = { ...settingsRef.current, weeklyOverride: null }
-    setDraft((previous) => ({ ...previous, weekly: String(getPromoterTargetValues(next).weekly) }))
-    commitSettings(next)
-  }
-
-  const resetMonthlyToAuto = () => {
-    const next: PromoterTargetSettings = { ...settingsRef.current, monthlyOverride: null }
-    setDraft((previous) => ({ ...previous, monthly: String(getPromoterTargetValues(next).monthly) }))
-    commitSettings(next)
+    if (!Number.isFinite(parsed)) return
+    commitSettings({ ...settingsRef.current, workingDays: clampWorkingDays(parsed) })
   }
 
   const targetValues = useMemo(() => getPromoterTargetValues(settings), [settings])
@@ -282,7 +242,6 @@ export function PromoterTargetsView() {
   }, [data])
 
   const periodResults = useMemo(() => {
-    const now = new Date()
     const result = {} as Record<PromoterTargetPeriod, PeriodResult>
 
     for (const { value: period } of PROMOTER_TARGET_PERIODS) {
@@ -312,10 +271,11 @@ export function PromoterTargetsView() {
     }
 
     return result
-  }, [promoters, targetValues])
+  }, [promoters, targetValues, now])
 
   const result = periodResults[activePeriod]
   const activeTabMeta = getPromoterTargetPeriodMeta(activePeriod)
+  const activeRangeLabel = formatPromoterTargetRange(activePeriod, now)
 
   const groupReminderText = useMemo(
     () => (result.short.length === 0 ? "" : buildPromotersGroupReminderText(result.short, activePeriod, result.target)),
@@ -343,7 +303,7 @@ export function PromoterTargetsView() {
       toast.error("لا توجد بيانات للتصدير")
       return
     }
-    downloadPromoterTargetsCsv(sections, `promoter-targets-${getLocalDateKey(new Date())}.csv`)
+    downloadPromoterTargetsCsv(sections, `promoter-targets-${getLocalDateKey(now)}.csv`)
     toast.success("تم تصدير أهداف مندوبي الدعاية للتبويبات الثلاثة (CSV)")
   }
 
@@ -364,9 +324,9 @@ export function PromoterTargetsView() {
               <h2 id="promoter-targets-title" className="text-lg font-extrabold text-foreground sm:text-xl">
                 تارجت مندوبي الدعاية
               </h2>
-              <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
                 أهداف زيارات مندوبي الدعاية فقط. يُحسب الأسبوعي تلقائياً (اليومي × {PROMOTER_TARGET_WEEKLY_MULTIPLIER})
-                والشهري (اليومي × أيام العمل في الشهر)، مع إمكانية التعديل اليدوي لكل منهما.
+                والشهري (اليومي × أيام العمل في الشهر)، والمنجز يُحتسب ضمن الفترة الحالية فقط.
               </p>
             </div>
           </div>
@@ -436,88 +396,41 @@ export function PromoterTargetsView() {
               </p>
             </div>
 
-            <div className="rounded-2xl border-2 border-border bg-card p-3.5 shadow-sm">
+            <div className="rounded-2xl border-2 border-border bg-muted/30 p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="promoter-weekly-target" className="text-xs font-extrabold text-foreground">
-                  الهدف الأسبوعي
-                </Label>
-                <TargetModeBadge manual={targetValues.weeklyIsManual} autoLabel={`تلقائي: اليومي × ${PROMOTER_TARGET_WEEKLY_MULTIPLIER}`} />
+                <span className="text-xs font-extrabold text-foreground">الهدف الأسبوعي</span>
+                <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-[10px] font-extrabold text-muted-foreground ring-1 ring-inset ring-border">
+                  تلقائي
+                </span>
               </div>
-              <Input
-                id="promoter-weekly-target"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={10000}
-                dir="ltr"
-                value={draft.weekly}
-                onChange={(event) => handleWeeklyChange(event.target.value)}
-                onBlur={() =>
-                  setDraft((previous) => ({
-                    ...previous,
-                    weekly: String(getPromoterTargetValues(settingsRef.current).weekly),
-                  }))
-                }
-                className="mt-2 numeric text-center text-lg font-extrabold"
-              />
-              {targetValues.weeklyIsManual ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={resetWeeklyToAuto}
-                  className="mt-1.5 h-7 rounded-full px-2 text-[11px] font-extrabold text-accent-strong hover:bg-accent-soft"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  إرجاع للتلقائي ({targetValues.weeklyAuto})
-                </Button>
-              ) : (
-                <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-muted-foreground">
-                  يُحسب تلقائياً: {targetValues.daily} × {PROMOTER_TARGET_WEEKLY_MULTIPLIER} = {targetValues.weeklyAuto}
-                </p>
-              )}
+              <p
+                className="mt-2 numeric text-center text-2xl font-extrabold leading-tight text-primary"
+                aria-label={`الهدف الأسبوعي ${targetValues.weekly} زيارة`}
+              >
+                {targetValues.weekly}
+              </p>
+              <p className="mt-1.5 text-center text-[11px] font-medium leading-relaxed text-muted-foreground">
+                اليومي × {PROMOTER_TARGET_WEEKLY_MULTIPLIER}: {targetValues.daily} × {PROMOTER_TARGET_WEEKLY_MULTIPLIER} ={" "}
+                {targetValues.weekly}
+              </p>
             </div>
 
-            <div className="rounded-2xl border-2 border-border bg-card p-3.5 shadow-sm">
+            <div className="rounded-2xl border-2 border-border bg-muted/30 p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="promoter-monthly-target" className="text-xs font-extrabold text-foreground">
-                  الهدف الشهري
-                </Label>
-                <TargetModeBadge manual={targetValues.monthlyIsManual} autoLabel="تلقائي: اليومي × أيام العمل" />
+                <span className="text-xs font-extrabold text-foreground">الهدف الشهري</span>
+                <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-[10px] font-extrabold text-muted-foreground ring-1 ring-inset ring-border">
+                  تلقائي
+                </span>
               </div>
-              <Input
-                id="promoter-monthly-target"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={10000}
-                dir="ltr"
-                value={draft.monthly}
-                onChange={(event) => handleMonthlyChange(event.target.value)}
-                onBlur={() =>
-                  setDraft((previous) => ({
-                    ...previous,
-                    monthly: String(getPromoterTargetValues(settingsRef.current).monthly),
-                  }))
-                }
-                className="mt-2 numeric text-center text-lg font-extrabold"
-              />
-              {targetValues.monthlyIsManual ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={resetMonthlyToAuto}
-                  className="mt-1.5 h-7 rounded-full px-2 text-[11px] font-extrabold text-accent-strong hover:bg-accent-soft"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  إرجاع للتلقائي ({targetValues.monthlyAuto})
-                </Button>
-              ) : (
-                <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-muted-foreground">
-                  يُحسب تلقائياً: {targetValues.daily} × {settings.workingDays} = {targetValues.monthlyAuto}
-                </p>
-              )}
+              <p
+                className="mt-2 numeric text-center text-2xl font-extrabold leading-tight text-primary"
+                aria-label={`الهدف الشهري ${targetValues.monthly} زيارة`}
+              >
+                {targetValues.monthly}
+              </p>
+              <p className="mt-1.5 text-center text-[11px] font-medium leading-relaxed text-muted-foreground">
+                اليومي × أيام العمل: {targetValues.daily} × {settings.workingDays} = {targetValues.monthly}
+              </p>
             </div>
           </div>
         </div>
@@ -571,45 +484,52 @@ export function PromoterTargetsView() {
           </div>
         ) : (
           <div className="p-4 sm:p-6">
-            <div className="flex flex-col gap-3 rounded-2xl border-2 border-border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
-              <div
-                role="group"
-                aria-label="فترة الهدف"
-                className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-muted p-1 sm:w-auto"
-              >
-                {PROMOTER_TARGET_PERIODS.map((tab) => {
-                  const isActive = activePeriod === tab.value
-                  return (
-                    <button
-                      key={tab.value}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => setActivePeriod(tab.value)}
-                      className={cn(
-                        "h-9 rounded-xl px-3 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5 sm:text-sm",
-                        isActive
-                          ? "bg-card text-primary shadow-sm"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })}
+            <div className="rounded-2xl border-2 border-border bg-muted/20 p-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                  role="group"
+                  aria-label="فترة الهدف"
+                  className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-muted p-1 sm:w-auto"
+                >
+                  {PROMOTER_TARGET_PERIODS.map((tab) => {
+                    const isActive = activePeriod === tab.value
+                    return (
+                      <button
+                        key={tab.value}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => setActivePeriod(tab.value)}
+                        className={cn(
+                          "h-9 rounded-xl px-3 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5 sm:text-sm",
+                          isActive ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {tab.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted-foreground sm:text-sm">
+                  <span>
+                    المستهدف ({TARGET_PERIOD_ARIA[activePeriod]}):{" "}
+                    <strong className="numeric text-foreground">{result.target}</strong>
+                  </span>
+                  <span>
+                    وصل: <strong className="numeric text-accent-strong">{result.reached.length}</strong>
+                  </span>
+                  <span>
+                    مقصّر: <strong className="numeric text-destructive">{result.short.length}</strong>
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted-foreground sm:text-sm">
-                <span>
-                  المستهدف ({TARGET_PERIOD_ARIA[activePeriod]}):{" "}
-                  <strong className="numeric text-foreground">{result.target}</strong>
-                </span>
-                <span>
-                  وصل: <strong className="numeric text-accent-strong">{result.reached.length}</strong>
-                </span>
-                <span>
-                  مقصّر: <strong className="numeric text-destructive">{result.short.length}</strong>
-                </span>
-              </div>
+              <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-border pt-2.5 text-[11px] font-semibold leading-relaxed text-muted-foreground sm:text-xs">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>النطاق المحتسب ({TARGET_PERIOD_ARIA[activePeriod]}):</span>
+                <strong className="numeric font-extrabold text-foreground">{activeRangeLabel}</strong>
+                <span>— يُحتسب المنجز ضمن هذه الفترة فقط ويتجدد تلقائياً.</span>
+              </p>
             </div>
 
             <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
@@ -697,21 +617,6 @@ export function PromoterTargetsView() {
         </DialogContent>
       </Dialog>
     </div>
-  )
-}
-
-function TargetModeBadge({ manual, autoLabel }: { manual: boolean; autoLabel: string }) {
-  return (
-    <span
-      className={cn(
-        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ring-1 ring-inset",
-        manual
-          ? "bg-accent-soft text-accent-strong ring-accent/30"
-          : "bg-muted text-muted-foreground ring-border",
-      )}
-    >
-      {manual ? "يدوي" : autoLabel}
-    </span>
   )
 }
 
@@ -885,8 +790,7 @@ function PromoterTargetItem({
       {!isReached && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-bold text-muted-foreground">
-            متبقي <span className="numeric text-destructive">{remaining}</span> {remaining === 1 ? "زيارة" : "زيارات"} لإكمال
-            الهدف
+            متبقي <span className="numeric text-destructive">{remaining}</span> {getVisitUnit(remaining)} لإكمال الهدف
           </p>
           <Button
             asChild

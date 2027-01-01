@@ -11,6 +11,7 @@ type AdminTab =
   | "stats"
   | "promoters"
   | "promoter_whatsapp"
+  | "promoter_targets"
   | "reps"
   | "products"
   | "admins"
@@ -41,9 +42,16 @@ export function BottomNav({
 }: BottomNavProps) {
   const { t, language } = useLanguage()
 
-  const isManagementTab = ["stats", "promoters", "promoter_whatsapp", "reps", "admins", "centers", "advances"].includes(
-    activeTab,
-  )
+  const isManagementTab = [
+    "stats",
+    "promoters",
+    "promoter_whatsapp",
+    "promoter_targets",
+    "reps",
+    "admins",
+    "centers",
+    "advances",
+  ].includes(activeTab)
 
   const adminTabs = [
     { id: "orders", label: t("admin.orders"), icon: Bell },
