@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import useSWR from "swr"
 import {
   AlertCircle,
+  Archive,
   Briefcase,
   CalendarDays,
   Check,
@@ -16,9 +17,19 @@ import {
   XCircle,
 } from "lucide-react"
 import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { formatVisitDateTime } from "@/lib/promoter-visits"
 import {
+  archivePromoterLeaveRequest,
   getPromoterKey,
   getPromoterLeaveRequests,
   getPromoterProfiles,
@@ -79,6 +90,8 @@ export function PromoterRequestsView() {
 
   const [filter, setFilter] = useState<StatusFilter>("pending")
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [archiveTarget, setArchiveTarget] = useState<PromoterLeaveRequest | null>(null)
+  const [archiving, setArchiving] = useState(false)
 
   const pendingTotal = useMemo(
     () => (data?.requests ?? []).filter((request) => request.status === "pending").length,
@@ -139,6 +152,24 @@ export function PromoterRequestsView() {
       toast.error(reviewError instanceof Error ? reviewError.message : "تعذر تحديث حالة الطلب. حاول مرة أخرى.")
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const handleArchive = async () => {
+    if (!archiveTarget || archiving) return
+    setArchiving(true)
+    try {
+      await archivePromoterLeaveRequest(archiveTarget.id)
+      await mutate()
+      toast.success("تمت أرشفة الطلب", {
+        description: "لن يظهر الطلب في القائمة ولن تُحتسب زياراته في التارجت والإحصاءات.",
+      })
+      setArchiveTarget(null)
+    } catch (archiveError) {
+      console.error("[v0] Error archiving promoter request:", archiveError)
+      toast.error(archiveError instanceof Error ? archiveError.message : "تعذر أرشفة الطلب. حاول مرة أخرى.")
+    } finally {
+      setArchiving(false)
     }
   }
 
@@ -306,53 +337,68 @@ export function PromoterRequestsView() {
                           </p>
                         </div>
 
-                        {request.status === "pending" ? (
-                          <div className="flex shrink-0 items-center gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => void handleReview(request, "approved")}
-                              disabled={Boolean(busyId)}
-                              className="rounded-full bg-accent font-extrabold text-accent-foreground hover:bg-accent/90"
-                            >
-                              {isBusy ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          {request.status === "pending" ? (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => void handleReview(request, "approved")}
+                                disabled={Boolean(busyId)}
+                                className="rounded-full bg-accent font-extrabold text-accent-foreground hover:bg-accent/90"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                موافقة
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void handleReview(request, "rejected")}
+                                disabled={Boolean(busyId)}
+                                className="rounded-full border-destructive/40 font-extrabold text-destructive hover:bg-destructive/10"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                رفض
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                              {request.status === "approved" ? (
+                                <>
+                                  <CheckCircle2 className="h-4 w-4 text-accent-strong" aria-hidden="true" />
+                                  <span className="numeric">+{credit}</span> زيارة في التارجت
+                                </>
                               ) : (
-                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                <>
+                                  <XCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
+                                  <span className="numeric">0</span> زيارة في التارجت
+                                </>
                               )}
-                              موافقة
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => void handleReview(request, "rejected")}
-                              disabled={Boolean(busyId)}
-                              className="rounded-full border-destructive/40 font-extrabold text-destructive hover:bg-destructive/10"
-                            >
-                              {isBusy ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                              ) : (
-                                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                              رفض
-                            </Button>
-                          </div>
-                        ) : (
-                          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-muted-foreground">
-                            {request.status === "approved" ? (
-                              <>
-                                <CheckCircle2 className="h-4 w-4 text-accent-strong" aria-hidden="true" />
-                                <span className="numeric">+{credit}</span> زيارة في التارجت
-                              </>
-                            ) : (
-                              <>
-                                <XCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
-                                <span className="numeric">0</span> زيارة في التارجت
-                              </>
-                            )}
-                          </span>
-                        )}
+                            </span>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setArchiveTarget(request)}
+                            disabled={Boolean(busyId) || archiving}
+                            aria-label={`أرشفة طلب ${request.promoterName}`}
+                            title="أرشفة الطلب"
+                            className="rounded-full border-border font-extrabold text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                            أرشفة
+                          </Button>
+                        </div>
                       </div>
                     </li>
                   )
@@ -362,6 +408,42 @@ export function PromoterRequestsView() {
           ))}
         </div>
       )}
+
+      <AlertDialog
+        open={Boolean(archiveTarget)}
+        onOpenChange={(open) => {
+          if (!open && !archiving) setArchiveTarget(null)
+        }}
+      >
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader className="text-start sm:text-start">
+            <AlertDialogTitle className="font-extrabold">أرشفة الطلب؟</AlertDialogTitle>
+            <AlertDialogDescription className="leading-relaxed">
+              سيُخفى طلب {archiveTarget?.promoterName ?? "المندوب"} من القائمة، ولن تُحتسب أي زيارات منه في التارجت أو
+              الإحصاءات.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={archiving} className="font-bold">
+              إلغاء
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void handleArchive()}
+              disabled={archiving}
+              className="font-extrabold"
+            >
+              {archiving ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Archive className="h-4 w-4" aria-hidden="true" />
+              )}
+              {archiving ? "جاري الأرشفة..." : "أرشفة الطلب"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
