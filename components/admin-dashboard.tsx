@@ -17,6 +17,7 @@ import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfer
 import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
 import { PromoterVisitsStats } from "@/components/admin/promoter-visits-stats"
 import { PromoterWhatsAppView } from "@/components/admin/promoter-whatsapp-view"
+import { PromoterTargetsView } from "@/components/admin/promoter-targets-view"
 import { ManagementHubDialog, type ManagementHubTab } from "@/components/admin/management-hub-dialog"
 import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
 import { useTheme } from "next-themes"
@@ -34,6 +35,7 @@ type AdminTab =
   | "stats"
   | "promoters"
   | "promoter_whatsapp"
+  | "promoter_targets"
   | "broadcast"
   | "targets"
   | "advances"
@@ -50,6 +52,7 @@ const ADMIN_TABS: AdminTab[] = [
   "stats",
   "promoters",
   "promoter_whatsapp",
+  "promoter_targets",
   "reps",
   "admins",
   "centers",
@@ -83,7 +86,16 @@ export function AdminDashboard() {
     exitHint: t("nav.exitHint"),
   })
 
-  const isManagementTab = ["stats", "promoters", "promoter_whatsapp", "reps", "admins", "centers", "advances"].includes(activeTab)
+  const isManagementTab = [
+    "stats",
+    "promoters",
+    "promoter_whatsapp",
+    "promoter_targets",
+    "reps",
+    "admins",
+    "centers",
+    "advances",
+  ].includes(activeTab)
 
   const handleHubSelect = (tab: ManagementHubTab) => {
     setIsHubOpen(false)
@@ -243,6 +255,7 @@ export function AdminDashboard() {
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
         {activeTab === "promoters" && hasFullPermission && <PromoterVisitsStats />}
         {activeTab === "promoter_whatsapp" && hasFullPermission && <PromoterWhatsAppView />}
+        {activeTab === "promoter_targets" && hasFullPermission && <PromoterTargetsView />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
         {activeTab === "admins" && hasFullPermission && <ManageAdminsView />}
