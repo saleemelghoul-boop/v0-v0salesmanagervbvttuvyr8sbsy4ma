@@ -99,6 +99,8 @@ export interface PromoterLeaveRequest {
   status: PromoterRequestStatus
   requestedAt: string
   reviewedAt: string | null
+  // The promoter dismissed the decision banner for this request.
+  acknowledged: boolean
 }
 
 interface LeavePayload {
@@ -110,6 +112,8 @@ interface LeavePayload {
   k?: PromoterRequestKind
   st?: PromoterRequestStatus
   rv?: string
+  // The promoter dismissed the decision banner for this request.
+  ak?: boolean
   // Archived requests stay in storage for audit but are excluded from lists, targets and stats.
   ar?: boolean
 }
@@ -355,6 +359,7 @@ function parseLeaveRow(row: { id: string; message: string | null; created_at?: s
       status,
       requestedAt: requestedAt || new Date().toISOString(),
       reviewedAt: status === "pending" ? null : toIsoDate(payload.rv, row.created_at),
+      acknowledged: payload.ak === true,
     }
   } catch {
     return null
@@ -905,6 +910,7 @@ export async function archivePromoterLeaveRequest(id: string): Promise<void> {
     k: current.kind,
     st: current.status,
     rv: current.reviewedAt ?? undefined,
+    ak: current.acknowledged || undefined,
     ar: true,
   }
 
@@ -917,6 +923,82 @@ export async function archivePromoterLeaveRequest(id: string): Promise<void> {
   if (error) {
     console.error("[v0] Error archiving promoter request:", error)
     throw new Error("تعذر أرشفة الطلب. حاول مرة أخرى.")
+  }
+}
+
+export async function getPromoterLeaveRequestsFor(
+  identity: PromoterIdentity,
+  limit = 200,
+): Promise<PromoterLeaveRequest[]> {
+  const promoterName = cleanName(identity.name)
+  const promoterPhone = normalizePhone(identity.phone)
+  if (!isValidPhoneDigits(promoterPhone)) return []
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 200, 1), 500)
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_LEAVE_TYPE)
+    .like("message", `%${LEAVE_PREFIX}%"p":"${promoterPhone}"%`)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  if (error) {
+    console.error("[v0] Error loading promoter requests:", error)
+    throw new Error("تعذر تحميل قرارات الطلبات. حاول مرة أخرى.")
+  }
+
+  const key = getIdentityKey({ name: promoterName, phone: promoterPhone })
+  return (data || [])
+    .map((row) => parseLeaveRow(row))
+    .filter((request): request is PromoterLeaveRequest => request !== null)
+    .filter((request) => getIdentityKey({ name: request.promoterName, phone: request.promoterPhone }) === key)
+}
+
+export async function acknowledgePromoterLeaveRequest(id: string): Promise<void> {
+  if (typeof id !== "string" || !id || id.length > MAX_RECORD_ID_LENGTH) {
+    throw new Error("معرّف الطلب غير صالح.")
+  }
+
+  const { data: existing, error: readError } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("id", id)
+    .eq("type", PROMOTER_LEAVE_TYPE)
+    .maybeSingle()
+
+  if (readError) {
+    console.error("[v0] Error reading promoter request:", readError)
+    throw new Error("تعذر تأكيد قراءة القرار. حاول مرة أخرى.")
+  }
+
+  const current = existing ? parseLeaveRow(existing) : null
+  if (!current) {
+    throw new Error("لم يتم العثور على الطلب.")
+  }
+  if (current.acknowledged || current.status === "pending") return
+
+  const payload: LeavePayload = {
+    n: current.promoterName,
+    p: current.promoterPhone,
+    d: current.days,
+    r: current.reason,
+    at: current.requestedAt,
+    k: current.kind,
+    st: current.status,
+    rv: current.reviewedAt ?? undefined,
+    ak: true,
+  }
+
+  const { error } = await supabase
+    .from("notifications")
+    .update({ message: `${LEAVE_PREFIX}${JSON.stringify(payload)}` })
+    .eq("id", id)
+    .eq("type", PROMOTER_LEAVE_TYPE)
+
+  if (error) {
+    console.error("[v0] Error acknowledging promoter request:", error)
+    throw new Error("تعذر تأكيد قراءة القرار. حاول مرة أخرى.")
   }
 }
 

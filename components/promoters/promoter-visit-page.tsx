@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
+import { PromoterDecisionBanner } from "@/components/promoters/promoter-decision-banner"
 import { isValidPhoneDigits, normalizePhone } from "@/lib/phone"
 import {
   buildPromoterWhatsAppUrl,
@@ -1012,6 +1013,8 @@ export function PromoterVisitPage() {
             تبديل المندوب
           </button>
         </section>
+
+        <PromoterDecisionBanner identity={identity} />
 
         <section
           aria-label="بطاقة تسجيل الزيارة الميدانية وطلب الإجازة"
