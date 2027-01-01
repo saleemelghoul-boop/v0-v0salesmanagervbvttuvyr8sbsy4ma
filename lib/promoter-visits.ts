@@ -15,6 +15,8 @@ export const PROMOTER_SETTINGS_TYPE = "promoter_settings"
 export const PROMOTER_ACTIVITY_TYPE = "promoter_activity"
 // Hidden alert keys are stored so deleted duplicate alerts never reappear from saved visits.
 export const PROMOTER_ALERT_DISMISSAL_TYPE = "promoter_alert_dismissal"
+// Ready-to-send WhatsApp reminder cards for promoter reps, kept out of regular notification feeds.
+export const PROMOTER_WHATSAPP_TYPE = "promoter_whatsapp_schedule"
 export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_VISIT_TYPE,
   PROMOTER_VISIT_STAT_TYPE,
@@ -22,6 +24,7 @@ export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_SETTINGS_TYPE,
   PROMOTER_ACTIVITY_TYPE,
   PROMOTER_ALERT_DISMISSAL_TYPE,
+  PROMOTER_WHATSAPP_TYPE,
 ] as const
 const PAYLOAD_PREFIX = "PV1:"
 const PROFILE_PREFIX = "PP1:"
