@@ -18,6 +18,19 @@
   --brand-white: #FFFFFF;
   --brand-facebook: #1877F2;
 
+  /* Visit card action surface — neutral charcoal with a clear orange rim */
+  --brand-orange: #FF7A18;
+  --brand-orange-strong: #C2410C;
+  --brand-orange-soft: #FFF1E6;
+  --brand-orange-foreground: #1C1004;
+  --action-from: #26262B;
+  --action-to: #101014;
+  --action-foreground: #FAFAFA;
+  --action-foreground-muted: rgba(250, 250, 250, 0.66);
+  --action-chip: rgba(255, 255, 255, 0.09);
+  --action-chip-border: rgba(255, 255, 255, 0.18);
+  --action-shadow: rgba(15, 15, 20, 0.35);
+
   --background: #F4F8FB;
   --foreground: #0C1633;
   --card: #FFFFFF;
@@ -60,6 +73,19 @@
   --brand-navy-deep: #0D1330;
   --brand-cyan: #00B0F0;
   --brand-white: #FFFFFF;
+
+  /* Visit card action surface — clean white with a clear orange rim on dark */
+  --brand-orange: #FF8A3D;
+  --brand-orange-strong: #FDBA74;
+  --brand-orange-soft: #33210F;
+  --brand-orange-foreground: #1C1004;
+  --action-from: #FFFFFF;
+  --action-to: #E6E6EA;
+  --action-foreground: #141418;
+  --action-foreground-muted: rgba(20, 20, 24, 0.62);
+  --action-chip: rgba(20, 20, 24, 0.06);
+  --action-chip-border: rgba(20, 20, 24, 0.12);
+  --action-shadow: rgba(0, 0, 0, 0.5);
 
   --background: #0B1120;
   --foreground: #E9F1FA;
@@ -107,6 +133,17 @@
   --color-brand-cyan: var(--brand-cyan);
   --color-brand-white: var(--brand-white);
   --color-brand-facebook: var(--brand-facebook);
+  --color-brand-orange: var(--brand-orange);
+  --color-brand-orange-strong: var(--brand-orange-strong);
+  --color-brand-orange-soft: var(--brand-orange-soft);
+  --color-brand-orange-foreground: var(--brand-orange-foreground);
+  --color-action-from: var(--action-from);
+  --color-action-to: var(--action-to);
+  --color-action-foreground: var(--action-foreground);
+  --color-action-foreground-muted: var(--action-foreground-muted);
+  --color-action-chip: var(--action-chip);
+  --color-action-chip-border: var(--action-chip-border);
+  --color-action-shadow: var(--action-shadow);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
