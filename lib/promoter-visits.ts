@@ -83,13 +83,22 @@ interface VisitPayload {
   v?: string
 }
 
+export type PromoterRequestKind = "leave" | "assignment"
+export type PromoterRequestStatus = "pending" | "approved" | "rejected"
+
+// Approved requests credit this many visits per approved day toward the target.
+export const PROMOTER_APPROVED_DAY_VISIT_CREDIT = 5
+
 export interface PromoterLeaveRequest {
   id: string
   promoterName: string
   promoterPhone: string
+  kind: PromoterRequestKind
   days: number
   reason: string
+  status: PromoterRequestStatus
   requestedAt: string
+  reviewedAt: string | null
 }
 
 interface LeavePayload {
@@ -98,6 +107,9 @@ interface LeavePayload {
   d: number
   r: string
   at: string
+  k?: PromoterRequestKind
+  st?: PromoterRequestStatus
+  rv?: string
 }
 
 export interface PromoterProfile {
@@ -326,13 +338,20 @@ function parseLeaveRow(row: { id: string; message: string | null; created_at?: s
     if (promoterName.length < 2 || !isValidPhoneDigits(promoterPhone)) return null
     if (!Number.isInteger(days) || days < 1 || days > MAX_LEAVE_DAYS) return null
 
+    const kind: PromoterRequestKind = payload.k === "assignment" ? "assignment" : "leave"
+    const status: PromoterRequestStatus =
+      payload.st === "approved" || payload.st === "rejected" ? payload.st : "pending"
+
     return {
       id: row.id,
       promoterName,
       promoterPhone,
+      kind,
       days,
       reason: cleanNote(payload.r),
+      status,
       requestedAt: requestedAt || new Date().toISOString(),
+      reviewedAt: status === "pending" ? null : toIsoDate(payload.rv, row.created_at),
     }
   } catch {
     return null
@@ -706,12 +725,14 @@ export async function createPromoterVisit(input: {
 export async function createPromoterLeaveRequest(input: {
   promoterName: string
   promoterPhone: string
+  kind?: PromoterRequestKind
   days: number
   reason?: string
   requestedAt?: string
 }): Promise<PromoterLeaveRequest> {
   const promoterName = cleanName(input.promoterName)
   const promoterPhone = normalizePhone(input.promoterPhone)
+  const kind: PromoterRequestKind = input.kind === "assignment" ? "assignment" : "leave"
   const reason = cleanNote(input.reason)
   const requestedAt = toIsoDate(input.requestedAt) || new Date().toISOString()
   const days = Number(input.days)
@@ -724,6 +745,9 @@ export async function createPromoterLeaveRequest(input: {
   }
   if (!Number.isInteger(days) || days < 1 || days > MAX_LEAVE_DAYS) {
     throw new Error(`عدد الأيام يجب أن يكون رقماً صحيحاً بين 1 و ${MAX_LEAVE_DAYS}.`)
+  }
+  if (kind === "assignment" && reason.length < 2) {
+    throw new Error("سبب التكليف الميداني أو المؤتمر مطلوب.")
   }
 
   const profiles = await getPromoterProfiles()
@@ -738,6 +762,8 @@ export async function createPromoterLeaveRequest(input: {
     d: days,
     r: reason,
     at: requestedAt,
+    k: kind,
+    st: "pending",
   }
 
   const { data, error } = await supabase
@@ -753,15 +779,122 @@ export async function createPromoterLeaveRequest(input: {
 
   if (error || !data) {
     console.error("[v0] Error creating promoter leave request:", error)
-    throw new Error("تعذر إرسال طلب الإجازة. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.")
+    throw new Error("تعذر إرسال الطلب. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.")
   }
 
   const request = parseLeaveRow(data)
   if (!request) {
-    throw new Error("تعذر حفظ طلب الإجازة.")
+    throw new Error("تعذر حفظ الطلب.")
   }
 
   return request
+}
+
+export async function getPromoterLeaveRequests(limit = 2000): Promise<PromoterLeaveRequest[]> {
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 2000, 1), 5000)
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("type", PROMOTER_LEAVE_TYPE)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  if (error) {
+    console.error("[v0] Error loading promoter requests:", error)
+    throw new Error("تعذر تحميل طلبات مندوبي الدعاية. حاول مرة أخرى.")
+  }
+
+  return (data || [])
+    .map((row) => parseLeaveRow(row))
+    .filter((request): request is PromoterLeaveRequest => request !== null)
+    .sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime())
+}
+
+export async function reviewPromoterLeaveRequest(
+  id: string,
+  status: Exclude<PromoterRequestStatus, "pending">,
+): Promise<PromoterLeaveRequest> {
+  if (typeof id !== "string" || !id || id.length > MAX_RECORD_ID_LENGTH) {
+    throw new Error("معرّف الطلب غير صالح.")
+  }
+  if (status !== "approved" && status !== "rejected") {
+    throw new Error("حالة الاعتماد غير صالحة.")
+  }
+
+  const { data: existing, error: readError } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("id", id)
+    .eq("type", PROMOTER_LEAVE_TYPE)
+    .maybeSingle()
+
+  if (readError) {
+    console.error("[v0] Error reading promoter request:", readError)
+    throw new Error("تعذر تحديث حالة الطلب. حاول مرة أخرى.")
+  }
+
+  const current = existing ? parseLeaveRow(existing) : null
+  if (!current) {
+    throw new Error("لم يتم العثور على الطلب.")
+  }
+
+  const reviewedAt = new Date().toISOString()
+  const payload: LeavePayload = {
+    n: current.promoterName,
+    p: current.promoterPhone,
+    d: current.days,
+    r: current.reason,
+    at: current.requestedAt,
+    k: current.kind,
+    st: status,
+    rv: reviewedAt,
+  }
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .update({ message: `${LEAVE_PREFIX}${JSON.stringify(payload)}` })
+    .eq("id", id)
+    .eq("type", PROMOTER_LEAVE_TYPE)
+    .select("id, message, created_at")
+    .maybeSingle()
+
+  if (error || !data) {
+    console.error("[v0] Error reviewing promoter request:", error)
+    throw new Error("تعذر تحديث حالة الطلب. حاول مرة أخرى.")
+  }
+
+  const updated = parseLeaveRow(data)
+  if (!updated) {
+    throw new Error("تعذر حفظ حالة الطلب.")
+  }
+
+  return updated
+}
+
+export function isRequestCreditInPeriod(
+  request: PromoterLeaveRequest,
+  period: PromoterPeriod,
+  now = new Date(),
+): boolean {
+  if (request.status !== "approved" || !request.reviewedAt) return false
+  return isVisitInPeriod(request.reviewedAt, period, now)
+}
+
+/**
+ * Visit credits earned from approved requests inside the measured period.
+ * Only an approval counts (5 visits per approved day); pending or rejected requests add nothing.
+ */
+export function countApprovedRequestVisits(
+  requests: PromoterLeaveRequest[],
+  promoterKey: string,
+  period: PromoterPeriod,
+  now = new Date(),
+): number {
+  return requests.reduce((sum, request) => {
+    if (getIdentityKey({ name: request.promoterName, phone: request.promoterPhone }) !== promoterKey) return sum
+    if (!isRequestCreditInPeriod(request, period, now)) return sum
+    return sum + request.days * PROMOTER_APPROVED_DAY_VISIT_CREDIT
+  }, 0)
 }
 
 /**

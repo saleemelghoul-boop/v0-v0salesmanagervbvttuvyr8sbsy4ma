@@ -3,6 +3,7 @@
 import type { FormEvent, KeyboardEvent, ReactNode } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
+  Briefcase,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
@@ -235,13 +236,21 @@ export function PromoterVisitPage() {
   const [noteSaved, setNoteSaved] = useState(false)
 
   const [cardTab, setCardTab] = useState<"visit" | "leave">("visit")
+  const [visitKind, setVisitKind] = useState<"center" | "assignment">("center")
   const [leaveDays, setLeaveDays] = useState("")
   const [leaveReason, setLeaveReason] = useState("")
   const [leaveError, setLeaveError] = useState("")
   const [submittingLeave, setSubmittingLeave] = useState(false)
   const [lastLeave, setLastLeave] = useState<PromoterLeaveRequest | null>(null)
 
+  const [assignmentDays, setAssignmentDays] = useState("")
+  const [assignmentReason, setAssignmentReason] = useState("")
+  const [assignmentError, setAssignmentError] = useState("")
+  const [submittingAssignment, setSubmittingAssignment] = useState(false)
+  const [lastAssignment, setLastAssignment] = useState<PromoterLeaveRequest | null>(null)
+
   const leaveSubmittingRef = useRef(false)
+  const assignmentSubmittingRef = useRef(false)
   const recordingRef = useRef(false)
   const successRef = useRef<HTMLElement | null>(null)
   const activityRef = useRef<{ key: string; handle: Promise<PromoterActivityHandle | null> } | null>(null)
@@ -359,10 +368,15 @@ export function PromoterVisitPage() {
     setNoteError("")
     setNoteSaved(false)
     setCardTab("visit")
+    setVisitKind("center")
     setLeaveDays("")
     setLeaveReason("")
     setLeaveError("")
     setLastLeave(null)
+    setAssignmentDays("")
+    setAssignmentReason("")
+    setAssignmentError("")
+    setLastAssignment(null)
   }, [])
 
   const prepareRegistration = (value: string) => {
@@ -635,7 +649,7 @@ export function PromoterVisitPage() {
       setLeaveDays("")
       setLeaveReason("")
       toast.success("تم إرسال طلب الإجازة", {
-        description: `المدة: ${formatLeaveDays(request.days)}`,
+        description: `المدة: ${formatLeaveDays(request.days)} · الحالة: قيد الاعتماد`,
         duration: 4000,
       })
     } catch (error) {
@@ -643,6 +657,66 @@ export function PromoterVisitPage() {
     } finally {
       leaveSubmittingRef.current = false
       setSubmittingLeave(false)
+    }
+  }
+
+  const handleSubmitAssignment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!identity || assignmentSubmittingRef.current) return
+
+    const reason = assignmentReason.trim()
+    if (reason.length < 2) {
+      setAssignmentError("اكتب سبب التكليف الميداني أو المؤتمر قبل الإرسال.")
+      document.getElementById("promoter-assignment-reason")?.focus()
+      return
+    }
+
+    const daysDigits = normalizePhone(assignmentDays)
+    const days = Number(daysDigits)
+    if (!daysDigits || !Number.isSafeInteger(days) || days < 1 || days > 365) {
+      setAssignmentError("عدد الأيام يجب أن يكون رقماً صحيحاً بين 1 و 365.")
+      document.getElementById("promoter-assignment-days")?.focus()
+      return
+    }
+
+    assignmentSubmittingRef.current = true
+    setSubmittingAssignment(true)
+    setAssignmentError("")
+
+    try {
+      const state = await getPromoterAccessState(identity)
+      setPaused(state.paused)
+      if (!state.exists) {
+        clearStoredPromoterIdentity()
+        setIdentity(null)
+        resetSessionFields()
+        setLoginError("تم حذف حسابك من قبل الإدارة. يمكنك التسجيل من جديد.")
+        return
+      }
+      if (state.suspended) {
+        setSuspended(true)
+        return
+      }
+
+      const request = await createPromoterLeaveRequest({
+        promoterName: identity.name,
+        promoterPhone: identity.phone,
+        kind: "assignment",
+        days,
+        reason,
+      })
+      setLastAssignment(request)
+      setAssignmentDays("")
+      setAssignmentReason("")
+      toast.success("تم إرسال الطلب", {
+        description: `المدة: ${formatLeaveDays(request.days)} · الحالة: قيد الاعتماد`,
+        duration: 4000,
+      })
+    } catch (error) {
+      setAssignmentError(error instanceof Error ? error.message : "تعذر إرسال الطلب. حاول مرة أخرى.")
+    } finally {
+      assignmentSubmittingRef.current = false
+      setSubmittingAssignment(false)
     }
   }
 
@@ -989,6 +1063,42 @@ export function PromoterVisitPage() {
               aria-labelledby="promoter-tab-visit"
               className="mt-5"
             >
+              <div
+                role="radiogroup"
+                aria-label="نوع الطلب في زيارة ميدانية"
+                className="mb-5 grid grid-cols-2 gap-1 rounded-full border border-border bg-muted/70 p-1"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={visitKind === "center"}
+                  onClick={() => setVisitKind("center")}
+                  className={`rounded-full px-3 py-2 text-xs font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:text-sm ${
+                    visitKind === "center"
+                      ? "bg-card text-foreground shadow-sm ring-2 ring-brand-orange"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  زيارة مركز
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={visitKind === "assignment"}
+                  onClick={() => setVisitKind("assignment")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:text-sm ${
+                    visitKind === "assignment"
+                      ? "bg-card text-foreground shadow-sm ring-2 ring-brand-orange"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+                  تكليف ميداني / مؤتمر
+                </button>
+              </div>
+
+          {visitKind === "center" ? (
+          <>
           <div className="flex flex-col items-center text-center">
             <h2 id="record-visit-title" className="text-lg font-extrabold text-foreground">
               تسجيل زيارة ميدانية
@@ -1079,6 +1189,121 @@ export function PromoterVisitPage() {
               يمكنك كتابة الملاحظة الآن قبل التسجيل، أو إضافتها بعد تسجيل الزيارة.
             </p>
           </div>
+          </>
+          ) : (
+          <>
+          <div className="flex flex-col items-center text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-orange-soft text-brand-orange-strong ring-1 ring-brand-orange/25">
+              <Briefcase className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h2 id="assignment-request-title" className="mt-3 text-lg font-extrabold text-foreground">
+              طلب تكليف ميداني / مؤتمر
+            </h2>
+            <p id="assignment-request-help" className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">
+              اكتب سبب التكليف الميداني أو المؤتمر وعدد الأيام. يُحفظ الطلب بحالة «قيد الاعتماد» ولا يُحتسب تلقائياً قبل
+              موافقة الإدارة.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmitAssignment} noValidate className="mt-6 space-y-4">
+            <div>
+              <div className="flex items-baseline justify-between gap-3">
+                <Label htmlFor="promoter-assignment-reason" className="text-sm font-bold">
+                  سبب التكليف الميداني / المؤتمر <span className="font-normal text-muted-foreground">(مطلوب)</span>
+                </Label>
+                <span className="text-[11px] text-muted-foreground">{assignmentReason.length}/300</span>
+              </div>
+              <Textarea
+                id="promoter-assignment-reason"
+                value={assignmentReason}
+                onChange={(event) => {
+                  setAssignmentReason(event.target.value.slice(0, 300))
+                  if (assignmentError) setAssignmentError("")
+                }}
+                placeholder="مثال: تكليف ميداني لمراكز محافظة أخرى، أو حضور مؤتمر..."
+                rows={3}
+                maxLength={300}
+                disabled={submittingAssignment}
+                aria-required="true"
+                aria-invalid={assignmentError ? "true" : undefined}
+                aria-describedby={assignmentError ? "promoter-assignment-error" : "assignment-request-help"}
+                className="mt-2 min-h-24 resize-none rounded-2xl bg-input text-base leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="promoter-assignment-days" className="text-sm font-bold">
+                عدد الأيام <span className="font-normal text-muted-foreground">(مطلوب)</span>
+              </Label>
+              <Input
+                id="promoter-assignment-days"
+                value={assignmentDays}
+                onChange={(event) => {
+                  setAssignmentDays(normalizePhone(event.target.value).slice(0, 3))
+                  if (assignmentError) setAssignmentError("")
+                }}
+                onKeyDown={preventComposingEnter}
+                placeholder="مثال: 2"
+                inputMode="numeric"
+                autoComplete="off"
+                disabled={submittingAssignment}
+                aria-required="true"
+                aria-invalid={assignmentError ? "true" : undefined}
+                aria-describedby={assignmentError ? "promoter-assignment-error" : "promoter-assignment-days-hint"}
+                className="mt-2 h-12 rounded-2xl bg-input text-start text-base font-extrabold"
+              />
+              <p id="promoter-assignment-days-hint" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                من 1 إلى 365 يوماً. عند الموافقة يُحتسب 5 زيارات لكل يوم معتمد في التارجت.
+              </p>
+            </div>
+
+            {assignmentError && (
+              <p
+                id="promoter-assignment-error"
+                role="alert"
+                className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm font-semibold leading-relaxed text-destructive"
+              >
+                {assignmentError}
+              </p>
+            )}
+
+            <Button
+              type="submit"
+              size="lg"
+              disabled={submittingAssignment}
+              className="h-12 w-full rounded-2xl bg-brand-orange text-base font-extrabold text-brand-orange-foreground shadow-lg shadow-brand-orange/25 hover:bg-brand-orange/90"
+            >
+              {submittingAssignment ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  جاري الإرسال...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  إرسال الطلب
+                </>
+              )}
+            </Button>
+          </form>
+
+          {lastAssignment && (
+            <div
+              role="status"
+              className="mt-5 flex items-start gap-3 rounded-2xl border border-brand-orange/30 bg-brand-orange-soft px-4 py-3"
+            >
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-brand-orange-strong" aria-hidden="true" />
+              <div className="min-w-0 text-sm leading-relaxed">
+                <p className="font-extrabold text-foreground">تم إرسال الطلب</p>
+                <p className="mt-0.5 text-muted-foreground">
+                  الحالة: قيد الاعتماد · المدة: {formatLeaveDays(lastAssignment.days)} ·{" "}
+                  {formatVisitDateTime(lastAssignment.requestedAt)}
+                </p>
+              </div>
+            </div>
+          )}
+          </>
+          )}
             </div>
           ) : (
             <div
@@ -1095,7 +1320,8 @@ export function PromoterVisitPage() {
                   طلب إجازة
                 </h2>
                 <p id="leave-request-help" className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                  حدّد عدد الأيام المطلوبة، ويمكنك إضافة سبب مختصر ليصل الطلب إلى الإدارة.
+                  حدّد عدد الأيام (إلزامي) ويمكنك إضافة سبب مختصر. يُحفظ الطلب بحالة «قيد الاعتماد» ولا يُحتسب تلقائياً
+                  قبل موافقة الإدارة.
                 </p>
               </div>
 
@@ -1184,7 +1410,8 @@ export function PromoterVisitPage() {
                   <div className="min-w-0 text-sm leading-relaxed">
                     <p className="font-extrabold text-foreground">تم إرسال طلب الإجازة</p>
                     <p className="mt-0.5 text-muted-foreground">
-                      المدة: {formatLeaveDays(lastLeave.days)} · {formatVisitDateTime(lastLeave.requestedAt)}
+                      الحالة: قيد الاعتماد · المدة: {formatLeaveDays(lastLeave.days)} ·{" "}
+                      {formatVisitDateTime(lastLeave.requestedAt)}
                     </p>
                   </div>
                 </div>

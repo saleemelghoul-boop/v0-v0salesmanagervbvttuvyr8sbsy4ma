@@ -12,6 +12,7 @@ type AdminTab =
   | "promoters"
   | "promoter_whatsapp"
   | "promoter_targets"
+  | "promoter_requests"
   | "reps"
   | "products"
   | "admins"
@@ -47,6 +48,7 @@ export function BottomNav({
     "promoters",
     "promoter_whatsapp",
     "promoter_targets",
+    "promoter_requests",
     "reps",
     "admins",
     "centers",

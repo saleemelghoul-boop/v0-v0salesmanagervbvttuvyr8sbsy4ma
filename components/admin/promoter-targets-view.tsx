@@ -46,11 +46,15 @@ import {
   type PromoterTargetSettings,
 } from "@/lib/promoter-targets"
 import {
+  countApprovedRequestVisits,
   ensurePromoterVisitStats,
   getPromoterKey,
+  getPromoterLeaveRequests,
   getPromoterProfiles,
   getPromoterVisits,
   isVisitInPeriod,
+  PROMOTER_APPROVED_DAY_VISIT_CREDIT,
+  type PromoterLeaveRequest,
   type PromoterProfile,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
@@ -88,13 +92,14 @@ export function PromoterTargetsView() {
   const { data, error, isLoading, mutate } = useSWR(
     "promoter-targets-data",
     async () => {
-      const [visits, profiles, savedSettings] = await Promise.all([
+      const [visits, profiles, savedSettings, requests] = await Promise.all([
         getPromoterVisits(),
         getPromoterProfiles(),
         getPromoterTargetSettings(),
+        getPromoterLeaveRequests(),
       ])
       const stats = await ensurePromoterVisitStats(visits)
-      return { stats, profiles, settings: savedSettings }
+      return { stats, profiles, settings: savedSettings, requests }
     },
     {
       keepPreviousData: true,
@@ -243,11 +248,15 @@ export function PromoterTargetsView() {
 
   const periodResults = useMemo(() => {
     const result = {} as Record<PromoterTargetPeriod, PeriodResult>
+    const requests: PromoterLeaveRequest[] = data?.requests ?? []
 
     for (const { value: period } of PROMOTER_TARGET_PERIODS) {
       const target = targetValues[period]
       const rows: PromoterTargetRow[] = promoters.map((promoter) => {
-        const achieved = promoter.visits.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now)).length
+        const visits = promoter.visits.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now)).length
+        // Approved requests only: 5 visits per approved day, pending or rejected add nothing.
+        const credit = countApprovedRequestVisits(requests, promoter.key, period, now)
+        const achieved = visits + credit
         return {
           key: promoter.key,
           name: promoter.name,
@@ -255,6 +264,7 @@ export function PromoterTargetsView() {
           achieved,
           target,
           reached: achieved >= target,
+          credit,
         }
       })
       const reached = rows
@@ -271,7 +281,7 @@ export function PromoterTargetsView() {
     }
 
     return result
-  }, [promoters, targetValues, now])
+  }, [promoters, targetValues, now, data])
 
   const result = periodResults[activePeriod]
   const activeTabMeta = getPromoterTargetPeriodMeta(activePeriod)
@@ -759,6 +769,12 @@ function PromoterTargetItem({
           ) : (
             <p className="mt-0.5 text-xs text-muted-foreground">بدون رقم هاتف</p>
           )}
+          {row.credit ? (
+            <p className="mt-0.5 inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-extrabold text-accent-strong ring-1 ring-inset ring-accent/25">
+              منها <span className="numeric mx-1">{row.credit}</span> زيارة من طلبات معتمدة (
+              {PROMOTER_APPROVED_DAY_VISIT_CREDIT} لكل يوم)
+            </p>
+          ) : null}
 
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
             <div
