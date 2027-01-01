@@ -17,6 +17,8 @@ export const PROMOTER_ACTIVITY_TYPE = "promoter_activity"
 export const PROMOTER_ALERT_DISMISSAL_TYPE = "promoter_alert_dismissal"
 // Ready-to-send WhatsApp reminder cards for promoter reps, kept out of regular notification feeds.
 export const PROMOTER_WHATSAPP_TYPE = "promoter_whatsapp_schedule"
+// Daily/weekly/monthly visit target settings for promoter reps only.
+export const PROMOTER_TARGETS_TYPE = "promoter_target_settings"
 export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_VISIT_TYPE,
   PROMOTER_VISIT_STAT_TYPE,
@@ -25,6 +27,7 @@ export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_ACTIVITY_TYPE,
   PROMOTER_ALERT_DISMISSAL_TYPE,
   PROMOTER_WHATSAPP_TYPE,
+  PROMOTER_TARGETS_TYPE,
 ] as const
 const PAYLOAD_PREFIX = "PV1:"
 const PROFILE_PREFIX = "PP1:"
