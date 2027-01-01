@@ -175,6 +175,8 @@ export interface PromoterTargetRow {
   achieved: number
   target: number
   reached: boolean
+  // Portion of achieved that comes from approved leave / field assignment requests.
+  credit?: number
 }
 
 export function getVisitUnit(count: number): string {

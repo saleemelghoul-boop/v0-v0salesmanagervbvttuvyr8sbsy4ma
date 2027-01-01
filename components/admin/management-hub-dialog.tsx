@@ -6,6 +6,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Goal,
   LayoutGrid,
   Megaphone,
@@ -37,6 +38,7 @@ export type ManagementHubTab =
   | "promoters"
   | "promoter_whatsapp"
   | "promoter_targets"
+  | "promoter_requests"
   | "reps"
   | "admins"
   | "centers"
@@ -71,6 +73,12 @@ const HUB_ITEMS: HubItem[] = [
     labelKey: "admin.promoterTargets",
     descriptionKey: "hub.promoterTargetsDescription",
     icon: Goal,
+  },
+  {
+    tab: "promoter_requests",
+    labelKey: "admin.promoterRequests",
+    descriptionKey: "hub.promoterRequestsDescription",
+    icon: ClipboardCheck,
   },
   { tab: "reps", labelKey: "admin.reps", descriptionKey: "hub.repsDescription", icon: Users },
   { tab: "admins", labelKey: "admin.admins", descriptionKey: "hub.adminsDescription", icon: ShieldCheck },

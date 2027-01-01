@@ -18,6 +18,7 @@ import { ManageDentalCentersView } from "@/components/admin/manage-dental-center
 import { PromoterVisitsStats } from "@/components/admin/promoter-visits-stats"
 import { PromoterWhatsAppView } from "@/components/admin/promoter-whatsapp-view"
 import { PromoterTargetsView } from "@/components/admin/promoter-targets-view"
+import { PromoterRequestsView } from "@/components/admin/promoter-requests-view"
 import { ManagementHubDialog, type ManagementHubTab } from "@/components/admin/management-hub-dialog"
 import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
 import { useTheme } from "next-themes"
@@ -36,6 +37,7 @@ type AdminTab =
   | "promoters"
   | "promoter_whatsapp"
   | "promoter_targets"
+  | "promoter_requests"
   | "broadcast"
   | "targets"
   | "advances"
@@ -53,6 +55,7 @@ const ADMIN_TABS: AdminTab[] = [
   "promoters",
   "promoter_whatsapp",
   "promoter_targets",
+  "promoter_requests",
   "reps",
   "admins",
   "centers",
@@ -91,6 +94,7 @@ export function AdminDashboard() {
     "promoters",
     "promoter_whatsapp",
     "promoter_targets",
+    "promoter_requests",
     "reps",
     "admins",
     "centers",
@@ -256,6 +260,7 @@ export function AdminDashboard() {
         {activeTab === "promoters" && hasFullPermission && <PromoterVisitsStats />}
         {activeTab === "promoter_whatsapp" && hasFullPermission && <PromoterWhatsAppView />}
         {activeTab === "promoter_targets" && hasFullPermission && <PromoterTargetsView />}
+        {activeTab === "promoter_requests" && hasFullPermission && <PromoterRequestsView />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
         {activeTab === "admins" && hasFullPermission && <ManageAdminsView />}
