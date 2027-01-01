@@ -248,7 +248,7 @@ export function LoginScreen() {
             asChild
             size="lg"
             variant="outline"
-            className="h-12 w-full border-brand-orange/40 bg-brand-orange-soft text-brand-orange-strong shadow-none hover:bg-brand-orange/15 hover:text-brand-orange-strong"
+            className="h-12 w-full cursor-pointer border-brand-orange/40 bg-brand-orange-soft text-brand-orange-strong shadow-none transition-all duration-150 hover:-translate-y-0.5 hover:bg-brand-orange/15 hover:text-brand-orange-strong hover:shadow-md active:translate-y-0 active:scale-[0.98] active:shadow-inner focus-visible:ring-brand-orange/60"
           >
             <a href="/centers" aria-label="دخول زائر إلى بوابة Foramen العامة">
               <Store data-icon="inline-start" aria-hidden="true" />
