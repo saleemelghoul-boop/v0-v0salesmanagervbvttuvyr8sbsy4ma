@@ -83,7 +83,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
 
     try {
       const [notifications, broadcastMessages, transfers] = await Promise.all([
-        db.getNotifications(),
+        db.getNotifications({ userId }),
         db.getBroadcastMessages(),
         db.getPendingBankTransfers(),
       ])

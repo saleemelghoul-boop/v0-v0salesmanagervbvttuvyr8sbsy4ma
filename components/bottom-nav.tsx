@@ -57,6 +57,7 @@ export function BottomNav({
 
   const adminTabs = [
     { id: "orders", label: t("admin.orders"), icon: Bell },
+    { id: "notifications", label: language === "ar" ? "الإشعارات" : "Notifications", icon: Bell, badge: unreadNotifications },
     ...(hasFullPermission
       ? [
           { id: "products", label: t("admin.draft"), icon: BookOpen },

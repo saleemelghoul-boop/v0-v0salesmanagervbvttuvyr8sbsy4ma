@@ -1,4 +1,5 @@
 import { supabase } from "./supabase-client"
+import { toast } from "sonner"
 import {
   CENTER_PROFILE_EMAIL_PREFIX,
   DENTAL_CENTER_ROLE,
@@ -1405,7 +1406,7 @@ class Database {
       .order("created_at", { ascending: false })
 
     if (options?.userId) {
-      query = query.or(`user_id.eq.${options.userId},user_id.is.null`)
+      query = query.eq("user_id", options.userId)
     }
 
     if (options?.unreadOnly) {
@@ -1418,12 +1419,20 @@ class Database {
       query = query.limit(50) // Default limit
     }
 
-    const { data } = await query
+    const { data, error } = await query
+    if (error) {
+      console.error("[v0] Error fetching notifications:", error)
+      throw error
+    }
     return data || []
   }
 
   async addNotification(notification: Notification): Promise<void> {
-    await supabase.from("notifications").insert(notification)
+    const { error } = await supabase.from("notifications").insert(notification)
+    if (error) {
+      console.error("[v0] Error adding notification:", error)
+      toast.error("تعذر إضافة الإشعار")
+    }
   }
 
   async markNotificationAsRead(notificationId: string): Promise<void> {

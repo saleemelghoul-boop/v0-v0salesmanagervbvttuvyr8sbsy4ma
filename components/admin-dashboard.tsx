@@ -15,6 +15,8 @@ import { ManageTargetDeductionsView } from "@/components/admin/manage-target-ded
 import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
 import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
 import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
+import { AdminNotificationsCenterView } from "@/components/admin/notifications-center-view"
+import { useNotifications } from "@/hooks/use-notifications"
 import { PromoterVisitsStats } from "@/components/admin/promoter-visits-stats"
 import { PromoterWhatsAppView } from "@/components/admin/promoter-whatsapp-view"
 import { PromoterTargetsView } from "@/components/admin/promoter-targets-view"
@@ -44,9 +46,11 @@ type AdminTab =
   | "bank_transfers"
   | "centers"
   | "management"
+  | "notifications"
 
 const ADMIN_TABS: AdminTab[] = [
   "orders",
+  "notifications",
   "products",
   "broadcast",
   "targets",
@@ -76,9 +80,10 @@ export function AdminDashboard() {
   const [isHubOpen, setIsHubOpen] = useState(false)
   const { theme, setTheme } = useTheme()
   const { t, language } = useLanguage()
+  const { unreadCount } = useNotifications(user?.id ?? "")
 
   const hasFullPermission = user?.role === "admin" && (user?.admin_permission === "full" || !user?.admin_permission)
-  const allowedTabs = hasFullPermission ? ADMIN_TABS : (["orders"] as AdminTab[])
+  const allowedTabs = hasFullPermission ? ADMIN_TABS : (["orders", "notifications"] as AdminTab[])
   const { navigateToTab } = useTabHistory<AdminTab>({
     variant: "admin",
     scope: user?.id ?? null,
@@ -174,6 +179,25 @@ export function AdminDashboard() {
             <Bell className="h-5 w-5" strokeWidth={1.5} />
             <span className="hidden sm:inline">{t("admin.orders")}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => navigateToTab("notifications")}
+            aria-current={activeTab === "notifications" ? "page" : undefined}
+            aria-label={language === "ar" ? "مركز الإشعارات" : "Notifications center"}
+            className={`relative flex flex-1 items-center justify-center gap-2 border-b-2 px-6 py-4 text-sm font-semibold transition-all ${
+              activeTab === "notifications"
+                ? "border-accent bg-accent/10 text-accent-strong"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/30"
+            }`}
+          >
+            <Bell className="h-5 w-5" strokeWidth={1.5} />
+            <span className="hidden sm:inline">{language === "ar" ? "الإشعارات" : "Notifications"}</span>
+            {unreadCount > 0 && (
+              <span className="absolute top-2 end-2 flex min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-5 text-destructive-foreground">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
           {hasFullPermission && (
             <>
               <button
@@ -252,6 +276,7 @@ export function AdminDashboard() {
       <main className="px-4 py-6 md:px-6 md:py-8 max-w-7xl mx-auto">
         <NotificationActivationBanner />
         {activeTab === "orders" && <OrdersManagementView />}
+        {activeTab === "notifications" && <AdminNotificationsCenterView />}
         {activeTab === "broadcast" && hasFullPermission && <BroadcastMessage />}
         {activeTab === "targets" && hasFullPermission && <ManageTargetDeductionsView />}
         {activeTab === "advances" && hasFullPermission && <ManageAdvancesView />}
@@ -275,6 +300,7 @@ export function AdminDashboard() {
         onOpenManagement={() => setIsHubOpen(true)}
         variant="admin"
         hasFullPermission={hasFullPermission}
+        unreadNotifications={unreadCount}
       />
 
       {hasFullPermission && (

@@ -5,13 +5,7 @@ import useSWR from "swr"
 import { db } from "@/lib/database"
 
 // Separate fetcher for notifications only - broadcast messages use global cache
-const fetchNotifications = async () => {
-  try {
-    return await db.getNotifications()
-  } catch (error) {
-    return []
-  }
-}
+const fetchNotifications = (userId: string) => db.getNotifications({ userId })
 
 export function useNotifications(userId: string) {
   const [unreadMessages, setUnreadMessages] = useState(0)
@@ -23,9 +17,9 @@ export function useNotifications(userId: string) {
   }, [userId])
 
   // Use SWR for notifications with longer cache time
-  const { data: notifications = [], mutate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     userId ? `notifications-${userId}` : null,
-    fetchNotifications,
+    () => fetchNotifications(userId),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
@@ -36,14 +30,13 @@ export function useNotifications(userId: string) {
   )
 
   // Calculate unread count from cached data
-  const unreadCount = notifications.filter(
-    (n) => n.user_id === userId && !n.is_read
-  ).length
+  const notifications = (data ?? []).filter(
+    (notification) => notification.user_id === userId && notification.type !== "broadcast",
+  )
+  const unreadCount = notifications.filter((notification) => !notification.is_read).length
 
   // Refresh function
-  const refreshNotifications = useCallback(() => {
-    mutate()
-  }, [mutate])
+  const refreshNotifications = useCallback(() => mutate(), [mutate])
 
   useEffect(() => {
     const handleUpdated = () => {
@@ -65,5 +58,5 @@ export function useNotifications(userId: string) {
     }
   }, [unreadCount, unreadMessages])
 
-  return { unreadCount, unreadMessages, refreshNotifications }
+  return { notifications, unreadCount, unreadMessages, error, isLoading, isValidating, refreshNotifications }
 }
