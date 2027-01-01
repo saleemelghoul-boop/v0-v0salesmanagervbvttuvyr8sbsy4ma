@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import type { LucideIcon } from "lucide-react"
 import {
   BarChart3,
@@ -56,6 +57,19 @@ interface HubItem {
   labelKey: string
   descriptionKey: string
   icon: LucideIcon
+}
+
+const HUB_HISTORY_MARKER = "__managementHubReturn"
+
+function hasHubHistoryMarker(state: unknown): state is Record<string, unknown> {
+  return state !== null && typeof state === "object" && (state as Record<string, unknown>)[HUB_HISTORY_MARKER] === true
+}
+
+function clearHubHistoryMarker(state: unknown) {
+  if (state === null || typeof state !== "object") return state
+  const nextState = { ...(state as Record<string, unknown>) }
+  delete nextState[HUB_HISTORY_MARKER]
+  return nextState
 }
 
 interface HubGroup {
@@ -134,9 +148,58 @@ const HUB_GROUPS: HubGroup[] = [
 export function ManagementHubDialog({ open, onOpenChange, activeTab, onSelect }: ManagementHubDialogProps) {
   const { t, language } = useLanguage()
   const ForwardChevron = language === "ar" ? ChevronLeft : ChevronRight
+  const openRef = useRef(open)
+  const onOpenChangeRef = useRef(onOpenChange)
+  const returningToHubRef = useRef(false)
+
+  openRef.current = open
+  onOpenChangeRef.current = onOpenChange
+
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (hasHubHistoryMarker(event.state)) {
+        returningToHubRef.current = true
+        if (!openRef.current) onOpenChangeRef.current(true)
+        return
+      }
+
+      if (returningToHubRef.current) {
+        returningToHubRef.current = false
+        if (openRef.current) onOpenChangeRef.current(false)
+      }
+    }
+
+    window.addEventListener("popstate", handlePopState)
+    return () => window.removeEventListener("popstate", handlePopState)
+  }, [])
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      const currentState = window.history.state
+      if (hasHubHistoryMarker(currentState)) {
+        window.history.replaceState(clearHubHistoryMarker(currentState), "", window.location.href)
+      }
+      returningToHubRef.current = false
+    }
+    onOpenChangeRef.current(nextOpen)
+  }
+
+  const handleSelect = (tab: ManagementHubTab) => {
+    const stateWithoutMarker = clearHubHistoryMarker(window.history.state)
+    const returnState =
+      stateWithoutMarker !== null && typeof stateWithoutMarker === "object"
+        ? { ...(stateWithoutMarker as Record<string, unknown>), [HUB_HISTORY_MARKER]: true }
+        : { [HUB_HISTORY_MARKER]: true }
+
+    window.history.pushState(returnState, "", window.location.href)
+    if (activeTab === tab) {
+      window.history.pushState(stateWithoutMarker, "", window.location.href)
+    }
+    onSelect(tab)
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
         className="top-0 left-0 z-[60] flex h-[100dvh] max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-none"
@@ -185,7 +248,7 @@ export function ManagementHubDialog({ open, onOpenChange, activeTab, onSelect }:
                       <button
                         key={item.tab}
                         type="button"
-                        onClick={() => onSelect(item.tab)}
+                        onClick={() => handleSelect(item.tab)}
                         aria-current={isCurrent ? "true" : undefined}
                         className={cn(
                           "group flex min-w-0 items-center gap-3 rounded-2xl border-2 border-border bg-card p-3 text-start shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-4 sm:p-4",
