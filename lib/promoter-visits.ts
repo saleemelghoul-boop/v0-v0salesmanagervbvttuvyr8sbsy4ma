@@ -19,6 +19,8 @@ export const PROMOTER_ALERT_DISMISSAL_TYPE = "promoter_alert_dismissal"
 export const PROMOTER_WHATSAPP_TYPE = "promoter_whatsapp_schedule"
 // Daily/weekly/monthly visit target settings for promoter reps only.
 export const PROMOTER_TARGETS_TYPE = "promoter_target_settings"
+// Leave requests submitted by promoter reps from the visit card.
+export const PROMOTER_LEAVE_TYPE = "promoter_leave_request"
 export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_VISIT_TYPE,
   PROMOTER_VISIT_STAT_TYPE,
@@ -28,12 +30,15 @@ export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_ALERT_DISMISSAL_TYPE,
   PROMOTER_WHATSAPP_TYPE,
   PROMOTER_TARGETS_TYPE,
+  PROMOTER_LEAVE_TYPE,
 ] as const
 const PAYLOAD_PREFIX = "PV1:"
 const PROFILE_PREFIX = "PP1:"
 const SETTINGS_PREFIX = "PS1:"
 const ACTIVITY_PREFIX = "PA1:"
 const DISMISSAL_PREFIX = "PD1:"
+const LEAVE_PREFIX = "PL1:"
+const MAX_LEAVE_DAYS = 365
 const MAX_RECORD_ID_LENGTH = 160
 const MAX_ALERT_KEY_LENGTH = 220
 const ALERT_KEY_PATTERN = /^[^\s:]{1,160}:(out_of_range|quick_pass|duplicate)$/
@@ -76,6 +81,23 @@ interface VisitPayload {
   d?: boolean
   // Set on statistics rows to point back at the original visit id.
   v?: string
+}
+
+export interface PromoterLeaveRequest {
+  id: string
+  promoterName: string
+  promoterPhone: string
+  days: number
+  reason: string
+  requestedAt: string
+}
+
+interface LeavePayload {
+  n: string
+  p: string
+  d: number
+  r: string
+  at: string
 }
 
 export interface PromoterProfile {
@@ -285,6 +307,32 @@ function parseVisitRow(row: { id: string; message: string | null; created_at?: s
       centerName: cleanCenterName(payload.c),
       reportHidden: payload.d === true,
       visitedAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+function parseLeaveRow(row: { id: string; message: string | null; created_at?: string | null }): PromoterLeaveRequest | null {
+  if (!row.message?.startsWith(LEAVE_PREFIX)) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(LEAVE_PREFIX.length)) as Partial<LeavePayload>
+    const promoterName = cleanName(payload.n)
+    const promoterPhone = typeof payload.p === "string" ? normalizePhone(payload.p) : ""
+    const days = Number(payload.d)
+    const requestedAt = toIsoDate(payload.at, row.created_at)
+
+    if (promoterName.length < 2 || !isValidPhoneDigits(promoterPhone)) return null
+    if (!Number.isInteger(days) || days < 1 || days > MAX_LEAVE_DAYS) return null
+
+    return {
+      id: row.id,
+      promoterName,
+      promoterPhone,
+      days,
+      reason: cleanNote(payload.r),
+      requestedAt: requestedAt || new Date().toISOString(),
     }
   } catch {
     return null
@@ -653,6 +701,67 @@ export async function createPromoterVisit(input: {
   }
 
   return visit
+}
+
+export async function createPromoterLeaveRequest(input: {
+  promoterName: string
+  promoterPhone: string
+  days: number
+  reason?: string
+  requestedAt?: string
+}): Promise<PromoterLeaveRequest> {
+  const promoterName = cleanName(input.promoterName)
+  const promoterPhone = normalizePhone(input.promoterPhone)
+  const reason = cleanNote(input.reason)
+  const requestedAt = toIsoDate(input.requestedAt) || new Date().toISOString()
+  const days = Number(input.days)
+
+  if (promoterName.length < 2) {
+    throw new Error("اسم المندوب غير صالح.")
+  }
+  if (!isValidPhoneDigits(promoterPhone)) {
+    throw new Error("رقم الهاتف غير صالح.")
+  }
+  if (!Number.isInteger(days) || days < 1 || days > MAX_LEAVE_DAYS) {
+    throw new Error(`عدد الأيام يجب أن يكون رقماً صحيحاً بين 1 و ${MAX_LEAVE_DAYS}.`)
+  }
+
+  const profiles = await getPromoterProfiles()
+  const profile = profiles.find((item) => item.key === getIdentityKey({ name: promoterName, phone: promoterPhone }))
+  if (profile?.suspended) {
+    throw new Error("تم إيقاف حسابك مؤقتاً من قبل الإدارة. تواصل مع إدارة المبيعات.")
+  }
+
+  const payload: LeavePayload = {
+    n: promoterName,
+    p: promoterPhone,
+    d: days,
+    r: reason,
+    at: requestedAt,
+  }
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .insert({
+      type: PROMOTER_LEAVE_TYPE,
+      message: `${LEAVE_PREFIX}${JSON.stringify(payload)}`,
+      is_read: true,
+      user_id: null,
+    })
+    .select("id, message, created_at")
+    .single()
+
+  if (error || !data) {
+    console.error("[v0] Error creating promoter leave request:", error)
+    throw new Error("تعذر إرسال طلب الإجازة. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.")
+  }
+
+  const request = parseLeaveRow(data)
+  if (!request) {
+    throw new Error("تعذر حفظ طلب الإجازة.")
+  }
+
+  return request
 }
 
 /**

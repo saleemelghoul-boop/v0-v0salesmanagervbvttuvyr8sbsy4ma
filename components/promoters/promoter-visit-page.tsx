@@ -3,6 +3,7 @@
 import type { FormEvent, KeyboardEvent, ReactNode } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
+  CalendarDays,
   CheckCircle2,
   ChevronLeft,
   CirclePause,
@@ -13,6 +14,8 @@ import {
   MapPin,
   Megaphone,
   MessageCircle,
+  Navigation,
+  Send,
   ShieldAlert,
   ShieldCheck,
   UserRound,
@@ -27,6 +30,7 @@ import { isValidPhoneDigits, normalizePhone } from "@/lib/phone"
 import {
   buildPromoterWhatsAppUrl,
   clearStoredPromoterIdentity,
+  createPromoterLeaveRequest,
   createPromoterVisit,
   findPromoter,
   formatVisitDateTime,
@@ -45,6 +49,7 @@ import {
   type PromoterActivityHandle,
   type PromoterActivityPosition,
   type PromoterIdentity,
+  type PromoterLeaveRequest,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
 
@@ -114,6 +119,13 @@ function getOpenPositionSilently(): Promise<PromoterActivityPosition | null> {
       finish(null)
     }
   })
+}
+
+function formatLeaveDays(days: number): string {
+  if (days === 1) return "يوم واحد"
+  if (days === 2) return "يومان"
+  if (days <= 10) return `${days} أيام`
+  return `${days} يوماً`
 }
 
 function isGeolocationError(error: unknown): error is GeolocationPositionError {
@@ -222,6 +234,14 @@ export function PromoterVisitPage() {
   const [noteError, setNoteError] = useState("")
   const [noteSaved, setNoteSaved] = useState(false)
 
+  const [cardTab, setCardTab] = useState<"visit" | "leave">("visit")
+  const [leaveDays, setLeaveDays] = useState("")
+  const [leaveReason, setLeaveReason] = useState("")
+  const [leaveError, setLeaveError] = useState("")
+  const [submittingLeave, setSubmittingLeave] = useState(false)
+  const [lastLeave, setLastLeave] = useState<PromoterLeaveRequest | null>(null)
+
+  const leaveSubmittingRef = useRef(false)
   const recordingRef = useRef(false)
   const successRef = useRef<HTMLElement | null>(null)
   const activityRef = useRef<{ key: string; handle: Promise<PromoterActivityHandle | null> } | null>(null)
@@ -338,6 +358,11 @@ export function PromoterVisitPage() {
     setPostNote("")
     setNoteError("")
     setNoteSaved(false)
+    setCardTab("visit")
+    setLeaveDays("")
+    setLeaveReason("")
+    setLeaveError("")
+    setLastLeave(null)
   }, [])
 
   const prepareRegistration = (value: string) => {
@@ -561,6 +586,63 @@ export function PromoterVisitPage() {
       setNoteError(error instanceof Error ? error.message : "تعذر حفظ الملاحظة. حاول مرة أخرى.")
     } finally {
       setSavingNote(false)
+    }
+  }
+
+  const handleSubmitLeave = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!identity || leaveSubmittingRef.current) return
+
+    const daysDigits = normalizePhone(leaveDays)
+    if (!daysDigits) {
+      setLeaveError("أدخل عدد أيام الإجازة قبل الإرسال.")
+      document.getElementById("promoter-leave-days")?.focus()
+      return
+    }
+    const days = Number(daysDigits)
+    if (!Number.isSafeInteger(days) || days < 1 || days > 365) {
+      setLeaveError("عدد الأيام يجب أن يكون رقماً صحيحاً بين 1 و 365.")
+      document.getElementById("promoter-leave-days")?.focus()
+      return
+    }
+
+    leaveSubmittingRef.current = true
+    setSubmittingLeave(true)
+    setLeaveError("")
+
+    try {
+      const state = await getPromoterAccessState(identity)
+      setPaused(state.paused)
+      if (!state.exists) {
+        clearStoredPromoterIdentity()
+        setIdentity(null)
+        resetSessionFields()
+        setLoginError("تم حذف حسابك من قبل الإدارة. يمكنك التسجيل من جديد.")
+        return
+      }
+      if (state.suspended) {
+        setSuspended(true)
+        return
+      }
+
+      const request = await createPromoterLeaveRequest({
+        promoterName: identity.name,
+        promoterPhone: identity.phone,
+        days,
+        reason: leaveReason,
+      })
+      setLastLeave(request)
+      setLeaveDays("")
+      setLeaveReason("")
+      toast.success("تم إرسال طلب الإجازة", {
+        description: `المدة: ${formatLeaveDays(request.days)}`,
+        duration: 4000,
+      })
+    } catch (error) {
+      setLeaveError(error instanceof Error ? error.message : "تعذر إرسال طلب الإجازة. حاول مرة أخرى.")
+    } finally {
+      leaveSubmittingRef.current = false
+      setSubmittingLeave(false)
     }
   }
 
@@ -858,9 +940,55 @@ export function PromoterVisitPage() {
         </section>
 
         <section
-          aria-labelledby="record-visit-title"
+          aria-label="بطاقة تسجيل الزيارة الميدانية وطلب الإجازة"
           className="rounded-[2rem] border border-border bg-card p-5 shadow-xl shadow-primary/5 sm:p-7"
         >
+          <div
+            role="tablist"
+            aria-label="نوع الطلب"
+            className="grid grid-cols-2 gap-1 rounded-full border border-border bg-muted/70 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="promoter-tab-visit"
+              aria-selected={cardTab === "visit"}
+              aria-controls="promoter-panel-visit"
+              onClick={() => setCardTab("visit")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+                cardTab === "visit"
+                  ? "bg-card text-foreground shadow-sm ring-2 ring-brand-orange"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              زيارة ميدانية
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="promoter-tab-leave"
+              aria-selected={cardTab === "leave"}
+              aria-controls="promoter-panel-leave"
+              onClick={() => setCardTab("leave")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+                cardTab === "leave"
+                  ? "bg-card text-foreground shadow-sm ring-2 ring-brand-orange"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              طلب إجازة
+            </button>
+          </div>
+
+          {cardTab === "visit" ? (
+            <div
+              id="promoter-panel-visit"
+              role="tabpanel"
+              aria-labelledby="promoter-tab-visit"
+              className="mt-5"
+            >
           <div className="flex flex-col items-center text-center">
             <h2 id="record-visit-title" className="text-lg font-extrabold text-foreground">
               تسجيل زيارة ميدانية
@@ -901,22 +1029,22 @@ export function PromoterVisitPage() {
               onClick={handleRecordVisit}
               disabled={recording || paused}
               aria-describedby="record-visit-help"
-              className="mt-5 flex aspect-square w-56 touch-manipulation select-none flex-col items-center justify-center gap-3 rounded-full bg-primary text-primary-foreground shadow-2xl shadow-primary/30 ring-8 ring-accent/15 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75 disabled:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:w-64"
+              className="mt-5 flex aspect-square w-56 touch-manipulation select-none flex-col items-center justify-center gap-3 rounded-full border-4 border-brand-orange bg-gradient-to-b from-action-from to-action-to text-action-foreground shadow-2xl shadow-action-shadow transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-orange sm:w-64"
             >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-brand-cyan ring-1 ring-white/15">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-action-chip text-brand-orange ring-1 ring-action-chip-border">
                 {recording ? (
-                  <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
                 ) : paused ? (
                   <CirclePause className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  <MapPin className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
+                  <Navigation className="h-8 w-8" fill="currentColor" strokeWidth={1.5} aria-hidden="true" />
                 )}
               </span>
               <span className="max-w-[10.5rem] text-xl font-extrabold leading-snug text-balance">
                 {recording ? "جارٍ التقاط الموقع..." : paused ? "التسجيل متوقف مؤقتاً" : "تسجيل زيارة الآن"}
               </span>
               {!recording && !paused && (
-                <span className="text-[11px] font-semibold text-primary-foreground/65">الموقع + الوقت تلقائياً</span>
+                <span className="text-[11px] font-semibold text-action-foreground-muted">الموقع + الوقت تلقائياً</span>
               )}
             </button>
           </div>
@@ -951,6 +1079,118 @@ export function PromoterVisitPage() {
               يمكنك كتابة الملاحظة الآن قبل التسجيل، أو إضافتها بعد تسجيل الزيارة.
             </p>
           </div>
+            </div>
+          ) : (
+            <div
+              id="promoter-panel-leave"
+              role="tabpanel"
+              aria-labelledby="promoter-tab-leave"
+              className="mt-5"
+            >
+              <div className="flex flex-col items-center text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-orange-soft text-brand-orange-strong ring-1 ring-brand-orange/25">
+                  <CalendarDays className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <h2 id="leave-request-title" className="mt-3 text-lg font-extrabold text-foreground">
+                  طلب إجازة
+                </h2>
+                <p id="leave-request-help" className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                  حدّد عدد الأيام المطلوبة، ويمكنك إضافة سبب مختصر ليصل الطلب إلى الإدارة.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmitLeave} noValidate className="mt-6 space-y-4">
+                <div>
+                  <Label htmlFor="promoter-leave-days" className="text-sm font-bold">
+                    عدد الأيام <span className="font-normal text-muted-foreground">(مطلوب)</span>
+                  </Label>
+                  <Input
+                    id="promoter-leave-days"
+                    value={leaveDays}
+                    onChange={(event) => {
+                      setLeaveDays(normalizePhone(event.target.value).slice(0, 3))
+                      if (leaveError) setLeaveError("")
+                    }}
+                    onKeyDown={preventComposingEnter}
+                    placeholder="مثال: 3"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    disabled={submittingLeave}
+                    aria-required="true"
+                    aria-invalid={leaveError ? "true" : undefined}
+                    aria-describedby={leaveError ? "promoter-leave-error" : "promoter-leave-days-hint"}
+                    className="mt-2 h-12 rounded-2xl bg-input text-start text-base font-extrabold"
+                  />
+                  <p id="promoter-leave-days-hint" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    من 1 إلى 365 يوماً.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Label htmlFor="promoter-leave-reason" className="text-sm font-bold">
+                      السبب <span className="font-normal text-muted-foreground">(اختياري)</span>
+                    </Label>
+                    <span className="text-[11px] text-muted-foreground">{leaveReason.length}/300</span>
+                  </div>
+                  <Textarea
+                    id="promoter-leave-reason"
+                    value={leaveReason}
+                    onChange={(event) => setLeaveReason(event.target.value.slice(0, 300))}
+                    placeholder="مثال: ظرف عائلي..."
+                    rows={3}
+                    maxLength={300}
+                    disabled={submittingLeave}
+                    className="mt-2 min-h-24 resize-none rounded-2xl bg-input text-base leading-relaxed"
+                  />
+                </div>
+
+                {leaveError && (
+                  <p
+                    id="promoter-leave-error"
+                    role="alert"
+                    className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm font-semibold leading-relaxed text-destructive"
+                  >
+                    {leaveError}
+                  </p>
+                )}
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={submittingLeave}
+                  className="h-12 w-full rounded-2xl bg-brand-orange text-base font-extrabold text-brand-orange-foreground shadow-lg shadow-brand-orange/25 hover:bg-brand-orange/90"
+                >
+                  {submittingLeave ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      جاري الإرسال...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                      إرسال طلب الإجازة
+                    </>
+                  )}
+                </Button>
+              </form>
+
+              {lastLeave && (
+                <div
+                  role="status"
+                  className="mt-5 flex items-start gap-3 rounded-2xl border border-brand-orange/30 bg-brand-orange-soft px-4 py-3"
+                >
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-brand-orange-strong" aria-hidden="true" />
+                  <div className="min-w-0 text-sm leading-relaxed">
+                    <p className="font-extrabold text-foreground">تم إرسال طلب الإجازة</p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      المدة: {formatLeaveDays(lastLeave.days)} · {formatVisitDateTime(lastLeave.requestedAt)}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {lastVisit && (
