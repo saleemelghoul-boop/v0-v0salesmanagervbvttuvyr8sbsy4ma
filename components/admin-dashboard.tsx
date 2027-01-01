@@ -16,6 +16,7 @@ import { ManageAdvancesView } from "@/components/admin/manage-advances-view"
 import { ManageBankTransfersView } from "@/components/admin/manage-bank-transfers-view"
 import { ManageDentalCentersView } from "@/components/admin/manage-dental-centers-view"
 import { PromoterVisitsStats } from "@/components/admin/promoter-visits-stats"
+import { PromoterWhatsAppView } from "@/components/admin/promoter-whatsapp-view"
 import { ManagementHubDialog, type ManagementHubTab } from "@/components/admin/management-hub-dialog"
 import { NotificationActivationBanner, NotificationToggleButton } from "@/components/notification-toggle-button"
 import { useTheme } from "next-themes"
@@ -32,6 +33,7 @@ type AdminTab =
   | "admins"
   | "stats"
   | "promoters"
+  | "promoter_whatsapp"
   | "broadcast"
   | "targets"
   | "advances"
@@ -47,6 +49,7 @@ const ADMIN_TABS: AdminTab[] = [
   "bank_transfers",
   "stats",
   "promoters",
+  "promoter_whatsapp",
   "reps",
   "admins",
   "centers",
@@ -80,7 +83,7 @@ export function AdminDashboard() {
     exitHint: t("nav.exitHint"),
   })
 
-  const isManagementTab = ["stats", "promoters", "reps", "admins", "centers", "advances"].includes(activeTab)
+  const isManagementTab = ["stats", "promoters", "promoter_whatsapp", "reps", "admins", "centers", "advances"].includes(activeTab)
 
   const handleHubSelect = (tab: ManagementHubTab) => {
     setIsHubOpen(false)
@@ -239,6 +242,7 @@ export function AdminDashboard() {
         {activeTab === "bank_transfers" && hasFullPermission && <ManageBankTransfersView />}
         {activeTab === "stats" && hasFullPermission && <SalesRepsStats />}
         {activeTab === "promoters" && hasFullPermission && <PromoterVisitsStats />}
+        {activeTab === "promoter_whatsapp" && hasFullPermission && <PromoterWhatsAppView />}
         {activeTab === "reps" && hasFullPermission && <ManageRepsView />}
         {activeTab === "products" && hasFullPermission && <ManageProductsView />}
         {activeTab === "admins" && hasFullPermission && <ManageAdminsView />}

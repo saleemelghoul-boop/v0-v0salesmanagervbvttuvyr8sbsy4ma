@@ -8,6 +8,7 @@ import {
   ChevronRight,
   LayoutGrid,
   Megaphone,
+  MessageCircle,
   ShieldCheck,
   Target,
   Users,
@@ -29,7 +30,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-export type ManagementHubTab = "targets" | "stats" | "promoters" | "reps" | "admins" | "centers" | "advances"
+export type ManagementHubTab =
+  | "targets"
+  | "stats"
+  | "promoters"
+  | "promoter_whatsapp"
+  | "reps"
+  | "admins"
+  | "centers"
+  | "advances"
 
 interface ManagementHubDialogProps {
   open: boolean
@@ -49,6 +58,12 @@ const HUB_ITEMS: HubItem[] = [
   { tab: "targets", labelKey: "admin.targets", descriptionKey: "hub.targetsDescription", icon: Target },
   { tab: "stats", labelKey: "admin.stats", descriptionKey: "hub.statsDescription", icon: BarChart3 },
   { tab: "promoters", labelKey: "admin.promoterStats", descriptionKey: "hub.promotersDescription", icon: Megaphone },
+  {
+    tab: "promoter_whatsapp",
+    labelKey: "admin.promoterWhatsApp",
+    descriptionKey: "hub.promoterWhatsAppDescription",
+    icon: MessageCircle,
+  },
   { tab: "reps", labelKey: "admin.reps", descriptionKey: "hub.repsDescription", icon: Users },
   { tab: "admins", labelKey: "admin.admins", descriptionKey: "hub.adminsDescription", icon: ShieldCheck },
   { tab: "centers", labelKey: "center.adminNav", descriptionKey: "hub.centersDescription", icon: Building2 },
