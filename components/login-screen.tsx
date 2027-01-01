@@ -12,15 +12,16 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  ArrowLeft,
   BarChart3,
   Building2,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   LockKeyhole,
   LogIn,
   PackageCheck,
+  Store,
   UserRound,
   Users,
 } from "lucide-react"
@@ -88,44 +89,46 @@ export function LoginScreen() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6 lg:p-8">
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-primary/10 lg:grid-cols-[1.05fr_1fr]">
-        <aside className="relative hidden flex-col justify-between gap-10 overflow-hidden bg-gradient-to-br from-brand-navy to-brand-navy-deep p-10 lg:flex">
-          <ForamenLogo className="h-14 w-auto" priority onDark />
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4 sm:p-6 lg:p-8">
+      <div className="w-full max-w-5xl">
+        <div className="flex flex-col items-center gap-2 pb-4">
+          <ForamenLogo className="h-12 w-auto" priority />
+          <span className="h-1 w-14 rounded-full bg-brand-orange" aria-hidden="true" />
+        </div>
+        <div className="grid w-full overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-primary/10 lg:grid-cols-[1.05fr_1fr]">
+          <aside className="relative hidden flex-col justify-between gap-10 overflow-hidden bg-gradient-to-br from-brand-navy to-brand-navy-deep p-10 lg:flex">
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <h2 className="text-3xl font-bold leading-snug text-white text-balance">
+                  نظام متكامل لإدارة المبيعات
+                </h2>
+                <span className="block h-1.5 w-16 rounded-full bg-brand-cyan" aria-hidden="true" />
+                <p className="max-w-sm text-sm leading-relaxed text-white/75">
+                  من الطلبية إلى التحصيل، تابع مندوبيك وعملاءك ومراكز الأسنان في مكان واحد.
+                </p>
+              </div>
 
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <h2 className="text-3xl font-bold leading-snug text-white text-balance">
-                نظام متكامل لإدارة المبيعات
-              </h2>
-              <span className="block h-1.5 w-16 rounded-full bg-brand-cyan" aria-hidden="true" />
-              <p className="max-w-sm text-sm leading-relaxed text-white/75">
-                من الطلبية إلى التحصيل، تابع مندوبيك وعملاءك ومراكز الأسنان في مكان واحد.
-              </p>
+              <ul className="space-y-3">
+                {highlights.map(({ icon: Icon, label }) => (
+                  <li key={label} className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-brand-cyan ring-1 ring-white/10">
+                      <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <span className="text-sm font-medium text-white/85">{label}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            <ul className="space-y-3">
-              {highlights.map(({ icon: Icon, label }) => (
-                <li key={label} className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-brand-cyan ring-1 ring-white/10">
-                    <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                  </span>
-                  <span className="text-sm font-medium text-white/85">{label}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <p className="text-xs font-medium tracking-wide text-white/55" dir="ltr">
-            Oral Hygiene • Since 1918
-          </p>
-        </aside>
+            <p className="text-xs font-medium tracking-wide text-white/55" dir="ltr">
+              Oral Hygiene • Since 1918
+            </p>
+          </aside>
 
         <section className="flex flex-col justify-center gap-6 px-6 py-10 sm:px-10 lg:px-12">
           <div className="space-y-2">
-            <ForamenLogo className="mb-4 h-10 w-auto lg:hidden" priority />
-            <p className="flex items-center gap-2 text-xs font-bold text-accent-strong">
-              <span className="h-1.5 w-6 rounded-full bg-accent" aria-hidden="true" />
+            <p className="flex items-center gap-2 text-xs font-bold text-brand-orange-strong">
+              <span className="h-1.5 w-6 rounded-full bg-brand-orange" aria-hidden="true" />
               نظام إدارة المبيعات
             </p>
             <h1 className="text-2xl font-bold sm:text-3xl">تسجيل الدخول</h1>
@@ -241,6 +244,19 @@ export function LoginScreen() {
             </Button>
           </form>
 
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="h-12 w-full border-brand-orange/40 bg-brand-orange-soft text-brand-orange-strong shadow-none hover:bg-brand-orange/15 hover:text-brand-orange-strong"
+          >
+            <a href="/centers" aria-label="دخول زائر إلى بوابة Foramen العامة">
+              <Store data-icon="inline-start" aria-hidden="true" />
+              دخول زائر
+              <ArrowLeft data-icon="inline-end" aria-hidden="true" />
+            </a>
+          </Button>
+
           <div className="rounded-2xl border border-border bg-secondary/40 p-4">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-accent-strong shadow-sm ring-1 ring-border">
@@ -261,18 +277,9 @@ export function LoginScreen() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-muted/60 px-4 py-3">
-            <span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-              <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              بيانات الدخول الافتراضية
-            </span>
-            <p className="numeric font-mono text-sm font-bold text-primary">
-              admin <span className="mx-1 text-muted-foreground">/</span> admin
-            </p>
-          </div>
-
           <BrandedFooter />
         </section>
+        </div>
       </div>
 
       <RegisterCenterDialog open={showCenterRegister} onOpenChange={setShowCenterRegister} />
