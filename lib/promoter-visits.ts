@@ -110,6 +110,8 @@ interface LeavePayload {
   k?: PromoterRequestKind
   st?: PromoterRequestStatus
   rv?: string
+  // Archived requests stay in storage for audit but are excluded from lists, targets and stats.
+  ar?: boolean
 }
 
 export interface PromoterProfile {
@@ -330,6 +332,7 @@ function parseLeaveRow(row: { id: string; message: string | null; created_at?: s
 
   try {
     const payload = JSON.parse(row.message.slice(LEAVE_PREFIX.length)) as Partial<LeavePayload>
+    if (payload.ar === true) return null
     const promoterName = cleanName(payload.n)
     const promoterPhone = typeof payload.p === "string" ? normalizePhone(payload.p) : ""
     const days = Number(payload.d)
@@ -869,6 +872,52 @@ export async function reviewPromoterLeaveRequest(
   }
 
   return updated
+}
+
+export async function archivePromoterLeaveRequest(id: string): Promise<void> {
+  if (typeof id !== "string" || !id || id.length > MAX_RECORD_ID_LENGTH) {
+    throw new Error("معرّف الطلب غير صالح.")
+  }
+
+  const { data: existing, error: readError } = await supabase
+    .from("notifications")
+    .select("id, message, created_at")
+    .eq("id", id)
+    .eq("type", PROMOTER_LEAVE_TYPE)
+    .maybeSingle()
+
+  if (readError) {
+    console.error("[v0] Error reading promoter request:", readError)
+    throw new Error("تعذر أرشفة الطلب. حاول مرة أخرى.")
+  }
+
+  const current = existing ? parseLeaveRow(existing) : null
+  if (!current) {
+    throw new Error("لم يتم العثور على الطلب.")
+  }
+
+  const payload: LeavePayload = {
+    n: current.promoterName,
+    p: current.promoterPhone,
+    d: current.days,
+    r: current.reason,
+    at: current.requestedAt,
+    k: current.kind,
+    st: current.status,
+    rv: current.reviewedAt ?? undefined,
+    ar: true,
+  }
+
+  const { error } = await supabase
+    .from("notifications")
+    .update({ message: `${LEAVE_PREFIX}${JSON.stringify(payload)}` })
+    .eq("id", id)
+    .eq("type", PROMOTER_LEAVE_TYPE)
+
+  if (error) {
+    console.error("[v0] Error archiving promoter request:", error)
+    throw new Error("تعذر أرشفة الطلب. حاول مرة أخرى.")
+  }
 }
 
 export function isRequestCreditInPeriod(

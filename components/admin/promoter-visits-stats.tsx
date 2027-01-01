@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import {
+  Briefcase,
   Building2,
+  CalendarDays,
   Check,
   ChevronDown,
   CirclePause,
@@ -42,14 +44,18 @@ import {
   getPromoterActivityLogs,
   getPromoterAlertDismissals,
   getPromoterKey,
+  getPromoterLeaveRequests,
   getPromoterProfiles,
   getPromoterSettings,
   getPromoterVisits,
   getVisitMapUrl,
+  isRequestCreditInPeriod,
   isVisitInPeriod,
+  PROMOTER_APPROVED_DAY_VISIT_CREDIT,
   setPromoterPaused,
   setPromoterSuspended,
   type PromoterAlertDismissalResult,
+  type PromoterLeaveRequest,
   type PromoterPeriod,
   type PromoterProfile,
   type PromoterTarget,
@@ -77,8 +83,14 @@ interface PromoterSummary {
   name: string
   phone: string
   profile: PromoterProfile | null
+  // Field visits recorded from the promoter page during the period.
   periodVisits: PromoterVisit[]
-  // Counted visits whose reports were not deleted, used for the detail list only.
+  // Approved leave / field assignment requests inside the period; each day counts as visits.
+  periodApprovedRequests: PromoterLeaveRequest[]
+  approvedCredit: number
+  // Combined counter: field visits plus visits credited from approved requests.
+  periodCount: number
+  // Field visits whose reports were not deleted, used for the detail list only.
   detailVisits: PromoterVisit[]
   allVisits: PromoterVisit[]
 }
@@ -123,16 +135,17 @@ export function PromoterVisitsStats() {
   const { data, error, isLoading, mutate } = useSWR(
     "promoter-admin-data",
     async () => {
-      const [visits, profiles, settings, activityLogs, dismissedAlertKeys] = await Promise.all([
+      const [visits, profiles, settings, activityLogs, dismissedAlertKeys, requests] = await Promise.all([
         getPromoterVisits(),
         getPromoterProfiles(),
         getPromoterSettings(),
         getPromoterActivityLogs(),
         getPromoterAlertDismissals(),
+        getPromoterLeaveRequests(),
       ])
       // Counted visits come from their own log so deleting a report never lowers them.
       const stats = await ensurePromoterVisitStats(visits)
-      return { visits, stats, profiles, settings, activityLogs, dismissedAlertKeys }
+      return { visits, stats, profiles, settings, activityLogs, dismissedAlertKeys, requests }
     },
     {
       keepPreviousData: true,
@@ -148,19 +161,29 @@ export function PromoterVisitsStats() {
   const profiles = data?.profiles ?? []
   const activityLogs = data?.activityLogs ?? []
   const dismissedAlertKeys = data?.dismissedAlertKeys ?? EMPTY_DISMISSED_ALERT_KEYS
+  const requests = data?.requests ?? []
   const paused = data?.settings.paused ?? false
 
   const { promoters, totalVisits, activePromoters } = useMemo(() => {
-    const grouped = new Map<string, { profile: PromoterProfile | null; visits: PromoterVisit[] }>()
+    const grouped = new Map<
+      string,
+      { profile: PromoterProfile | null; visits: PromoterVisit[]; requests: PromoterLeaveRequest[] }
+    >()
 
     for (const profile of profiles) {
-      grouped.set(profile.key, { profile, visits: [] })
+      grouped.set(profile.key, { profile, visits: [], requests: [] })
     }
     for (const visit of stats) {
       const key = getPromoterKey(visit)
       const entry = grouped.get(key)
       if (entry) entry.visits.push(visit)
-      else grouped.set(key, { profile: null, visits: [visit] })
+      else grouped.set(key, { profile: null, visits: [visit], requests: [] })
+    }
+    for (const request of requests) {
+      const key = getPromoterKey({ promoterName: request.promoterName, promoterPhone: request.promoterPhone })
+      const entry = grouped.get(key)
+      if (entry) entry.requests.push(request)
+      else grouped.set(key, { profile: null, visits: [], requests: [request] })
     }
 
     const now = new Date()
@@ -171,26 +194,38 @@ export function PromoterVisitsStats() {
       )
       const latest = sorted[0]
       const periodVisits = sorted.filter((visit) => isVisitInPeriod(visit.visitedAt, period, now))
+      // Approved requests only: pending or rejected ones add nothing to the counter.
+      const periodApprovedRequests = entry.requests
+        .filter((request) => isRequestCreditInPeriod(request, period, now))
+        .sort(
+          (a, b) =>
+            new Date(b.reviewedAt ?? b.requestedAt).getTime() - new Date(a.reviewedAt ?? a.requestedAt).getTime(),
+        )
+      const approvedCredit = periodApprovedRequests.reduce(
+        (sum, request) => sum + request.days * PROMOTER_APPROVED_DAY_VISIT_CREDIT,
+        0,
+      )
       return {
         key,
-        name: entry.profile?.name ?? latest?.promoterName ?? "",
-        phone: entry.profile?.phone ?? latest?.promoterPhone ?? "",
+        name: entry.profile?.name ?? latest?.promoterName ?? periodApprovedRequests[0]?.promoterName ?? "",
+        phone: entry.profile?.phone ?? latest?.promoterPhone ?? periodApprovedRequests[0]?.promoterPhone ?? "",
         profile: entry.profile,
         periodVisits,
+        periodApprovedRequests,
+        approvedCredit,
+        periodCount: periodVisits.length + approvedCredit,
         detailVisits: periodVisits.filter((visit) => keptReportIds.has(visit.id)),
         allVisits: sorted,
       }
     })
 
-    summaries.sort(
-      (a, b) => b.periodVisits.length - a.periodVisits.length || a.name.localeCompare(b.name, "ar"),
-    )
+    summaries.sort((a, b) => b.periodCount - a.periodCount || a.name.localeCompare(b.name, "ar"))
 
-    const total = summaries.reduce((sum, promoter) => sum + promoter.periodVisits.length, 0)
-    const active = summaries.filter((promoter) => promoter.periodVisits.length > 0).length
+    const total = summaries.reduce((sum, promoter) => sum + promoter.periodCount, 0)
+    const active = summaries.filter((promoter) => promoter.periodCount > 0).length
 
     return { promoters: summaries, totalVisits: total, activePromoters: active }
-  }, [stats, visits, profiles, period])
+  }, [stats, visits, profiles, requests, period])
 
   const integrity = useMemo(
     () => buildVisitIntegrity(stats, activityLogs, dismissedAlertKeys),
@@ -320,7 +355,8 @@ export function PromoterVisitsStats() {
                 إحصاءات مندوبي الدعاية
               </h2>
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                عدد زيارات كل مندوب خلال الفترة المحددة. اضغط على اسم المندوب لعرض قائمة زياراته بالوقت والموقع
+                عدد الزيارات المحتسبة لكل مندوب خلال الفترة المحددة: الزيارات الميدانية المسجلة إضافة إلى الزيارات
+                المعتمدة من الطلبات الموافق عليها. اضغط على اسم المندوب لعرض زياراته الميدانية بالوقت والموقع
                 والملاحظات.
               </p>
             </div>
@@ -389,7 +425,7 @@ export function PromoterVisitsStats() {
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-muted/30 px-4 py-3 text-sm sm:px-6">
           <p className="text-muted-foreground">
-            <span className="font-extrabold text-foreground">{totalVisits}</span> زيارة في{" "}
+            <span className="font-extrabold text-foreground">{totalVisits}</span> زيارة محتسبة في{" "}
             <span className="font-bold text-foreground">{RANGE_LABELS[period]}</span>
           </p>
           <p className="text-muted-foreground">
@@ -459,7 +495,7 @@ export function PromoterVisitsStats() {
             {promoters.map((promoter, index) => {
               const isOpen = selectedKey === promoter.key
               const panelId = `promoter-visits-panel-${index}`
-              const periodCount = promoter.periodVisits.length
+              const periodCount = promoter.periodCount
 
               return (
                 <li key={promoter.key}>
@@ -532,7 +568,20 @@ export function PromoterVisitsStats() {
                         <h3 className="text-sm font-extrabold text-foreground">
                           زيارات {promoter.name} — {RANGE_LABELS[period]}
                         </h3>
-                        <span className="text-xs font-semibold text-muted-foreground">{periodCount} زيارة</span>
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          {periodCount} زيارة محتسبة
+                        </span>
+                      </div>
+
+                      <div className="mb-4 flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-extrabold text-accent-strong ring-1 ring-inset ring-accent/30">
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          زيارات ميدانية: <span className="numeric">{promoter.periodVisits.length}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-extrabold text-primary ring-1 ring-inset ring-primary/15">
+                          <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                          معتمدة من الطلبات: <span className="numeric">{promoter.approvedCredit}</span>
+                        </span>
                       </div>
 
                       <fieldset className="mb-4 rounded-2xl border border-border bg-card p-3">
@@ -582,12 +631,20 @@ export function PromoterVisitsStats() {
                         <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
                           لا توجد زيارات لهذا المندوب خلال الفترة المحددة.
                         </p>
+                      ) : selectedPromoter.periodVisits.length === 0 ? (
+                        <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm leading-relaxed text-muted-foreground">
+                          لا توجد زيارات ميدانية مسجلة خلال الفترة المحددة؛ العدد المحتسب يأتي من الطلبات الموافق عليها.
+                        </p>
                       ) : selectedPromoter.detailVisits.length === 0 ? (
                         <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm leading-relaxed text-muted-foreground">
                           تم حذف تفاصيل التقارير، وعدد الزيارات محفوظ في الإحصاءات.
                         </p>
                       ) : (
-                        <ol className="space-y-3">
+                        <>
+                          <h4 className="mb-2 text-xs font-extrabold text-muted-foreground">
+                            الزيارات الميدانية ({selectedPromoter.periodVisits.length})
+                          </h4>
+                          <ol className="space-y-3">
                           {selectedPromoter.detailVisits.map((visit) => (
                             <li key={visit.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
                               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -675,7 +732,38 @@ export function PromoterVisitsStats() {
                               </div>
                             </li>
                           ))}
-                        </ol>
+                          </ol>
+                        </>
+                      )}
+
+                      {selectedPromoter.periodApprovedRequests.length > 0 && (
+                        <div className="mt-4 rounded-2xl border border-border bg-card p-3">
+                          <h4 className="text-xs font-extrabold text-muted-foreground">
+                            الطلبات الموافق عليها المحتسبة في العداد
+                          </h4>
+                          <ul className="mt-2 space-y-2">
+                            {selectedPromoter.periodApprovedRequests.map((request) => {
+                              const KindIcon = request.kind === "assignment" ? Briefcase : CalendarDays
+                              return (
+                                <li
+                                  key={request.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-2.5 py-2 text-xs"
+                                >
+                                  <span className="flex min-w-0 items-center gap-1.5 font-bold text-foreground">
+                                    <KindIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                    <span className="truncate">
+                                      {request.kind === "assignment" ? "تكليف ميداني / مؤتمر" : "إجازة"} ·{" "}
+                                      <span className="numeric">{request.days}</span> يوم
+                                    </span>
+                                  </span>
+                                  <span className="numeric shrink-0 font-extrabold text-accent-strong">
+                                    +{request.days * PROMOTER_APPROVED_DAY_VISIT_CREDIT} زيارة
+                                  </span>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        </div>
                       )}
                     </div>
                   )}
