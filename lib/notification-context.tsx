@@ -120,6 +120,17 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
     }
   }, [userId])
 
+  useEffect(() => {
+    if (typeof navigator === "undefined" || typeof navigator.setAppBadge !== "function") return
+
+    const totalBadge = unreadCount + unreadMessages + pendingTransfers
+    if (totalBadge > 0) {
+      void navigator.setAppBadge(totalBadge)
+    } else {
+      void navigator.clearAppBadge?.()
+    }
+  }, [unreadCount, unreadMessages, pendingTransfers])
+
   const syncPermissionState = useCallback(() => {
     const next = detectNotificationState()
     setPushState((prev) => (prev === "enabling" ? prev : next))
@@ -223,10 +234,14 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
         userId?: string
         notificationId?: string
         isRead?: boolean
+        unreadCount?: number
       }>).detail
 
       if (detail?.userId === userId && detail.notificationId && typeof detail.isRead === "boolean") {
-        if (detail.isRead) {
+        if (typeof detail.unreadCount === "number" && Number.isFinite(detail.unreadCount)) {
+          optimisticReadIdsRef.current.delete(detail.notificationId)
+          setUnreadCount(detail.unreadCount)
+        } else if (detail.isRead) {
           if (!optimisticReadIdsRef.current.has(detail.notificationId)) {
             optimisticReadIdsRef.current.add(detail.notificationId)
             setUnreadCount((count) => Math.max(0, count - 1))

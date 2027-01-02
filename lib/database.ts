@@ -1435,11 +1435,12 @@ class Database {
     }
   }
 
-  async markNotificationAsRead(notificationId: string): Promise<void> {
+  async markNotificationAsRead(notificationId: string, userId: string): Promise<void> {
     const { data, error } = await supabase
       .from("notifications")
       .update({ is_read: true })
       .eq("id", notificationId)
+      .eq("user_id", userId)
       .select("id")
       .maybeSingle()
 
@@ -1453,6 +1454,23 @@ class Database {
       console.error("[v0] Error marking notification as read:", notFoundError)
       throw notFoundError
     }
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const { count, error } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("is_read", false)
+      .neq("type", "broadcast")
+      .not("type", "in", `(${PROMOTER_NOTIFICATION_TYPES.map((type) => `"${type}"`).join(",")})`)
+
+    if (error) {
+      console.error("[v0] Error fetching unread notification count:", error)
+      throw error
+    }
+
+    return count ?? 0
   }
 
   async deleteNotification(notificationId: string): Promise<void> {

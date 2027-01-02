@@ -52,7 +52,7 @@ export function useNotifications(userId: string) {
     window.dispatchEvent(event)
 
     try {
-      await db.markNotificationAsRead(notificationId)
+      await db.markNotificationAsRead(notificationId, userId)
     } catch (error) {
       await mutate(current, { revalidate: false })
       window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
@@ -61,6 +61,18 @@ export function useNotifications(userId: string) {
       const message = error instanceof Error ? error.message : "Unknown database error"
       console.error("[v0] Could not persist notification read state:", error)
       toast.error(`تعذر حفظ قراءة الإشعار: ${message}`)
+      return
+    }
+
+    try {
+      const syncedUnreadCount = await db.getUnreadNotificationCount(userId)
+      window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
+        detail: { userId, notificationId, isRead: true, unreadCount: syncedUnreadCount },
+      }))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown database error"
+      console.error("[v0] Could not sync unread notification count:", error)
+      toast.error(`تم حفظ القراءة، لكن تعذرت مزامنة عدّاد الإشعارات: ${message}`)
     }
   }, [data, mutate, userId])
 
