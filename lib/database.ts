@@ -1123,8 +1123,9 @@ class Database {
     page: number
     pageSize: number
     source?: OrderSource
+    statusFilter?: "active" | "printed"
   }): Promise<{ orders: Order[]; totalCount: number }> {
-    const { salesRepId, page, pageSize, source } = options
+    const { salesRepId, page, pageSize, source, statusFilter } = options
     const offset = (page - 1) * pageSize
 
     const centerIds = source ? await this.getDentalCenterAccountIds() : []
@@ -1144,6 +1145,11 @@ class Database {
         query = query.in("sales_rep_id", centerIds)
       } else if (source === "rep" && centerIds.length > 0) {
         query = query.not("sales_rep_id", "in", `(${centerIds.join(",")})`)
+      }
+      if (statusFilter === "printed") {
+        query = query.eq("status", "printed")
+      } else if (statusFilter === "active") {
+        query = query.neq("status", "printed")
       }
       return query
     }
