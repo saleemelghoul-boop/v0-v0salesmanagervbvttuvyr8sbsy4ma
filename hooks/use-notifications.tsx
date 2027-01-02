@@ -50,8 +50,18 @@ export function useNotifications(userId: string) {
 
   const markAsRead = useCallback(async (notificationId: string) => {
     const current = data ?? []
-    const notification = current.find((item) => item.id === notificationId && item.user_id === userId)
-    if (!notification || notification.is_read) return
+    const notification = current.find((item) => item.id === notificationId)
+    if (!notification) return
+
+    console.info("[v0] markAsRead identity check", {
+      appSessionUserId: userId,
+      notificationId,
+      notificationUserId: notification.user_id,
+      userIdMatchesSession: notification.user_id === userId,
+      alreadyRead: notification.is_read,
+    })
+
+    if (notification.user_id !== userId || notification.is_read) return
 
     const updated = current.map((item) =>
       item.id === notificationId ? { ...item, is_read: true } : item,
@@ -82,6 +92,11 @@ export function useNotifications(userId: string) {
 
     try {
       const syncedUnreadCount = await db.getUnreadNotificationCount(userId)
+      console.info("[v0] markAsRead unread count sync", {
+        source: "public.notifications",
+        appSessionUserId: userId,
+        unreadCount: syncedUnreadCount,
+      })
       await mutateUnreadCount(syncedUnreadCount, { revalidate: false })
       window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
         detail: { userId, notificationId, isRead: true, unreadCount: syncedUnreadCount },

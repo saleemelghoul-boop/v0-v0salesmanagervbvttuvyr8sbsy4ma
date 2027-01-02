@@ -1436,21 +1436,33 @@ class Database {
   }
 
   async markNotificationAsRead(notificationId: string, userId: string): Promise<void> {
-    const { data, error } = await supabase
+    const { data, count, error } = await supabase
       .from("notifications")
-      .update({ is_read: true })
+      .update({ is_read: true }, { count: "exact" })
       .eq("id", notificationId)
       .eq("user_id", userId)
-      .select("id, is_read")
-      .maybeSingle()
+      .select("id, user_id, is_read")
+
+    console.info("[v0] markNotificationAsRead result", {
+      notificationId,
+      sessionUserId: userId,
+      affectedCount: count,
+      dataLength: data?.length ?? 0,
+      returnedRows: (data ?? []).map(({ user_id, is_read }) => ({
+        user_id,
+        is_read,
+        userIdMatchesSession: user_id === userId,
+      })),
+      error,
+    })
 
     if (error) {
       console.error("[v0] Error marking notification as read:", error)
       throw error
     }
 
-    if (!data || data.is_read !== true) {
-      const notFoundError = new Error("Notification was not found or could not be updated")
+    if (!data?.length || !data.some((row) => row.is_read === true && row.user_id === userId)) {
+      const notFoundError = new Error("Notification was not found for this session user or could not be updated")
       console.error("[v0] Error marking notification as read:", notFoundError)
       throw notFoundError
     }
