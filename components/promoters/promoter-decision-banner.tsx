@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { Bell, Briefcase, CalendarDays, CheckCircle2, Check, Eye, EyeOff, Loader2, X, XCircle } from "lucide-react"
+import { Bell, Briefcase, CalendarDays, CheckCircle2, Check, CheckCheck, Eye, EyeOff, Loader2, X, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -150,8 +150,8 @@ export function PromoterDecisionBanner({ identity }: { identity: PromoterIdentit
                 disabled={markingAllRead || unreadCount === 0}
                 className="h-8 rounded-full px-3 text-xs font-bold"
               >
-                {markingAllRead ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                كلها مقروءة
+                {markingAllRead ? <Loader2 data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <CheckCheck data-icon="inline-start" aria-hidden="true" />}
+                تعيين الكل كمقروء
               </Button>
               <Button
                 type="button"
