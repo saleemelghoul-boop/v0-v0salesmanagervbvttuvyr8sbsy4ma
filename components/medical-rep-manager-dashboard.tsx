@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import useSWR from "swr"
-import { BarChart3, LogOut, Moon, Sun, Users } from "lucide-react"
+import { BarChart3, LayoutDashboard, LogOut, Moon, Sun, Users } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { db } from "@/lib/database"
 import { useGlobalUsers } from "@/lib/data-cache"
@@ -16,8 +16,9 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { MedicalRepManagerOverview } from "@/components/admin/medical-rep-manager-overview"
 
-type ManagerTab = "accounts" | "reports"
+type ManagerTab = "overview" | "accounts" | "reports"
 type RepReportRow = { sales_rep_id: string; status: string; total: number | null; total_price: number | null }
 
 const fetchRepReport = () => db.getSalesRepPerformanceRows()
@@ -94,7 +95,7 @@ export function MedicalRepManagerDashboard() {
   const { user, logout } = useAuth()
   const { language } = useLanguage()
   const { theme, setTheme } = useTheme()
-  const [activeTab, setActiveTab] = useState<ManagerTab>("accounts")
+  const [activeTab, setActiveTab] = useState<ManagerTab>("overview")
   const isArabic = language === "ar"
 
   return (
@@ -122,6 +123,9 @@ export function MedicalRepManagerDashboard() {
           </div>
         </div>
         <nav className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-2 md:px-6" aria-label={isArabic ? "أقسام إدارة المندوبين" : "Representative management sections"}>
+          <button type="button" aria-pressed={activeTab === "overview"} onClick={() => setActiveTab("overview")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${activeTab === "overview" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>
+            <LayoutDashboard className="size-4" aria-hidden="true" />{isArabic ? "لوحة الأداء" : "Overview"}
+          </button>
           <button type="button" aria-pressed={activeTab === "accounts"} onClick={() => setActiveTab("accounts")} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${activeTab === "accounts" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>
             <Users className="size-4" aria-hidden="true" />{isArabic ? "حسابات المندوبين" : "Representative accounts"}
           </button>
@@ -131,8 +135,14 @@ export function MedicalRepManagerDashboard() {
         </nav>
       </header>
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 md:px-6 md:py-8">
-        <div className="flex items-center gap-2"><Badge variant="secondary">{isArabic ? "نطاق الإدارة" : "Management scope"}</Badge><p className="text-sm text-muted-foreground">{isArabic ? "حسابات المندوبين وتقارير الأداء فقط" : "Representative accounts and performance reports only"}</p></div>
-        {activeTab === "accounts" ? <ManageRepsView allowDelete={false} showAccountId /> : <RepPerformanceReport />}
+        {activeTab === "overview" ? (
+          <MedicalRepManagerOverview />
+        ) : (
+          <>
+            <div className="flex items-center gap-2"><Badge variant="secondary">{isArabic ? "نطاق الإدارة" : "Management scope"}</Badge><p className="text-sm text-muted-foreground">{isArabic ? "حسابات المندوبين وتقارير الأداء فقط" : "Representative accounts and performance reports only"}</p></div>
+            {activeTab === "accounts" ? <ManageRepsView allowDelete={false} showAccountId /> : <RepPerformanceReport />}
+          </>
+        )}
       </main>
     </div>
   )
