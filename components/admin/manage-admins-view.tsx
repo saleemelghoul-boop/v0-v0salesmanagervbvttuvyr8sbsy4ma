@@ -248,7 +248,7 @@ export function ManageAdminsView() {
                   <SelectContent>
                     <SelectGroup>
                       <SelectItem value="admin">مدير النظام</SelectItem>
-                      <SelectItem value="medical_rep_manager">مدير المندوبين الطبيين</SelectItem>
+                      <SelectItem value="medical_rep_manager">أدمن مندوبي الدعاية الطبية</SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -385,7 +385,7 @@ export function ManageAdminsView() {
                   <div className="mt-1">
                     {admin.role === "medical_rep_manager" ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
-                        مدير المندوبين الطبيين
+                        أدمن مندوبي الدعاية الطبية
                       </span>
                     ) : admin.admin_permission === "full" ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
@@ -499,7 +499,7 @@ export function ManageAdminsView() {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{editingAdmin.role === "medical_rep_manager" ? "تعديل بيانات مدير المندوبين الطبيين" : "تعديل بيانات المدير"}</DialogTitle>
+              <DialogTitle>{editingAdmin.role === "medical_rep_manager" ? "تعديل بيانات أدمن مندوبي الدعاية الطبية" : "تعديل بيانات المدير"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">

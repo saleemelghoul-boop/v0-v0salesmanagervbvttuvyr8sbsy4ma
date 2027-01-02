@@ -4,9 +4,6 @@ import { useMemo, useState } from "react"
 import useSWR from "swr"
 import { BarChart3, LayoutDashboard, LogOut, Moon, Sun, Users } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
-import { db } from "@/lib/database"
-import { useGlobalUsers } from "@/lib/data-cache"
-import { isDentalCenterAccount } from "@/lib/dental-center"
 import { useLanguage } from "@/lib/language-context"
 import { useTheme } from "next-themes"
 import { ManageRepsView } from "@/components/admin/manage-reps-view"
@@ -17,69 +14,67 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { MedicalRepManagerOverview } from "@/components/admin/medical-rep-manager-overview"
+import { getPromoterKey, getPromoterProfiles, getPromoterVisitStats, type PromoterProfile, type PromoterVisit } from "@/lib/promoter-visits"
 
 type ManagerTab = "overview" | "accounts" | "reports"
-type RepReportRow = { sales_rep_id: string; status: string; total: number | null; total_price: number | null }
+interface RepPerformanceData {
+  visits: PromoterVisit[]
+  profiles: PromoterProfile[]
+}
 
-const fetchRepReport = () => db.getSalesRepPerformanceRows()
+const fetchRepReport = async (): Promise<RepPerformanceData> => {
+  const [visits, profiles] = await Promise.all([getPromoterVisitStats(5000), getPromoterProfiles()])
+  return { visits, profiles }
+}
 
 function RepPerformanceReport() {
   const { language } = useLanguage()
-  const { users, isLoading: usersLoading } = useGlobalUsers()
-  const { data: orders = [], isLoading: reportLoading, error } = useSWR<RepReportRow[]>(
+  const isArabic = language === "ar"
+  const { data, isLoading, error } = useSWR<RepPerformanceData>(
     "medical-rep-manager-report",
     fetchRepReport,
     { revalidateOnFocus: false, revalidateOnReconnect: false, dedupingInterval: 60000 },
   )
 
   const report = useMemo(() => {
-    const reps = users.filter((user) => user.role === "sales_rep" && !isDentalCenterAccount(user))
-    return reps.map((rep) => {
-      const rows = orders.filter((row) => row.sales_rep_id === rep.id && row.status !== "deleted")
-      return {
-        rep,
-        totalOrders: rows.length,
-        waiting: rows.filter((row) => row.status === "pending").length,
-        completed: rows.filter((row) => row.status === "printed").length,
-        sales: rows.reduce((sum, row) => sum + (Number(row.total_price) || Number(row.total) || 0), 0),
+    const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
+    const monthlyCounts = new Map<string, number>()
+    for (const visit of data?.visits ?? []) {
+      if (visit.visitedAt.startsWith(month)) {
+        const key = getPromoterKey(visit)
+        monthlyCounts.set(key, (monthlyCounts.get(key) ?? 0) + 1)
       }
-    }).sort((a, b) => b.totalOrders - a.totalOrders)
-  }, [orders, users])
+    }
+    return (data?.profiles ?? [])
+      .map((profile) => ({ profile, visits: monthlyCounts.get(profile.key) ?? 0 }))
+      .sort((a, b) => b.visits - a.visits || a.profile.name.localeCompare(b.profile.name, isArabic ? "ar" : "en"))
+  }, [data, isArabic])
 
-  const isArabic = language === "ar"
-  if (usersLoading || reportLoading) {
+  if (isLoading && !data) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{isArabic ? "جارٍ تحميل التقرير..." : "Loading report..."}</p>
   }
   if (error) {
     return <p role="alert" className="py-10 text-center text-sm text-destructive">{isArabic ? "تعذر تحميل التقرير. حاول التحديث." : "Could not load the report. Try refreshing."}</p>
   }
 
-  const totalOrders = report.reduce((sum, row) => sum + row.totalOrders, 0)
-  const totalSales = report.reduce((sum, row) => sum + row.sales, 0)
-  const activeReps = report.filter((row) => row.rep.is_active).length
-
   return (
     <section className="flex flex-col gap-5" aria-labelledby="rep-report-title">
       <div>
-        <h2 id="rep-report-title" className="text-xl font-bold">{isArabic ? "تقارير أداء المندوبين" : "Representative performance reports"}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{isArabic ? "ملخصات مجمّعة لآخر 1000 سجل دون عرض تفاصيل الطلبات." : "Aggregated summaries for the latest 1,000 records, without order details."}</p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm">{isArabic ? "عدد المندوبين النشطين" : "Active representatives"}</CardTitle><Users className="size-4 text-muted-foreground" aria-hidden="true" /></CardHeader><CardContent><p className="text-2xl font-bold">{activeReps}</p></CardContent></Card>
-        <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm">{isArabic ? "إجمالي الطلبات في التقرير" : "Orders in report"}</CardTitle><BarChart3 className="size-4 text-muted-foreground" aria-hidden="true" /></CardHeader><CardContent><p className="text-2xl font-bold">{totalOrders}</p></CardContent></Card>
-        <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm">{isArabic ? "إجمالي المبيعات" : "Total sales"}</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{totalSales.toLocaleString()} {isArabic ? "د.ع" : "IQD"}</p></CardContent></Card>
+        <h2 id="rep-report-title" className="text-xl font-bold">{isArabic ? "تقرير زيارات الدعاية الطبية" : "Medical rep visit report"}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{isArabic ? "عدد الزيارات المسجلة لكل مندوب خلال الشهر الحالي." : "Visits recorded by each representative this month."}</p>
       </div>
       <Card>
-        <CardHeader><CardTitle>{isArabic ? "ملخص كل مندوب" : "Representative summary"}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{isArabic ? "ملخص الزيارات الشهرية" : "Monthly visit summary"}</CardTitle></CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-sm">
-              <thead><tr className="border-b text-start"><th className="p-3">{isArabic ? "المندوب / المعرف" : "Representative / ID"}</th><th className="p-3">{isArabic ? "الإجمالي" : "Total"}</th><th className="p-3">{isArabic ? "قيد الانتظار" : "Pending"}</th><th className="p-3">{isArabic ? "مكتمل" : "Completed"}</th><th className="p-3">{isArabic ? "المبيعات" : "Sales"}</th></tr></thead>
+            <table className="w-full min-w-[420px] text-sm">
+              <thead><tr className="border-b text-start"><th className="p-3">{isArabic ? "مندوب الدعاية" : "Representative"}</th><th className="p-3">{isArabic ? "حالة الحساب" : "Account status"}</th><th className="p-3">{isArabic ? "الزيارات هذا الشهر" : "Visits this month"}</th></tr></thead>
               <tbody>
-                {report.length === 0 ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{isArabic ? "لا يوجد مندوبون لعرضهم." : "No representatives to report."}</td></tr> : report.map((row) => (
-                  <tr key={row.rep.id} className="border-b last:border-0">
-                    <td className="p-3"><p className="font-semibold">{row.rep.full_name}</p><p className="text-xs text-muted-foreground" dir="ltr">@{row.rep.username}</p></td>
-                    <td className="p-3">{row.totalOrders}</td><td className="p-3">{row.waiting}</td><td className="p-3">{row.completed}</td><td className="p-3 font-semibold">{row.sales.toLocaleString()} {isArabic ? "د.ع" : "IQD"}</td>
+                {report.length === 0 ? <tr><td colSpan={3} className="p-8 text-center text-muted-foreground">{isArabic ? "لا يوجد مندوبون لعرضهم." : "No representatives to report."}</td></tr> : report.map(({ profile, visits }) => (
+                  <tr key={profile.id} className="border-b last:border-0">
+                    <td className="p-3 font-semibold">{profile.name}</td>
+                    <td className="p-3">{profile.suspended ? (isArabic ? "موقوف" : "Suspended") : (isArabic ? "نشط" : "Active")}</td>
+                    <td className="p-3 font-semibold tabular-nums">{visits}</td>
                   </tr>
                 ))}
               </tbody>
@@ -108,7 +103,7 @@ export function MedicalRepManagerDashboard() {
             <span className="hidden h-9 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold text-primary sm:text-base">{user?.full_name || user?.username}</h1>
-              <p className="text-xs text-muted-foreground">{isArabic ? "مدير المندوبين الطبيين" : "Medical representative manager"}</p>
+              <p className="text-xs text-muted-foreground">{isArabic ? "أدمن مندوبي الدعاية الطبية" : "Medical promotion administrator"}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">

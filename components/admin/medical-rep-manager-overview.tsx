@@ -1,10 +1,12 @@
 "use client"
 
+import { useState } from "react"
 import useSWR from "swr"
 import {
   Activity,
   BarChart3,
   CalendarCheck2,
+  Check,
   ChevronDown,
   Clock3,
   MessageSquareText,
@@ -12,14 +14,18 @@ import {
   Users,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
 import {
   getPromoterActivityLogs,
-  getPromoterLeaveRequests,
+  getPromoterChatMessages,
   getPromoterProfiles,
   getPromoterVisitStats,
   getPromoterKey,
+  markPromoterChatMessageRead,
   type PromoterActivityLog,
-  type PromoterLeaveRequest,
+  type PromoterChatMessage,
   type PromoterProfile,
   type PromoterVisit,
 } from "@/lib/promoter-visits"
@@ -28,18 +34,18 @@ import { useLanguage } from "@/lib/language-context"
 interface DashboardData {
   visits: PromoterVisit[]
   activities: PromoterActivityLog[]
-  requests: PromoterLeaveRequest[]
+  unreadMessages: PromoterChatMessage[]
   profiles: PromoterProfile[]
 }
 
 const fetchDashboardData = async (): Promise<DashboardData> => {
-  const [visits, activities, requests, profiles] = await Promise.all([
+  const [visits, activities, unreadMessages, profiles] = await Promise.all([
     getPromoterVisitStats(5000),
     getPromoterActivityLogs(5000),
-    getPromoterLeaveRequests(2000),
+    getPromoterChatMessages({ unreadOnly: true, limit: 5 }),
     getPromoterProfiles(),
   ])
-  return { visits, activities, requests, profiles }
+  return { visits, activities, unreadMessages, profiles }
 }
 
 function dateKey(date: Date) {
@@ -52,22 +58,26 @@ function formatTime(value: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date)
 }
 
-function SectionTitle({ icon: Icon, children }: { icon: typeof Activity; children: React.ReactNode }) {
+function SectionTitle({ icon: Icon, children, badge }: { icon: typeof Activity; children: React.ReactNode; badge?: string }) {
   return (
     <CardHeader className="flex flex-row items-center gap-3 px-4 pb-2 pt-4 sm:px-5">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary" aria-hidden="true">
         <Icon className="size-[18px]" />
       </span>
-      <CardTitle className="text-base font-bold sm:text-lg">{children}</CardTitle>
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+        <CardTitle className="text-base font-bold sm:text-lg">{children}</CardTitle>
+        {badge && <Badge variant="outline" className="shrink-0">{badge}</Badge>}
+      </div>
     </CardHeader>
   )
 }
 
 export function MedicalRepManagerOverview() {
   const { language } = useLanguage()
+  const [markingMessageId, setMarkingMessageId] = useState<string | null>(null)
   const isArabic = language === "ar"
   const locale = isArabic ? "ar" : "en"
-  const { data, error, isLoading } = useSWR<DashboardData>(
+  const { data, error, isLoading, mutate } = useSWR<DashboardData>(
     "medical-rep-manager-overview",
     fetchDashboardData,
     { refreshInterval: 30000, revalidateOnFocus: true, dedupingInterval: 15000 },
@@ -76,7 +86,6 @@ export function MedicalRepManagerOverview() {
   const visits = data?.visits ?? []
   const profiles = data?.profiles ?? []
   const activities = data?.activities ?? []
-  const requests = data?.requests ?? []
   const now = new Date()
   const today = dateKey(now)
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
@@ -84,7 +93,22 @@ export function MedicalRepManagerOverview() {
   const recentActivity = activities.filter((entry) => now.getTime() - new Date(entry.lastActivityAt).getTime() <= 10 * 60 * 1000)
   const activeKeys = new Set(recentActivity.map((entry) => entry.promoterKey))
   const activeCount = profiles.filter((profile) => !profile.suspended && activeKeys.has(profile.key)).length
-  const unreadRequests = requests.filter((request) => request.status === "pending").slice(0, 5)
+  const unreadMessages = data?.unreadMessages ?? []
+
+  const markMessageRead = async (messageId: string) => {
+    setMarkingMessageId(messageId)
+    try {
+      await markPromoterChatMessageRead(messageId)
+      await mutate((current) => current ? {
+        ...current,
+        unreadMessages: current.unreadMessages.filter((message) => message.id !== messageId),
+      } : current, { revalidate: true })
+    } catch {
+      toast.error(isArabic ? "تعذر تحديث حالة الرسالة." : "Could not update the message status.")
+    } finally {
+      setMarkingMessageId(null)
+    }
+  }
 
   const week = Array.from({ length: 7 }, (_, index) => {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - index))
@@ -144,7 +168,7 @@ export function MedicalRepManagerOverview() {
           <CardContent className="flex min-h-32 items-center justify-between gap-2 p-4 sm:p-5">
             <div>
               <p className="text-3xl font-semibold tabular-nums text-foreground">{activeCount}</p>
-              <p className="mt-1 text-sm font-medium leading-snug text-muted-foreground">{isArabic ? "نشطون الآن" : "Recently active"}</p>
+              <p className="mt-1 text-sm font-medium leading-snug text-muted-foreground">{isArabic ? "المندوبون النشطون" : "Active representatives"}</p>
             </div>
             <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-primary" aria-hidden="true"><Users className="size-6" /></span>
           </CardContent>
@@ -152,9 +176,8 @@ export function MedicalRepManagerOverview() {
       </div>
 
       <Card className="rounded-2xl shadow-sm">
-        <SectionTitle icon={BarChart3}>{isArabic ? "تحليل الزيارات" : "Visit activity"}</SectionTitle>
+        <SectionTitle icon={BarChart3} badge={isArabic ? "هذا الأسبوع" : "This week"}>{isArabic ? "تحليل الزيارات (آخر 7 أيام)" : "Visit analysis (last 7 days)"}</SectionTitle>
         <CardContent className="px-4 pb-5 pt-4 sm:px-5">
-          <p className="mb-5 text-sm text-muted-foreground">{isArabic ? "آخر 7 أيام" : "Last 7 days"}</p>
           <div className="grid grid-cols-7 items-end gap-2" role="img" aria-label={isArabic ? "مخطط الزيارات اليومية خلال آخر سبعة أيام" : "Daily visits over the last seven days"}>
             {week.map((day) => (
               <div key={day.key} className="flex min-w-0 flex-col items-center gap-2 text-center">
@@ -172,15 +195,29 @@ export function MedicalRepManagerOverview() {
       <Card className="rounded-2xl shadow-sm">
         <SectionTitle icon={MessageSquareText}>{isArabic ? "أحدث الرسائل غير المقروءة" : "Latest unread messages"}</SectionTitle>
         <CardContent className="px-4 pb-5 pt-3 sm:px-5">
-          {unreadRequests.length ? (
+          {unreadMessages.length ? (
             <ul className="flex flex-col divide-y divide-border">
-              {unreadRequests.map((request) => (
-                <li key={request.id} className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-0">
+              {unreadMessages.map((message) => (
+                <li key={message.id} className="flex flex-col gap-3 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{request.promoterName}</p>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{request.reason || (isArabic ? "طلب جديد من مندوب الدعاية" : "New request from a representative")}</p>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="truncate text-sm font-semibold">{message.promoterName}</p>
+                      <time className="shrink-0 text-xs text-muted-foreground" dateTime={message.createdAt}>{formatTime(message.createdAt, locale)}</time>
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{message.text}</p>
                   </div>
-                  <time className="shrink-0 pt-0.5 text-xs text-muted-foreground" dateTime={request.requestedAt}>{formatTime(request.requestedAt, locale)}</time>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 self-start"
+                    disabled={markingMessageId === message.id}
+                    onClick={() => void markMessageRead(message.id)}
+                    aria-label={isArabic ? `تعليم رسالة ${message.promoterName} كمقروءة` : `Mark ${message.promoterName}'s message as read`}
+                  >
+                    <Check aria-hidden="true" />
+                    {markingMessageId === message.id ? (isArabic ? "جارٍ التحديث" : "Updating") : (isArabic ? "تمت القراءة" : "Mark read")}
+                  </Button>
                 </li>
               ))}
             </ul>
