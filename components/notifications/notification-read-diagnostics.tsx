@@ -12,7 +12,7 @@ export function NotificationReadDiagnostics({ diagnostic, isArabic }: Notificati
   const returnedRow = diagnostic?.returnedRows[0]
 
   return (
-    <details open className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm">
+    <details className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm">
       <summary className="cursor-pointer font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {label("تشخيص آخر تحديث للإشعار", "Latest notification update diagnostics")}
       </summary>
