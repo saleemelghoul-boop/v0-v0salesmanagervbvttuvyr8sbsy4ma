@@ -47,7 +47,13 @@ export default function HomePage() {
   }
 
   if (isDentalCenterAccount(user)) {
-    return hasPortalOrigin() ? <DentalCenterDashboard /> : <CenterPortalRedirect />
+    return hasPortalOrigin() ? (
+      <NotificationProvider userId={user.id}>
+        <DentalCenterDashboard />
+      </NotificationProvider>
+    ) : (
+      <CenterPortalRedirect />
+    )
   }
 
   return (

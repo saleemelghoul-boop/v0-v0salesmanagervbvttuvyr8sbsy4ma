@@ -1,4 +1,5 @@
 import { supabase } from "./supabase-client"
+import { toast } from "sonner"
 import {
   CENTER_PROFILE_EMAIL_PREFIX,
   DENTAL_CENTER_ROLE,
@@ -77,6 +78,15 @@ export interface Notification {
   is_read: boolean
   created_at?: string
   related_order_id?: string | null
+}
+
+export interface NotificationReadDiagnostic {
+  notificationId: string
+  sessionUserId: string
+  affectedCount: number | null
+  dataLength: number
+  returnedRows: Array<{ id: string; user_id: string | null; is_read: boolean }>
+  error: { message: string; code?: string; details?: string; hint?: string } | null
 }
 
 export interface ProductGroup {
@@ -1405,7 +1415,7 @@ class Database {
       .order("created_at", { ascending: false })
 
     if (options?.userId) {
-      query = query.or(`user_id.eq.${options.userId},user_id.is.null`)
+      query = query.eq("user_id", options.userId)
     }
 
     if (options?.unreadOnly) {
@@ -1418,16 +1428,86 @@ class Database {
       query = query.limit(50) // Default limit
     }
 
-    const { data } = await query
+    const { data, error } = await query
+    if (error) {
+      console.error("[v0] Error fetching notifications:", error)
+      throw error
+    }
     return data || []
   }
 
   async addNotification(notification: Notification): Promise<void> {
-    await supabase.from("notifications").insert(notification)
+    const { error } = await supabase.from("notifications").insert(notification)
+    if (error) {
+      console.error("[v0] Error adding notification:", error)
+      toast.error("تعذر إضافة الإشعار")
+    }
   }
 
-  async markNotificationAsRead(notificationId: string): Promise<void> {
-    await supabase.from("notifications").update({ is_read: true }).eq("id", notificationId)
+  async markNotificationAsRead(notificationId: string, userId: string): Promise<NotificationReadDiagnostic> {
+    const { data, count, error } = await supabase
+      .from("notifications")
+      .update({ is_read: true }, { count: "exact" })
+      .eq("id", notificationId)
+      .eq("user_id", userId)
+      .select("id, user_id, is_read")
+
+    const hasUpdatedRow = Boolean(data?.some((row) => row.is_read === true && row.user_id === userId))
+    const diagnosticError = error
+      ? {
+          message: error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint,
+        }
+      : !hasUpdatedRow
+        ? { message: "Notification was not found for this session user or could not be updated" }
+        : null
+    const diagnostic: NotificationReadDiagnostic = {
+      notificationId,
+      sessionUserId: userId,
+      affectedCount: count,
+      dataLength: data?.length ?? 0,
+      returnedRows: (data ?? []).map(({ id, user_id, is_read }) => ({ id, user_id, is_read })),
+      error: diagnosticError,
+    }
+
+    console.info("[v0] markNotificationAsRead result", {
+      notificationId,
+      sessionUserId: userId,
+      affectedCount: count,
+      dataLength: data?.length ?? 0,
+      returnedRows: (data ?? []).map(({ id, user_id, is_read }) => ({
+        id,
+        user_id,
+        is_read,
+        userIdMatchesSession: user_id === userId,
+      })),
+      error: error ?? (diagnosticError ? new Error(diagnosticError.message) : null),
+    })
+
+    if (error || diagnosticError) {
+      console.error("[v0] Error marking notification as read:", error ?? diagnosticError)
+    }
+
+    return diagnostic
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const { count, error } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("is_read", false)
+      .neq("type", "broadcast")
+      .not("type", "in", `(${PROMOTER_NOTIFICATION_TYPES.map((type) => `"${type}"`).join(",")})`)
+
+    if (error) {
+      console.error("[v0] Error fetching unread notification count:", error)
+      throw error
+    }
+
+    return count ?? 0
   }
 
   async deleteNotification(notificationId: string): Promise<void> {

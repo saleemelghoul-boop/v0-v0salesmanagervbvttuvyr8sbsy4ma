@@ -44,6 +44,7 @@ export function NotificationsView() {
   const { user } = useAuth()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [greeting, setGreeting] = useState(getTimeBasedGreeting())
 
   useEffect(() => {
@@ -77,10 +78,11 @@ export function NotificationsView() {
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
       setNotifications(myNotifications)
+      setLoadError(false)
       setLoading(false)
     } catch (error) {
-      console.error("Error loading notifications:", error)
-      setNotifications([])
+      console.error("[v0] Error loading notifications:", error)
+      setLoadError(true)
       setLoading(false)
     }
   }
@@ -192,6 +194,20 @@ export function NotificationsView() {
           <p className="mt-2 text-sm text-muted-foreground">جاري التحميل...</p>
         </div>
       </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <Card role="alert" className="border-destructive/40 bg-destructive/5">
+        <CardContent className="flex flex-col items-start gap-3 p-5">
+          <p className="font-semibold text-destructive">تعذر تحميل الإشعارات</p>
+          <p className="text-sm text-muted-foreground">تحقق من الاتصال ثم حاول مرة أخرى.</p>
+          <Button size="sm" variant="outline" onClick={() => void loadNotifications()}>
+            إعادة المحاولة
+          </Button>
+        </CardContent>
+      </Card>
     )
   }
 

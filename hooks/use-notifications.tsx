@@ -2,30 +2,27 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import useSWR from "swr"
-import { db } from "@/lib/database"
+import { toast } from "sonner"
+import { db, type NotificationReadDiagnostic } from "@/lib/database"
 
-// Separate fetcher for notifications only - broadcast messages use global cache
-const fetchNotifications = async () => {
-  try {
-    return await db.getNotifications()
-  } catch (error) {
-    return []
-  }
-}
+// Fetch only unread notifications so the list and database-backed badge stay aligned.
+const fetchNotifications = (userId: string) => db.getNotifications({ userId, unreadOnly: true })
 
 export function useNotifications(userId: string) {
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const [lastReadDiagnostic, setLastReadDiagnostic] = useState<NotificationReadDiagnostic | null>(null)
   const userIdRef = useRef(userId)
 
   // Keep ref in sync
   useEffect(() => {
     userIdRef.current = userId
+    setLastReadDiagnostic(null)
   }, [userId])
 
   // Use SWR for notifications with longer cache time
-  const { data: notifications = [], mutate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     userId ? `notifications-${userId}` : null,
-    fetchNotifications,
+    () => fetchNotifications(userId),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
@@ -36,22 +33,123 @@ export function useNotifications(userId: string) {
   )
 
   // Calculate unread count from cached data
-  const unreadCount = notifications.filter(
-    (n) => n.user_id === userId && !n.is_read
-  ).length
+  const notifications = (data ?? []).filter(
+    (notification) =>
+      notification.user_id === userId &&
+      notification.type !== "broadcast" &&
+      notification.is_read !== true,
+  )
+  const listUnreadCount = notifications.filter((notification) => notification.is_read === false).length
+  const { data: persistedUnreadCount, mutate: mutateUnreadCount } = useSWR(
+    userId ? `notification-count-${userId}` : null,
+    () => db.getUnreadNotificationCount(userId),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      dedupingInterval: 60000,
+      errorRetryCount: 1,
+      refreshInterval: 120000,
+    },
+  )
+  const unreadCount = persistedUnreadCount ?? listUnreadCount
 
-  // Refresh function
-  const refreshNotifications = useCallback(() => {
-    mutate()
-  }, [mutate])
+  const markAsRead = useCallback(async (notificationId: string) => {
+    const current = data ?? []
+    const notification = current.find((item) => item.id === notificationId)
+    if (!notification) return
+
+    console.info("[v0] markAsRead identity check", {
+      appSessionUserId: userId,
+      notificationId,
+      notificationUserId: notification.user_id,
+      userIdMatchesSession: notification.user_id === userId,
+      alreadyRead: notification.is_read,
+    })
+
+    if (notification.user_id !== userId || notification.is_read) return
+
+    const updated = current.map((item) =>
+      item.id === notificationId ? { ...item, is_read: true } : item,
+    )
+    await mutate(updated, { revalidate: false })
+    await mutateUnreadCount((currentCount) => Math.max(0, (currentCount ?? unreadCount) - 1), {
+      revalidate: false,
+    })
+
+    const event = new CustomEvent("foramen:notifications-updated", {
+      detail: { userId, notificationId, isRead: true },
+    })
+    window.dispatchEvent(event)
+
+    try {
+      const diagnostic = await db.markNotificationAsRead(notificationId, userId)
+      setLastReadDiagnostic(diagnostic)
+      if (diagnostic.error) throw new Error(diagnostic.error.message)
+    } catch (error) {
+      await mutate(current, { revalidate: false })
+      await mutateUnreadCount(unreadCount, { revalidate: false })
+      window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
+        detail: { userId, notificationId, isRead: false },
+      }))
+      const message = error instanceof Error ? error.message : "Unknown database error"
+      setLastReadDiagnostic((diagnostic) => diagnostic?.notificationId === notificationId
+        ? { ...diagnostic, error: diagnostic.error ?? { message } }
+        : {
+            notificationId,
+            sessionUserId: userId,
+            affectedCount: null,
+            dataLength: 0,
+            returnedRows: [],
+            error: { message },
+          })
+      console.error("[v0] Could not persist notification read state:", error)
+      toast.error(`تعذر حفظ قراءة الإشعار: ${message}`)
+      return
+    }
+
+    try {
+      const syncedUnreadCount = await db.getUnreadNotificationCount(userId)
+      console.info("[v0] markAsRead unread count sync", {
+        source: "public.notifications",
+        appSessionUserId: userId,
+        unreadCount: syncedUnreadCount,
+      })
+      await mutateUnreadCount(syncedUnreadCount, { revalidate: false })
+      window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
+        detail: { userId, notificationId, isRead: true, unreadCount: syncedUnreadCount },
+      }))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown database error"
+      console.error("[v0] Could not sync unread notification count:", error)
+      toast.error(`تم حفظ القراءة، لكن تعذرت مزامنة عدّاد الإشعارات: ${message}`)
+    }
+  }, [data, mutate, mutateUnreadCount, unreadCount, userId])
+
+  // Refresh the unread list and its badge from their database-backed fetchers together.
+  const refreshNotifications = useCallback(async () => {
+    await Promise.all([mutate(), mutateUnreadCount()])
+  }, [mutate, mutateUnreadCount])
 
   useEffect(() => {
-    const handleUpdated = () => {
-      void mutate()
+    const handleUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string; notificationId?: string; isRead?: boolean; unreadCount?: number }>).detail
+      if (typeof detail?.unreadCount === "number" && Number.isFinite(detail.unreadCount) && detail.userId === userId) {
+        void mutateUnreadCount(detail.unreadCount, { revalidate: false })
+      }
+      if (!detail?.notificationId || detail.userId !== userId || typeof detail.isRead !== "boolean") {
+        void mutate()
+        return
+      }
+
+      void mutate((current = []) => current.map((notification) =>
+        notification.id === detail.notificationId
+          ? { ...notification, is_read: detail.isRead! }
+          : notification,
+      ), { revalidate: false })
     }
     window.addEventListener("foramen:notifications-updated", handleUpdated)
     return () => window.removeEventListener("foramen:notifications-updated", handleUpdated)
-  }, [mutate])
+  }, [mutate, mutateUnreadCount, userId])
 
   // Set app badge
   useEffect(() => {
@@ -65,5 +163,15 @@ export function useNotifications(userId: string) {
     }
   }, [unreadCount, unreadMessages])
 
-  return { unreadCount, unreadMessages, refreshNotifications }
+  return {
+    notifications,
+    unreadCount,
+    unreadMessages,
+    error,
+    isLoading,
+    isValidating,
+    refreshNotifications,
+    markAsRead,
+    lastReadDiagnostic,
+  }
 }

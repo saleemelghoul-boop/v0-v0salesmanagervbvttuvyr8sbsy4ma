@@ -75,6 +75,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
   const [prefsLoaded, setPrefsLoaded] = useState(false)
 
   const seenRef = useRef<Set<string>>(new Set())
+  const optimisticReadIdsRef = useRef<Set<string>>(new Set())
   const baselineReadyRef = useRef(false)
   const pollingRef = useRef(false)
 
@@ -83,7 +84,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
 
     try {
       const [notifications, broadcastMessages, transfers] = await Promise.all([
-        db.getNotifications(),
+        db.getNotifications({ userId }),
         db.getBroadcastMessages(),
         db.getPendingBankTransfers(),
       ])
@@ -102,6 +103,7 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
       const pendingCount = transfers.filter((t) => t.status === "pending").length
 
       setUnreadCount(myUnread)
+      optimisticReadIdsRef.current.clear()
       setUnreadMessages(activeMessages)
       setPendingTransfers(pendingCount)
 
@@ -117,6 +119,17 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
       console.error("[v0] Error refreshing notifications:", error)
     }
   }, [userId])
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || typeof navigator.setAppBadge !== "function") return
+
+    const totalBadge = unreadCount + unreadMessages + pendingTransfers
+    if (totalBadge > 0) {
+      void navigator.setAppBadge(totalBadge)
+    } else {
+      void navigator.clearAppBadge?.()
+    }
+  }, [unreadCount, unreadMessages, pendingTransfers])
 
   const syncPermissionState = useCallback(() => {
     const next = detectNotificationState()
@@ -216,7 +229,31 @@ export function NotificationProvider({ children, userId }: { children: ReactNode
     if (!userId) return
     void refreshNotifications()
     const interval = window.setInterval(() => void refreshNotifications(), COUNT_REFRESH_INTERVAL_MS)
-    const handleUpdated = () => void refreshNotifications()
+    const handleUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        userId?: string
+        notificationId?: string
+        isRead?: boolean
+        unreadCount?: number
+      }>).detail
+
+      if (detail?.userId === userId && detail.notificationId && typeof detail.isRead === "boolean") {
+        if (typeof detail.unreadCount === "number" && Number.isFinite(detail.unreadCount)) {
+          optimisticReadIdsRef.current.delete(detail.notificationId)
+          setUnreadCount(detail.unreadCount)
+        } else if (detail.isRead) {
+          if (!optimisticReadIdsRef.current.has(detail.notificationId)) {
+            optimisticReadIdsRef.current.add(detail.notificationId)
+            setUnreadCount((count) => Math.max(0, count - 1))
+          }
+        } else if (optimisticReadIdsRef.current.delete(detail.notificationId)) {
+          setUnreadCount((count) => count + 1)
+        }
+        return
+      }
+
+      void refreshNotifications()
+    }
     window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated)
     return () => {
       window.clearInterval(interval)
