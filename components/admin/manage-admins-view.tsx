@@ -1,13 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { db, type User, type AdminPermission } from "@/lib/database"
+import { db, type User, type AdminPermission, type UserRole } from "@/lib/database"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UserPlus, Edit, Trash2, Shield, ShieldCheck, AlertTriangle } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 
@@ -32,6 +32,7 @@ export function ManageAdminsView() {
     email: "", // إضافة البريد الإلكتروني
     security_question: "", // إضافة سؤال الأمان
     security_answer: "", // إضافة جواب سؤال الأمان
+    role: "admin" as Extract<UserRole, "admin" | "medical_rep_manager">,
     admin_permission: "full" as AdminPermission,
   })
 
@@ -41,7 +42,9 @@ export function ManageAdminsView() {
 
   const loadAdmins = async () => {
     const users = await db.getUsers()
-    const adminUsers = Array.isArray(users) ? users.filter((u) => u.role === "admin") : []
+    const adminUsers = Array.isArray(users)
+      ? users.filter((u) => u.role === "admin" || u.role === "medical_rep_manager")
+      : []
     setAdmins(adminUsers)
   }
 
@@ -70,9 +73,9 @@ export function ManageAdminsView() {
       email: newAdmin.email,
       security_question: newAdmin.security_question,
       security_answer: newAdmin.security_answer,
-      role: "admin",
+      role: newAdmin.role,
       is_active: true,
-      admin_permission: newAdmin.admin_permission,
+      ...(newAdmin.role === "admin" ? { admin_permission: newAdmin.admin_permission } : {}),
     })
 
     setNewAdmin({
@@ -83,6 +86,7 @@ export function ManageAdminsView() {
       email: "",
       security_question: "",
       security_answer: "",
+      role: "admin",
       admin_permission: "full",
     })
     setIsAddDialogOpen(false)
@@ -97,7 +101,7 @@ export function ManageAdminsView() {
       password: editingAdmin.password,
       full_name: editingAdmin.full_name,
       phone: editingAdmin.phone,
-      admin_permission: editingAdmin.admin_permission,
+      ...(editingAdmin.role === "admin" ? { admin_permission: editingAdmin.admin_permission } : {}),
     })
 
     setEditingAdmin(null)
@@ -219,19 +223,36 @@ export function ManageAdminsView() {
       )}
 
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">إدارة المديرين</h2>
+        <h2 className="text-xl font-semibold">إدارة الحسابات الإدارية</h2>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
             <Button className="gap-2">
               <UserPlus className="h-4 w-4" />
-              إضافة مدير جديد
+              إضافة حساب
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>إضافة مدير جديد</DialogTitle>
+              <DialogTitle>إضافة حساب إداري</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>نوع الحساب *</Label>
+                <Select
+                  value={newAdmin.role}
+                  onValueChange={(value: Extract<UserRole, "admin" | "medical_rep_manager">) =>
+                    setNewAdmin({ ...newAdmin, role: value })
+                  }
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="admin">مدير النظام</SelectItem>
+                      <SelectItem value="medical_rep_manager">مدير المندوبين الطبيين</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="space-y-2">
                 <Label>الاسم الكامل *</Label>
                 <Input
@@ -291,21 +312,23 @@ export function ManageAdminsView() {
                   placeholder="أدخل الجواب"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>الصلاحيات *</Label>
-                <Select
-                  value={newAdmin.admin_permission}
-                  onValueChange={(value: AdminPermission) => setNewAdmin({ ...newAdmin, admin_permission: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="full">صلاحيات كاملة</SelectItem>
-                    <SelectItem value="orders_only">استلام الطلبيات فقط</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              {newAdmin.role === "admin" && (
+                <div className="space-y-2">
+                  <Label>الصلاحيات *</Label>
+                  <Select
+                    value={newAdmin.admin_permission}
+                    onValueChange={(value: AdminPermission) => setNewAdmin({ ...newAdmin, admin_permission: value })}
+                  >
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="full">صلاحيات كاملة</SelectItem>
+                        <SelectItem value="orders_only">استلام الطلبيات فقط</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
@@ -360,7 +383,11 @@ export function ManageAdminsView() {
                   <p className="text-sm text-muted-foreground">@{admin.username}</p>
                   {admin.phone && <p className="text-xs text-muted-foreground">{admin.phone}</p>}
                   <div className="mt-1">
-                    {admin.admin_permission === "full" ? (
+                    {admin.role === "medical_rep_manager" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                        مدير المندوبين الطبيين
+                      </span>
+                    ) : admin.admin_permission === "full" ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
                         صلاحيات كاملة
                       </span>
@@ -472,7 +499,7 @@ export function ManageAdminsView() {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>تعديل بيانات المدير</DialogTitle>
+              <DialogTitle>{editingAdmin.role === "medical_rep_manager" ? "تعديل بيانات مدير المندوبين الطبيين" : "تعديل بيانات المدير"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
@@ -530,23 +557,25 @@ export function ManageAdminsView() {
                   placeholder="أدخل الجواب"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>الصلاحيات *</Label>
-                <Select
-                  value={editingAdmin.admin_permission}
-                  onValueChange={(value: AdminPermission) =>
-                    setEditingAdmin({ ...editingAdmin, admin_permission: value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="full">صلاحيات كاملة</SelectItem>
-                    <SelectItem value="orders_only">استلام الطلبيات فقط</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              {editingAdmin.role === "admin" && (
+                <div className="space-y-2">
+                  <Label>الصلاحيات *</Label>
+                  <Select
+                    value={editingAdmin.admin_permission}
+                    onValueChange={(value: AdminPermission) =>
+                      setEditingAdmin({ ...editingAdmin, admin_permission: value })
+                    }
+                  >
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="full">صلاحيات كاملة</SelectItem>
+                        <SelectItem value="orders_only">استلام الطلبيات فقط</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
