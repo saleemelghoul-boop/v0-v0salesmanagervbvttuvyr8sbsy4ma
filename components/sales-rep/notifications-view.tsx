@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { useAuth } from "@/lib/auth-context"
-import { db, type Notification } from "@/lib/database"
+import { db } from "@/lib/database"
+import { useNotifications } from "@/hooks/use-notifications"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Bell, CheckCircle2, CreditCard, Package, PencilLine, Trash2, XCircle } from "lucide-react"
@@ -42,55 +43,28 @@ const parseBroadcastMessage = (message: string): { text: string; sentAt: string;
 
 export function NotificationsView() {
   const { user } = useAuth()
-  const [notifications, setNotifications] = useState<Notification[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
+  const {
+    notifications,
+    unreadCount,
+    error: notificationsError,
+    isLoading: loading,
+    refreshNotifications,
+    removeNotifications,
+  } = useNotifications(user?.id ?? "", { includeRead: true })
   const [greeting, setGreeting] = useState(getTimeBasedGreeting())
 
   useEffect(() => {
-    if (!user?.id) return
-
-    loadNotifications()
-    // Reduce polling frequency to 120 seconds to prevent overload
-    const interval = setInterval(loadNotifications, 120000)
-    const handleRealtimeUpdate = () => void loadNotifications()
-    window.addEventListener("foramen:notifications-updated", handleRealtimeUpdate)
-
     const greetingInterval = setInterval(() => {
       setGreeting(getTimeBasedGreeting())
     }, 60000)
 
-    return () => {
-      clearInterval(interval)
-      clearInterval(greetingInterval)
-      window.removeEventListener("foramen:notifications-updated", handleRealtimeUpdate)
-    }
-  }, [user?.id])
-
-  const loadNotifications = async () => {
-    try {
-      const allNotifications = await db.getNotifications()
-
-      const safeNotifications = Array.isArray(allNotifications) ? allNotifications : []
-
-      const myNotifications = safeNotifications
-        .filter((n) => n.user_id === user?.id && n.type !== "broadcast")
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-
-      setNotifications(myNotifications)
-      setLoadError(false)
-      setLoading(false)
-    } catch (error) {
-      console.error("[v0] Error loading notifications:", error)
-      setLoadError(true)
-      setLoading(false)
-    }
-  }
+    return () => clearInterval(greetingInterval)
+  }, [])
 
   const markAsRead = async (notificationId: string) => {
     try {
       await db.deleteNotification(notificationId)
-      setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
+      await removeNotifications([notificationId])
     } catch (error) {
       console.error("Error marking notification as read:", error)
     }
@@ -98,11 +72,13 @@ export function NotificationsView() {
 
   const markAllAsRead = async () => {
     try {
-      const unreadNotifications = notifications.filter((n) => !n.is_read)
-      for (const n of unreadNotifications) {
-        await db.deleteNotification(n.id)
+      const unreadNotificationIds = notifications.flatMap((notification) =>
+        !notification.is_read && notification.id ? [notification.id] : [],
+      )
+      for (const notificationId of unreadNotificationIds) {
+        await db.deleteNotification(notificationId)
       }
-      setNotifications([])
+      await removeNotifications(unreadNotificationIds)
     } catch (error) {
       console.error("Error marking all as read:", error)
     }
@@ -113,7 +89,7 @@ export function NotificationsView() {
 
     try {
       await db.deleteNotification(notificationId)
-      setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
+      await removeNotifications([notificationId])
     } catch (error) {
       console.error("Error deleting notification:", error)
     }
@@ -197,13 +173,13 @@ export function NotificationsView() {
     )
   }
 
-  if (loadError) {
+  if (notificationsError) {
     return (
       <Card role="alert" className="border-destructive/40 bg-destructive/5">
         <CardContent className="flex flex-col items-start gap-3 p-5">
           <p className="font-semibold text-destructive">تعذر تحميل الإشعارات</p>
           <p className="text-sm text-muted-foreground">تحقق من الاتصال ثم حاول مرة أخرى.</p>
-          <Button size="sm" variant="outline" onClick={() => void loadNotifications()}>
+          <Button size="sm" variant="outline" onClick={() => void refreshNotifications()}>
             إعادة المحاولة
           </Button>
         </CardContent>
@@ -211,18 +187,16 @@ export function NotificationsView() {
     )
   }
 
-  const unreadNotifications = notifications.filter((n) => !n.is_read)
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold">الإشعارات</h2>
           <p className="text-sm text-muted-foreground">
-            {unreadNotifications.length > 0 ? `${unreadNotifications.length} إشعار جديد` : "لا توجد إشعارات جديدة"}
+            {unreadCount > 0 ? `${unreadCount} إشعار جديد` : "لا توجد إشعارات جديدة"}
           </p>
         </div>
-        {unreadNotifications.length > 0 && (
+        {unreadCount > 0 && (
           <Button size="sm" variant="outline" onClick={markAllAsRead}>
             تحديد الكل كمقروء
           </Button>
@@ -263,21 +237,21 @@ export function NotificationsView() {
                           <p className="mt-1 text-sm text-muted-foreground">{notification.message}</p>
 
                           <p className="mt-2 text-xs text-muted-foreground">
-                            {new Date(notification.created_at).toLocaleString("ar-SA")}
+                            {notification.created_at ? new Date(notification.created_at).toLocaleString("ar-SA") : ""}
                           </p>
                         </div>
                       </div>
 
                       <div className="mt-2 flex gap-2">
                         {!notification.is_read && (
-                          <Button size="sm" variant="ghost" onClick={() => markAsRead(notification.id)}>
+                          <Button size="sm" variant="ghost" onClick={() => notification.id && markAsRead(notification.id)}>
                             تحديد كمقروء
                           </Button>
                         )}
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => deleteNotification(notification.id)}
+                          onClick={() => notification.id && deleteNotification(notification.id)}
                           className="text-red-500 hover:text-red-600"
                         >
                           <Trash2 className="ml-1 h-4 w-4" />

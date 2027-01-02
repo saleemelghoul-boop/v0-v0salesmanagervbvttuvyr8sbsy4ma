@@ -5,10 +5,11 @@ import useSWR from "swr"
 import { toast } from "sonner"
 import { db, type NotificationReadDiagnostic } from "@/lib/database"
 
-// Fetch only unread notifications so the list and database-backed badge stay aligned.
-const fetchNotifications = (userId: string) => db.getNotifications({ userId, unreadOnly: true })
+const fetchNotifications = (userId: string, includeRead: boolean) =>
+  db.getNotifications({ userId, unreadOnly: !includeRead })
 
-export function useNotifications(userId: string) {
+export function useNotifications(userId: string, options: { includeRead?: boolean } = {}) {
+  const includeRead = options.includeRead ?? false
   const [unreadMessages, setUnreadMessages] = useState(0)
   const [lastReadDiagnostic, setLastReadDiagnostic] = useState<NotificationReadDiagnostic | null>(null)
   const userIdRef = useRef(userId)
@@ -21,8 +22,8 @@ export function useNotifications(userId: string) {
 
   // Use SWR for notifications with longer cache time
   const { data, error, isLoading, isValidating, mutate } = useSWR(
-    userId ? `notifications-${userId}` : null,
-    () => fetchNotifications(userId),
+    userId ? `notifications-${userId}${includeRead ? "-all" : ""}` : null,
+    () => fetchNotifications(userId, includeRead),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
@@ -37,7 +38,7 @@ export function useNotifications(userId: string) {
     (notification) =>
       notification.user_id === userId &&
       notification.type !== "broadcast" &&
-      notification.is_read !== true,
+      (includeRead || notification.is_read !== true),
   )
   const listUnreadCount = notifications.filter((notification) => notification.is_read === false).length
   const { data: persistedUnreadCount, mutate: mutateUnreadCount } = useSWR(
@@ -51,7 +52,7 @@ export function useNotifications(userId: string) {
       refreshInterval: 120000,
     },
   )
-  const unreadCount = persistedUnreadCount ?? listUnreadCount
+  const unreadCount = includeRead ? listUnreadCount : persistedUnreadCount ?? listUnreadCount
 
   const markAsRead = useCallback(async (notificationId: string) => {
     const current = data ?? []
@@ -130,6 +131,14 @@ export function useNotifications(userId: string) {
     await Promise.all([mutate(), mutateUnreadCount()])
   }, [mutate, mutateUnreadCount])
 
+  const removeNotifications = useCallback(async (notificationIds: string[]) => {
+    const removedIds = new Set(notificationIds)
+    await mutate(
+      (current = []) => current.filter((notification) => !notification.id || !removedIds.has(notification.id)),
+      { revalidate: false },
+    )
+  }, [mutate])
+
   useEffect(() => {
     const handleUpdated = (event: Event) => {
       const detail = (event as CustomEvent<{ userId?: string; notificationId?: string; isRead?: boolean; unreadCount?: number }>).detail
@@ -171,6 +180,7 @@ export function useNotifications(userId: string) {
     isLoading,
     isValidating,
     refreshNotifications,
+    removeNotifications,
     markAsRead,
     lastReadDiagnostic,
   }
