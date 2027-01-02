@@ -6,7 +6,7 @@ import { db } from "@/lib/database"
 import { useNotifications } from "@/hooks/use-notifications"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Bell, CheckCircle2, CreditCard, Package, PencilLine, Trash2, XCircle } from "lucide-react"
+import { Bell, CheckCheck, CheckCircle2, CreditCard, Package, PencilLine, Trash2, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const getTimeBasedGreeting = (): { ar: string; en: string } => {
@@ -197,7 +197,8 @@ export function NotificationsView() {
           </p>
         </div>
         {unreadCount > 0 && (
-          <Button size="sm" variant="outline" onClick={markAllAsRead}>
+          <Button size="sm" variant="outline" onClick={markAllAsRead} className="gap-2">
+            <CheckCheck data-icon="inline-start" aria-hidden="true" />
             تحديد الكل كمقروء
           </Button>
         )}
