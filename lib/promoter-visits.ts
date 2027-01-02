@@ -2181,8 +2181,8 @@ export function formatVisitDay(iso: string): string {
 export function buildPromoterWhatsAppUrl(visit: PromoterVisit, noteOverride?: string): string {
   const note = cleanNote(noteOverride ?? visit.note)
   const lines = [
-    "زيارة دعاية",
-    `المندوب: ${visit.promoterName}`,
+    "🧑‍⚕️ زيارة دعاية",
+    `الطبيب: ${visit.promoterName}`,
     `المركز: ${visit.centerName || "غير محدد"}`,
     `الموقع: ${getVisitMapUrl(visit)}`,
     `الوقت: ${formatVisitDateTime(visit.visitedAt)}`,
