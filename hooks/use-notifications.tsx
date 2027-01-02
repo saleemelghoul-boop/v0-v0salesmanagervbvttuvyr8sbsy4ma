@@ -5,8 +5,8 @@ import useSWR from "swr"
 import { toast } from "sonner"
 import { db, type NotificationReadDiagnostic } from "@/lib/database"
 
-// Separate fetcher for notifications only - broadcast messages use global cache
-const fetchNotifications = (userId: string) => db.getNotifications({ userId })
+// Fetch only unread notifications so the list and database-backed badge stay aligned.
+const fetchNotifications = (userId: string) => db.getNotifications({ userId, unreadOnly: true })
 
 export function useNotifications(userId: string) {
   const [unreadMessages, setUnreadMessages] = useState(0)
@@ -34,9 +34,12 @@ export function useNotifications(userId: string) {
 
   // Calculate unread count from cached data
   const notifications = (data ?? []).filter(
-    (notification) => notification.user_id === userId && notification.type !== "broadcast",
+    (notification) =>
+      notification.user_id === userId &&
+      notification.type !== "broadcast" &&
+      notification.is_read !== true,
   )
-  const listUnreadCount = notifications.filter((notification) => !notification.is_read).length
+  const listUnreadCount = notifications.filter((notification) => notification.is_read === false).length
   const { data: persistedUnreadCount, mutate: mutateUnreadCount } = useSWR(
     userId ? `notification-count-${userId}` : null,
     () => db.getUnreadNotificationCount(userId),
@@ -122,8 +125,10 @@ export function useNotifications(userId: string) {
     }
   }, [data, mutate, mutateUnreadCount, unreadCount, userId])
 
-  // Refresh function
-  const refreshNotifications = useCallback(() => mutate(), [mutate])
+  // Refresh the unread list and its badge from their database-backed fetchers together.
+  const refreshNotifications = useCallback(async () => {
+    await Promise.all([mutate(), mutateUnreadCount()])
+  }, [mutate, mutateUnreadCount])
 
   useEffect(() => {
     const handleUpdated = (event: Event) => {

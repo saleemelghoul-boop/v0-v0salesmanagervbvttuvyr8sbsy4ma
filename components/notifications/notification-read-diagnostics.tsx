@@ -6,6 +6,8 @@ type NotificationReadDiagnosticsProps = {
 }
 
 export function NotificationReadDiagnostics({ diagnostic, isArabic }: NotificationReadDiagnosticsProps) {
+  if (diagnostic && !diagnostic.error) return null
+
   const label = (arabic: string, english: string) => isArabic ? arabic : english
   const returnedRow = diagnostic?.returnedRows[0]
 
