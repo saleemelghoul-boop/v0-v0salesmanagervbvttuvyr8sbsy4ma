@@ -67,7 +67,13 @@ function RepSkeleton() {
   )
 }
 
-export function ManageRepsView() {
+export function ManageRepsView({
+  allowDelete = true,
+  showAccountId = false,
+}: {
+  allowDelete?: boolean
+  showAccountId?: boolean
+}) {
   const { t } = useLanguage()
   const [search, setSearch] = useState("")
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
@@ -381,6 +387,13 @@ export function ManageRepsView() {
                         {rep.username || t("rep.notProvided")}
                       </dd>
                     </div>
+                    {showAccountId && (
+                      <div className="flex items-start gap-2">
+                        <User className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <dt className="sr-only">{t("rep.accountId")}</dt>
+                        <dd className="min-w-0 break-all font-mono text-xs text-muted-foreground" dir="ltr">{rep.id}</dd>
+                      </div>
+                    )}
                     <div className="flex items-start gap-2">
                       <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <dt className="sr-only">{t("rep.phoneLabel")}</dt>
@@ -445,17 +458,19 @@ export function ManageRepsView() {
                       )}
                       {isActive ? t("rep.suspend") : t("rep.activate")}
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-auto min-h-9 whitespace-normal border-destructive/30 px-2 py-2 text-center leading-tight text-destructive hover:bg-destructive/10"
-                      onClick={() => setDeleteRep(rep)}
-                      disabled={busy}
-                    >
-                      <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      {t("rep.deletePermanent")}
-                    </Button>
+                    {allowDelete && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-auto min-h-9 whitespace-normal border-destructive/30 px-2 py-2 text-center leading-tight text-destructive hover:bg-destructive/10"
+                        onClick={() => setDeleteRep(rep)}
+                        disabled={busy}
+                      >
+                        <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        {t("rep.deletePermanent")}
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -479,14 +494,16 @@ export function ManageRepsView() {
           if (!open) setPasswordRep(null)
         }}
       />
-      <RepDeleteDialog
-        rep={deleteRep}
-        open={Boolean(deleteRep)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteRep(null)
-        }}
-        onDeleted={() => mutate()}
-      />
+      {allowDelete && (
+        <RepDeleteDialog
+          rep={deleteRep}
+          open={Boolean(deleteRep)}
+          onOpenChange={(open) => {
+            if (!open) setDeleteRep(null)
+          }}
+          onDeleted={() => mutate()}
+        />
+      )}
     </div>
   )
 }

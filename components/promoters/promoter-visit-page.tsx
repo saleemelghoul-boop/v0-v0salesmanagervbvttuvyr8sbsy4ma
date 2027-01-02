@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { PromoterDecisionBanner } from "@/components/promoters/promoter-decision-banner"
+import { PromoterChatRoom } from "@/components/promoters/promoter-chat-room"
 import { isValidPhoneDigits, normalizePhone } from "@/lib/phone"
 import {
   buildPromoterWhatsAppUrl,
@@ -165,16 +166,19 @@ function BrandFooter() {
   )
 }
 
-function PageFrame({ children, notice }: { children: ReactNode; notice?: ReactNode }) {
+function PageFrame({ children, notice, headerAction }: { children: ReactNode; notice?: ReactNode; headerAction?: ReactNode }) {
   return (
     <main className="flex min-h-[100dvh] flex-col bg-background">
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex h-16 w-full max-w-lg items-center justify-between gap-3 px-4">
           <ForamenLogo className="h-8 w-auto shrink-0 sm:h-9" priority />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-extrabold text-accent-strong">
-            <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
-            مندوبو الدعاية
-          </span>
+          <div className="flex items-center gap-2">
+            {headerAction}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-extrabold text-accent-strong">
+              <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+              مندوبو الدعاية
+            </span>
+          </div>
         </div>
       </header>
       {notice}
@@ -215,6 +219,7 @@ export function PromoterVisitPage() {
   const [identity, setIdentity] = useState<PromoterIdentity | null>(null)
   const [paused, setPaused] = useState(false)
   const [suspended, setSuspended] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
 
   const [mode, setMode] = useState<"identify" | "register" | "code">("identify")
   const [identifier, setIdentifier] = useState("")
@@ -990,7 +995,15 @@ export function PromoterVisitPage() {
   const noteDirty = lastVisit ? postNote.trim() !== lastVisit.note : false
 
   return (
-    <PageFrame notice={paused ? <PausedNotice /> : null}>
+    <PageFrame
+      notice={paused ? <PausedNotice /> : null}
+      headerAction={(
+        <Button type="button" variant="ghost" size="icon" onClick={() => setChatOpen(true)} aria-label="فتح غرفة الدردشة الداخلية">
+          <MessageCircle className="size-4" aria-hidden="true" />
+        </Button>
+      )}
+    >
+      <PromoterChatRoom identity={identity} open={chatOpen} onOpenChange={setChatOpen} />
       <p role="status" className="sr-only">
         {lastVisit ? "تم تسجيل الزيارة بنجاح" : ""}
       </p>

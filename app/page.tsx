@@ -9,6 +9,7 @@ import { ForamenLogo } from "@/components/brand/foramen-logo"
 import { LoginScreen } from "@/components/login-screen"
 import { AdminDashboard } from "@/components/admin-dashboard"
 import { SalesRepDashboard } from "@/components/sales-rep-dashboard"
+import { MedicalRepManagerDashboard } from "@/components/medical-rep-manager-dashboard"
 import { DentalCenterDashboard } from "@/components/dental-center-dashboard"
 import { NotificationProvider } from "@/lib/notification-context"
 
@@ -54,6 +55,10 @@ export default function HomePage() {
     ) : (
       <CenterPortalRedirect />
     )
+  }
+
+  if (user.role === "medical_rep_manager") {
+    return <MedicalRepManagerDashboard />
   }
 
   return (

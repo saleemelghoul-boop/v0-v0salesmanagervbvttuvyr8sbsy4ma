@@ -21,6 +21,8 @@ export const PROMOTER_WHATSAPP_TYPE = "promoter_whatsapp_schedule"
 export const PROMOTER_TARGETS_TYPE = "promoter_target_settings"
 // Leave requests submitted by promoter reps from the visit card.
 export const PROMOTER_LEAVE_TYPE = "promoter_leave_request"
+// Internal text-room messages for medical promotion reps.
+export const PROMOTER_CHAT_MESSAGE_TYPE = "promoter_chat_message"
 // One durable internal decision notice per leave request, keyed by a stable notification id.
 export const PROMOTER_DECISION_NOTIFICATION_TYPE = "promoter_decision_notification"
 export const PROMOTER_NOTIFICATION_TYPES = [
@@ -33,6 +35,7 @@ export const PROMOTER_NOTIFICATION_TYPES = [
   PROMOTER_WHATSAPP_TYPE,
   PROMOTER_TARGETS_TYPE,
   PROMOTER_LEAVE_TYPE,
+  PROMOTER_CHAT_MESSAGE_TYPE,
   PROMOTER_DECISION_NOTIFICATION_TYPE,
 ] as const
 const PAYLOAD_PREFIX = "PV1:"
@@ -198,6 +201,14 @@ export interface PromoterActivityLog {
   submittedAt: string | null
   submitPosition: PromoterActivityPosition | null
   lastActivityAt: string
+}
+
+export interface PromoterChatMessage {
+  id: string
+  promoterName: string
+  text: string
+  createdAt: string
+  isRead: boolean
 }
 
 interface ActivityPositionPayload {
@@ -721,6 +732,100 @@ export async function getPromoterActivityLogs(limit = 5000): Promise<PromoterAct
   return (data || [])
     .map((row) => parseActivityRow(row))
     .filter((activity): activity is PromoterActivityLog => activity !== null)
+}
+
+const PROMOTER_CHAT_PREFIX = "PC1:"
+const MAX_PROMOTER_CHAT_MESSAGE_LENGTH = 1000
+
+function parsePromoterChatRow(row: {
+  id: string
+  message: string | null
+  created_at?: string | null
+  is_read?: boolean | null
+}): PromoterChatMessage | null {
+  if (!row.message?.startsWith(PROMOTER_CHAT_PREFIX) || !row.created_at) return null
+
+  try {
+    const payload = JSON.parse(row.message.slice(PROMOTER_CHAT_PREFIX.length)) as { n?: unknown; t?: unknown }
+    const promoterName = cleanName(payload.n)
+    const text = typeof payload.t === "string" ? payload.t.trim().slice(0, MAX_PROMOTER_CHAT_MESSAGE_LENGTH) : ""
+    if (!promoterName || !text) return null
+    return { id: row.id, promoterName, text, createdAt: row.created_at, isRead: row.is_read === true }
+  } catch {
+    return null
+  }
+}
+
+export async function getPromoterChatMessages(options?: { unreadOnly?: boolean; limit?: number }): Promise<PromoterChatMessage[]> {
+  const requestedLimit = Math.trunc(options?.limit ?? 100)
+  const safeLimit = Math.min(Math.max(requestedLimit || 100, 1), 100)
+  let query = supabase
+    .from("notifications")
+    .select("id, message, created_at, is_read")
+    .eq("type", PROMOTER_CHAT_MESSAGE_TYPE)
+    .order("created_at", { ascending: false })
+    .limit(safeLimit)
+
+  if (options?.unreadOnly) query = query.eq("is_read", false)
+  const { data, error } = await query
+
+  if (error) {
+    console.error("[v0] Error loading promoter chat messages:", error)
+    throw new Error("تعذر تحميل رسائل غرفة الدردشة. حاول مرة أخرى.")
+  }
+
+  return (data || [])
+    .map((row) => parsePromoterChatRow(row))
+    .filter((message): message is PromoterChatMessage => message !== null)
+}
+
+export async function createPromoterChatMessage(identity: PromoterIdentity, message: string): Promise<PromoterChatMessage> {
+  const promoterName = cleanName(identity?.name)
+  const text = typeof message === "string" ? message.trim() : ""
+  if (!promoterName || !text || text.length > MAX_PROMOTER_CHAT_MESSAGE_LENGTH) {
+    throw new Error("نص الرسالة غير صالح.")
+  }
+
+  const access = await getPromoterAccessState(identity)
+  if (!access.exists || access.suspended) throw new Error("لا يمكن إرسال الرسالة بهذا الحساب.")
+
+  const { data, error } = await supabase
+    .from("notifications")
+    .insert({
+      type: PROMOTER_CHAT_MESSAGE_TYPE,
+      message: `${PROMOTER_CHAT_PREFIX}${JSON.stringify({ n: promoterName, t: text })}`,
+      is_read: false,
+      user_id: null,
+    })
+    .select("id, message, created_at, is_read")
+    .single()
+
+  if (error || !data) {
+    console.error("[v0] Error creating promoter chat message:", error)
+    throw new Error("تعذر إرسال الرسالة. حاول مرة أخرى.")
+  }
+
+  const parsed = parsePromoterChatRow(data)
+  if (!parsed) throw new Error("تعذر قراءة الرسالة بعد إرسالها.")
+  return parsed
+}
+
+export async function markPromoterChatMessageRead(messageId: string): Promise<void> {
+  if (typeof messageId !== "string" || !messageId.trim() || messageId.length > MAX_RECORD_ID_LENGTH) {
+    throw new Error("معرّف الرسالة غير صالح.")
+  }
+
+  const { error } = await supabase
+    .from("notifications")
+    .update({ is_read: true })
+    .eq("id", messageId)
+    .eq("type", PROMOTER_CHAT_MESSAGE_TYPE)
+    .eq("is_read", false)
+
+  if (error) {
+    console.error("[v0] Error marking promoter chat message read:", error)
+    throw new Error("تعذر تحديث حالة الرسالة.")
+  }
 }
 
 async function fetchProfileRows() {

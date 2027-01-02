@@ -17,7 +17,8 @@ import { PROMOTER_NOTIFICATION_TYPES } from "./promoter-visits"
 ======================= */
 
 export type OrderStatus = "draft" | "pending" | "printed" | "deleted"
-export type UserRole = "admin" | "sales_rep" | typeof DENTAL_CENTER_ROLE
+export type AdminPermission = "full" | "orders_only"
+export type UserRole = "admin" | "sales_rep" | "medical_rep_manager" | typeof DENTAL_CENTER_ROLE
 
 export interface User {
   id: string
@@ -27,6 +28,8 @@ export interface User {
   is_active: boolean
   admin_permission?: string
   password?: string
+  security_question?: string
+  security_answer?: string
   phone?: string
   email?: string | null
   created_at?: string
@@ -992,6 +995,17 @@ class Database {
   }
 
   /* ---------- Orders ---------- */
+  async getSalesRepPerformanceRows(): Promise<Array<{ sales_rep_id: string; status: string; total: number | null; total_price: number | null }>> {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("sales_rep_id, status, total, total_price")
+      .order("created_at", { ascending: false })
+      .limit(1000)
+
+    if (error) throw error
+    return data || []
+  }
+
   async getOrders(options?: {
     status?: OrderStatus | OrderStatus[]
     limit?: number
