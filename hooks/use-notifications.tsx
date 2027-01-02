@@ -3,18 +3,20 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { db } from "@/lib/database"
+import { db, type NotificationReadDiagnostic } from "@/lib/database"
 
 // Separate fetcher for notifications only - broadcast messages use global cache
 const fetchNotifications = (userId: string) => db.getNotifications({ userId })
 
 export function useNotifications(userId: string) {
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const [lastReadDiagnostic, setLastReadDiagnostic] = useState<NotificationReadDiagnostic | null>(null)
   const userIdRef = useRef(userId)
 
   // Keep ref in sync
   useEffect(() => {
     userIdRef.current = userId
+    setLastReadDiagnostic(null)
   }, [userId])
 
   // Use SWR for notifications with longer cache time
@@ -77,7 +79,9 @@ export function useNotifications(userId: string) {
     window.dispatchEvent(event)
 
     try {
-      await db.markNotificationAsRead(notificationId, userId)
+      const diagnostic = await db.markNotificationAsRead(notificationId, userId)
+      setLastReadDiagnostic(diagnostic)
+      if (diagnostic.error) throw new Error(diagnostic.error.message)
     } catch (error) {
       await mutate(current, { revalidate: false })
       await mutateUnreadCount(unreadCount, { revalidate: false })
@@ -85,6 +89,16 @@ export function useNotifications(userId: string) {
         detail: { userId, notificationId, isRead: false },
       }))
       const message = error instanceof Error ? error.message : "Unknown database error"
+      setLastReadDiagnostic((diagnostic) => diagnostic?.notificationId === notificationId
+        ? { ...diagnostic, error: diagnostic.error ?? { message } }
+        : {
+            notificationId,
+            sessionUserId: userId,
+            affectedCount: null,
+            dataLength: 0,
+            returnedRows: [],
+            error: { message },
+          })
       console.error("[v0] Could not persist notification read state:", error)
       toast.error(`تعذر حفظ قراءة الإشعار: ${message}`)
       return
@@ -144,5 +158,15 @@ export function useNotifications(userId: string) {
     }
   }, [unreadCount, unreadMessages])
 
-  return { notifications, unreadCount, unreadMessages, error, isLoading, isValidating, refreshNotifications, markAsRead }
+  return {
+    notifications,
+    unreadCount,
+    unreadMessages,
+    error,
+    isLoading,
+    isValidating,
+    refreshNotifications,
+    markAsRead,
+    lastReadDiagnostic,
+  }
 }

@@ -5,6 +5,7 @@ import { Bell, CheckCircle2, Package, RefreshCw } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { useNotifications } from "@/hooks/use-notifications"
+import { NotificationReadDiagnostics } from "@/components/notifications/notification-read-diagnostics"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -12,9 +13,16 @@ import { Card, CardContent } from "@/components/ui/card"
 export function AdminNotificationsCenterView() {
   const { user } = useAuth()
   const { language } = useLanguage()
-  const { notifications, unreadCount, error, isLoading, isValidating, refreshNotifications, markAsRead } = useNotifications(
-    user?.id ?? "",
-  )
+  const {
+    notifications,
+    unreadCount,
+    error,
+    isLoading,
+    isValidating,
+    refreshNotifications,
+    markAsRead,
+    lastReadDiagnostic,
+  } = useNotifications(user?.id ?? "")
   const [refreshFailed, setRefreshFailed] = useState(false)
   const isArabic = language === "ar"
 
@@ -117,6 +125,7 @@ export function AdminNotificationsCenterView() {
           })}
         </div>
       )}
+      <NotificationReadDiagnostics diagnostic={lastReadDiagnostic} isArabic={isArabic} />
     </section>
   )
 }

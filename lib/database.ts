@@ -80,6 +80,15 @@ export interface Notification {
   related_order_id?: string | null
 }
 
+export interface NotificationReadDiagnostic {
+  notificationId: string
+  sessionUserId: string
+  affectedCount: number | null
+  dataLength: number
+  returnedRows: Array<{ id: string; user_id: string | null; is_read: boolean }>
+  error: { message: string; code?: string; details?: string; hint?: string } | null
+}
+
 export interface ProductGroup {
   id: string
   name: string
@@ -1435,7 +1444,7 @@ class Database {
     }
   }
 
-  async markNotificationAsRead(notificationId: string, userId: string): Promise<void> {
+  async markNotificationAsRead(notificationId: string, userId: string): Promise<NotificationReadDiagnostic> {
     const { data, count, error } = await supabase
       .from("notifications")
       .update({ is_read: true }, { count: "exact" })
@@ -1443,29 +1452,45 @@ class Database {
       .eq("user_id", userId)
       .select("id, user_id, is_read")
 
+    const hasUpdatedRow = Boolean(data?.some((row) => row.is_read === true && row.user_id === userId))
+    const diagnosticError = error
+      ? {
+          message: error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint,
+        }
+      : !hasUpdatedRow
+        ? { message: "Notification was not found for this session user or could not be updated" }
+        : null
+    const diagnostic: NotificationReadDiagnostic = {
+      notificationId,
+      sessionUserId: userId,
+      affectedCount: count,
+      dataLength: data?.length ?? 0,
+      returnedRows: (data ?? []).map(({ id, user_id, is_read }) => ({ id, user_id, is_read })),
+      error: diagnosticError,
+    }
+
     console.info("[v0] markNotificationAsRead result", {
       notificationId,
       sessionUserId: userId,
       affectedCount: count,
       dataLength: data?.length ?? 0,
-      returnedRows: (data ?? []).map(({ user_id, is_read }) => ({
+      returnedRows: (data ?? []).map(({ id, user_id, is_read }) => ({
+        id,
         user_id,
         is_read,
         userIdMatchesSession: user_id === userId,
       })),
-      error,
+      error: error ?? (diagnosticError ? new Error(diagnosticError.message) : null),
     })
 
-    if (error) {
-      console.error("[v0] Error marking notification as read:", error)
-      throw error
+    if (error || diagnosticError) {
+      console.error("[v0] Error marking notification as read:", error ?? diagnosticError)
     }
 
-    if (!data?.length || !data.some((row) => row.is_read === true && row.user_id === userId)) {
-      const notFoundError = new Error("Notification was not found for this session user or could not be updated")
-      console.error("[v0] Error marking notification as read:", notFoundError)
-      throw notFoundError
-    }
+    return diagnostic
   }
 
   async getUnreadNotificationCount(userId: string): Promise<number> {
