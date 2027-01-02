@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Bell, CheckCircle2, Package, RefreshCw } from "lucide-react"
+import { Bell, CheckCheck, CheckCircle2, Loader2, Package, RefreshCw } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { useNotifications } from "@/hooks/use-notifications"
@@ -29,6 +29,8 @@ export function CenterNotificationsButton() {
     isValidating,
     refreshNotifications,
     markAsRead,
+    markAllAsRead,
+    isMarkingAllRead,
     lastReadDiagnostic,
   } = useNotifications(user?.id ?? "")
   const isArabic = language === "ar"
@@ -64,20 +66,38 @@ export function CenterNotificationsButton() {
           </DialogHeader>
 
           <div className="flex min-h-0 flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge variant="secondary">
                 {isArabic ? `${unreadCount} غير مقروء` : `${unreadCount} unread`}
               </Badge>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void refreshNotifications()}
-                disabled={isValidating || !user?.id}
-              >
-                <RefreshCw data-icon="inline-start" className={isValidating ? "animate-spin" : undefined} aria-hidden="true" />
-                {isArabic ? "تحديث" : "Refresh"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {unreadCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void markAllAsRead()}
+                    disabled={isMarkingAllRead || !user?.id}
+                  >
+                    {isMarkingAllRead ? (
+                      <Loader2 data-icon="inline-start" className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <CheckCheck data-icon="inline-start" aria-hidden="true" />
+                    )}
+                    {isArabic ? "تعيين الكل كمقروء" : "Mark all as read"}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refreshNotifications()}
+                  disabled={isValidating || !user?.id}
+                >
+                  <RefreshCw data-icon="inline-start" className={isValidating ? "animate-spin" : undefined} aria-hidden="true" />
+                  {isArabic ? "تحديث" : "Refresh"}
+                </Button>
+              </div>
             </div>
 
             <div className="max-h-[58dvh] overflow-y-auto overscroll-contain pe-1">

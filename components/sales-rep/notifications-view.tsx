@@ -6,7 +6,7 @@ import { db } from "@/lib/database"
 import { useNotifications } from "@/hooks/use-notifications"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Bell, CheckCircle2, CreditCard, Package, PencilLine, Trash2, XCircle } from "lucide-react"
+import { Bell, CheckCheck, CheckCircle2, CreditCard, Loader2, Package, PencilLine, Trash2, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const getTimeBasedGreeting = (): { ar: string; en: string } => {
@@ -50,7 +50,9 @@ export function NotificationsView() {
     isLoading: loading,
     refreshNotifications,
     removeNotifications,
-  } = useNotifications(user?.id ?? "", { includeRead: true })
+    markAllAsRead: markAllNotificationsAsRead,
+    isMarkingAllRead,
+  } = useNotifications(user?.id ?? "")
   const [greeting, setGreeting] = useState(getTimeBasedGreeting())
 
   useEffect(() => {
@@ -67,20 +69,6 @@ export function NotificationsView() {
       await removeNotifications([notificationId])
     } catch (error) {
       console.error("Error marking notification as read:", error)
-    }
-  }
-
-  const markAllAsRead = async () => {
-    try {
-      const unreadNotificationIds = notifications.flatMap((notification) =>
-        !notification.is_read && notification.id ? [notification.id] : [],
-      )
-      for (const notificationId of unreadNotificationIds) {
-        await db.deleteNotification(notificationId)
-      }
-      await removeNotifications(unreadNotificationIds)
-    } catch (error) {
-      console.error("Error marking all as read:", error)
     }
   }
 
@@ -197,8 +185,13 @@ export function NotificationsView() {
           </p>
         </div>
         {unreadCount > 0 && (
-          <Button size="sm" variant="outline" onClick={markAllAsRead}>
-            تحديد الكل كمقروء
+          <Button size="sm" variant="outline" onClick={() => void markAllNotificationsAsRead()} className="gap-2" disabled={isMarkingAllRead}>
+            {isMarkingAllRead ? (
+              <Loader2 data-icon="inline-start" className="animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCheck data-icon="inline-start" aria-hidden="true" />
+            )}
+            تعيين الكل كمقروء
           </Button>
         )}
       </div>

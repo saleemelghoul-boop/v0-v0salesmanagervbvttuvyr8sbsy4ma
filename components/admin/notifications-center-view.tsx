@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Bell, CheckCircle2, Package, RefreshCw } from "lucide-react"
+import { Bell, CheckCheck, CheckCircle2, Loader2, Package, RefreshCw } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { useLanguage } from "@/lib/language-context"
 import { useNotifications } from "@/hooks/use-notifications"
@@ -21,6 +21,8 @@ export function AdminNotificationsCenterView() {
     isValidating,
     refreshNotifications,
     markAsRead,
+    markAllAsRead,
+    isMarkingAllRead,
     lastReadDiagnostic,
   } = useNotifications(user?.id ?? "")
   const [refreshFailed, setRefreshFailed] = useState(false)
@@ -48,10 +50,20 @@ export function AdminNotificationsCenterView() {
             {isArabic ? `غير مقروء: ${unreadCount}` : `Unread: ${unreadCount}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary" aria-label={isArabic ? `${unreadCount} غير مقروء` : `${unreadCount} unread`}>
             {isArabic ? `${unreadCount} غير مقروء` : `${unreadCount} unread`}
           </Badge>
+          {unreadCount > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={() => void markAllAsRead()} disabled={isMarkingAllRead}>
+              {isMarkingAllRead ? (
+                <Loader2 data-icon="inline-start" className="animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCheck data-icon="inline-start" aria-hidden="true" />
+              )}
+              {isArabic ? "تعيين الكل كمقروء" : "Mark all as read"}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={() => void refresh()} disabled={isValidating}>
             <RefreshCw data-icon="inline-start" className={isValidating ? "animate-spin" : undefined} aria-hidden="true" />
             {isArabic ? "تحديث" : "Refresh"}

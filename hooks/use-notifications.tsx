@@ -11,6 +11,7 @@ const fetchNotifications = (userId: string, includeRead: boolean) =>
 export function useNotifications(userId: string, options: { includeRead?: boolean } = {}) {
   const includeRead = options.includeRead ?? false
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false)
   const [lastReadDiagnostic, setLastReadDiagnostic] = useState<NotificationReadDiagnostic | null>(null)
   const userIdRef = useRef(userId)
 
@@ -126,6 +127,50 @@ export function useNotifications(userId: string, options: { includeRead?: boolea
     }
   }, [data, mutate, mutateUnreadCount, unreadCount, userId])
 
+  const markAllAsRead = useCallback(async () => {
+    if (!userId || isMarkingAllRead) return
+
+    const unreadIds = (data ?? []).flatMap((notification) =>
+      notification.user_id === userId && notification.is_read !== true && notification.type !== "broadcast" && notification.id
+        ? [notification.id]
+        : [],
+    )
+    if (unreadIds.length === 0) return
+
+    setIsMarkingAllRead(true)
+    try {
+      const unreadIdSet = new Set(unreadIds)
+      const updated = (data ?? []).map((notification) =>
+        notification.id && unreadIdSet.has(notification.id)
+          ? { ...notification, is_read: true }
+          : notification,
+      )
+      await mutate(updated, { revalidate: false })
+      await mutateUnreadCount((currentCount) => Math.max(0, (currentCount ?? unreadCount) - unreadIds.length), {
+        revalidate: false,
+      })
+
+      const diagnostics = await Promise.all(unreadIds.map((notificationId) =>
+        db.markNotificationAsRead(notificationId, userId),
+      ))
+      const failedRead = diagnostics.find((diagnostic) => diagnostic.error)
+      if (failedRead?.error) throw new Error(failedRead.error.message)
+
+      const syncedUnreadCount = await db.getUnreadNotificationCount(userId)
+      await mutateUnreadCount(syncedUnreadCount, { revalidate: false })
+      window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
+        detail: { userId, unreadCount: syncedUnreadCount },
+      }))
+      toast.success("تم تعيين جميع الإشعارات كمقروءة")
+    } catch (error) {
+      await Promise.allSettled([mutate(), mutateUnreadCount()])
+      console.error("[v0] Could not mark all notifications as read:", error)
+      toast.error("تعذر تعيين جميع الإشعارات كمقروءة. حاول مرة أخرى.")
+    } finally {
+      setIsMarkingAllRead(false)
+    }
+  }, [data, isMarkingAllRead, mutate, mutateUnreadCount, unreadCount, userId])
+
   // Refresh the unread list and its badge from their database-backed fetchers together.
   const refreshNotifications = useCallback(async () => {
     await Promise.all([mutate(), mutateUnreadCount()])
@@ -182,6 +227,8 @@ export function useNotifications(userId: string, options: { includeRead?: boolea
     refreshNotifications,
     removeNotifications,
     markAsRead,
+    markAllAsRead,
+    isMarkingAllRead,
     lastReadDiagnostic,
   }
 }
