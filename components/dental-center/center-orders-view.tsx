@@ -58,6 +58,7 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
   const { user } = useAuth()
   const { t, language } = useLanguage()
   const [currentPage, setCurrentPage] = useState(1)
+  const [statusFilter, setStatusFilter] = useState<"active" | "printed">("active")
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [detailsLoading, setDetailsLoading] = useState(false)
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
@@ -68,7 +69,9 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
 
   const centerName = user?.full_name || user?.username || ""
 
-  const cacheKey = user?.id ? `center-orders-${user.id}-page-${currentPage}-${refreshKey}` : null
+  const cacheKey = user?.id
+    ? `center-orders-${user.id}-${statusFilter}-page-${currentPage}-${refreshKey}`
+    : null
   const { data, isLoading, isValidating, mutate } = useSWR(
     cacheKey,
     () =>
@@ -77,6 +80,7 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
         page: currentPage,
         pageSize: ORDERS_PER_PAGE,
         source: "dental_center",
+        statusFilter,
       }),
     {
       revalidateOnFocus: false,
@@ -186,6 +190,39 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
         </Button>
       </div>
 
+      <div
+        className="flex gap-2 rounded-xl bg-secondary/50 p-1"
+        role="group"
+        aria-label={t("center.myOrders")}
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant={statusFilter === "active" ? "default" : "ghost"}
+          aria-pressed={statusFilter === "active"}
+          className="flex-1"
+          onClick={() => {
+            setCurrentPage(1)
+            setStatusFilter("active")
+          }}
+        >
+          {t("center.openOrders")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={statusFilter === "printed" ? "default" : "ghost"}
+          aria-pressed={statusFilter === "printed"}
+          className="flex-1"
+          onClick={() => {
+            setCurrentPage(1)
+            setStatusFilter("printed")
+          }}
+        >
+          {t("center.readyOrders")}
+        </Button>
+      </div>
+
       {orders.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
@@ -193,13 +230,21 @@ export function CenterOrdersView({ refreshKey = 0, onEditOrder, onCreateOrder }:
               <Package className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="font-bold text-foreground">{t("center.noOrders")}</p>
-              <p className="text-sm text-muted-foreground">{t("center.noOrdersDescription")}</p>
+              <p className="font-bold text-foreground">
+                {statusFilter === "printed" ? t("center.noReadyOrders") : t("center.noOpenOrders")}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {statusFilter === "printed"
+                  ? t("center.noReadyOrdersDescription")
+                  : t("center.noOpenOrdersDescription")}
+              </p>
             </div>
-            <Button onClick={onCreateOrder}>
-              <Plus className="ml-2 h-4 w-4" aria-hidden="true" />
-              {t("center.createFirstOrder")}
-            </Button>
+            {statusFilter === "active" && (
+              <Button onClick={onCreateOrder}>
+                <Plus className="ml-2 h-4 w-4" aria-hidden="true" />
+                {t("center.createFirstOrder")}
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
