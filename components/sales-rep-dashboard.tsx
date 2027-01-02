@@ -50,7 +50,7 @@ export function SalesRepDashboard() {
   const { user, logout, checkUserStatus } = useAuth()
   const { t } = useLanguage()
   const [activeTab, setActiveTabState] = useState<SalesRepTab>("create-order")
-  const { unreadCount, unreadMessages } = useNotifications(user?.id || "")
+  const { unreadCount, unreadMessages } = useNotifications(user?.id || "", { includeRead: true })
   const { theme, setTheme } = useTheme()
   const { navigateToTab } = useTabHistory<SalesRepTab>({
     variant: "sales-rep",
