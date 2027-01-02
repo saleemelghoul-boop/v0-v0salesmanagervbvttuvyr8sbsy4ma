@@ -34,7 +34,19 @@ export function useNotifications(userId: string) {
   const notifications = (data ?? []).filter(
     (notification) => notification.user_id === userId && notification.type !== "broadcast",
   )
-  const unreadCount = notifications.filter((notification) => !notification.is_read).length
+  const listUnreadCount = notifications.filter((notification) => !notification.is_read).length
+  const { data: persistedUnreadCount, mutate: mutateUnreadCount } = useSWR(
+    userId ? `notification-count-${userId}` : null,
+    () => db.getUnreadNotificationCount(userId),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      dedupingInterval: 60000,
+      errorRetryCount: 1,
+      refreshInterval: 120000,
+    },
+  )
+  const unreadCount = persistedUnreadCount ?? listUnreadCount
 
   const markAsRead = useCallback(async (notificationId: string) => {
     const current = data ?? []
@@ -45,6 +57,9 @@ export function useNotifications(userId: string) {
       item.id === notificationId ? { ...item, is_read: true } : item,
     )
     await mutate(updated, { revalidate: false })
+    await mutateUnreadCount((currentCount) => Math.max(0, (currentCount ?? unreadCount) - 1), {
+      revalidate: false,
+    })
 
     const event = new CustomEvent("foramen:notifications-updated", {
       detail: { userId, notificationId, isRead: true },
@@ -55,6 +70,7 @@ export function useNotifications(userId: string) {
       await db.markNotificationAsRead(notificationId, userId)
     } catch (error) {
       await mutate(current, { revalidate: false })
+      await mutateUnreadCount(unreadCount, { revalidate: false })
       window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
         detail: { userId, notificationId, isRead: false },
       }))
@@ -66,6 +82,7 @@ export function useNotifications(userId: string) {
 
     try {
       const syncedUnreadCount = await db.getUnreadNotificationCount(userId)
+      await mutateUnreadCount(syncedUnreadCount, { revalidate: false })
       window.dispatchEvent(new CustomEvent("foramen:notifications-updated", {
         detail: { userId, notificationId, isRead: true, unreadCount: syncedUnreadCount },
       }))
@@ -74,14 +91,17 @@ export function useNotifications(userId: string) {
       console.error("[v0] Could not sync unread notification count:", error)
       toast.error(`تم حفظ القراءة، لكن تعذرت مزامنة عدّاد الإشعارات: ${message}`)
     }
-  }, [data, mutate, userId])
+  }, [data, mutate, mutateUnreadCount, unreadCount, userId])
 
   // Refresh function
   const refreshNotifications = useCallback(() => mutate(), [mutate])
 
   useEffect(() => {
     const handleUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<{ userId?: string; notificationId?: string; isRead?: boolean }>).detail
+      const detail = (event as CustomEvent<{ userId?: string; notificationId?: string; isRead?: boolean; unreadCount?: number }>).detail
+      if (typeof detail?.unreadCount === "number" && Number.isFinite(detail.unreadCount) && detail.userId === userId) {
+        void mutateUnreadCount(detail.unreadCount, { revalidate: false })
+      }
       if (!detail?.notificationId || detail.userId !== userId || typeof detail.isRead !== "boolean") {
         void mutate()
         return
@@ -95,7 +115,7 @@ export function useNotifications(userId: string) {
     }
     window.addEventListener("foramen:notifications-updated", handleUpdated)
     return () => window.removeEventListener("foramen:notifications-updated", handleUpdated)
-  }, [mutate, userId])
+  }, [mutate, mutateUnreadCount, userId])
 
   // Set app badge
   useEffect(() => {

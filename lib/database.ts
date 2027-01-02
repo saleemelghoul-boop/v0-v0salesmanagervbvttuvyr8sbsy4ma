@@ -1441,7 +1441,7 @@ class Database {
       .update({ is_read: true })
       .eq("id", notificationId)
       .eq("user_id", userId)
-      .select("id")
+      .select("id, is_read")
       .maybeSingle()
 
     if (error) {
@@ -1449,7 +1449,7 @@ class Database {
       throw error
     }
 
-    if (!data) {
+    if (!data || data.is_read !== true) {
       const notFoundError = new Error("Notification was not found or could not be updated")
       console.error("[v0] Error marking notification as read:", notFoundError)
       throw notFoundError
