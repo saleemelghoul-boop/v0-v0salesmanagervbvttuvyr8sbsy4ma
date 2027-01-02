@@ -1,6 +1,6 @@
 "use client"
 
-import { Users, Package, ShoppingCart, Bell, MessageSquare, Settings, Wallet, Landmark, BookOpen } from "lucide-react"
+import { Users, Package, ShoppingCart, Bell, Settings, Landmark } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/lib/language-context"
 
@@ -38,7 +38,6 @@ export function BottomNav({
   variant,
   hasFullPermission = true,
   unreadNotifications = 0,
-  unreadMessages = 0,
   onOpenManagement,
 }: BottomNavProps) {
   const { t, language } = useLanguage()
@@ -53,6 +52,8 @@ export function BottomNav({
     "admins",
     "centers",
     "advances",
+    "products",
+    "broadcast",
   ].includes(activeTab)
 
   const adminTabs = [
@@ -60,10 +61,7 @@ export function BottomNav({
     { id: "notifications", label: language === "ar" ? "الإشعارات" : "Notifications", icon: Bell, badge: unreadNotifications },
     ...(hasFullPermission
       ? [
-          { id: "products", label: t("admin.draft"), icon: BookOpen },
-          { id: "broadcast", label: t("admin.messages"), icon: MessageSquare, badge: unreadMessages },
           { id: "bank_transfers", label: language === "ar" ? "الحوالات" : "Transfers", icon: Landmark },
-          { id: "advances", label: t("admin.advances"), icon: Wallet },
           { id: "management", label: language === "ar" ? "الإدارة" : "Management", icon: Settings },
         ]
       : []),

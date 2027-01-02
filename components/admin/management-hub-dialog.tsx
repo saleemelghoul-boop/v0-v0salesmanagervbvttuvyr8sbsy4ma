@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 import type { LucideIcon } from "lucide-react"
 import {
   BarChart3,
+  BookOpen,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   LayoutGrid,
   Megaphone,
   MessageCircle,
+  MessageSquare,
   ShieldCheck,
   Target,
   Users,
@@ -44,6 +46,8 @@ export type ManagementHubTab =
   | "admins"
   | "centers"
   | "advances"
+  | "products"
+  | "broadcast"
 
 interface ManagementHubDialogProps {
   open: boolean
@@ -123,6 +127,7 @@ const HUB_GROUPS: HubGroup[] = [
       { tab: "stats", labelKey: "admin.stats", descriptionKey: "hub.statsDescription", icon: BarChart3 },
       { tab: "targets", labelKey: "admin.targets", descriptionKey: "hub.targetsDescription", icon: Target },
       { tab: "reps", labelKey: "admin.reps", descriptionKey: "hub.repsDescription", icon: Users },
+      { tab: "products", labelKey: "admin.draft", descriptionKey: "hub.draftDescription", icon: BookOpen },
       { tab: "advances", labelKey: "admin.advances", descriptionKey: "hub.advancesDescription", icon: Wallet },
     ],
   },
@@ -139,6 +144,7 @@ const HUB_GROUPS: HubGroup[] = [
     currentIconClass: "bg-violet-500/20 text-violet-800 dark:text-violet-200",
     chevronClass: "group-hover:text-violet-700 dark:group-hover:text-violet-300",
     items: [
+      { tab: "broadcast", labelKey: "admin.messages", descriptionKey: "hub.messagesDescription", icon: MessageSquare },
       { tab: "admins", labelKey: "admin.admins", descriptionKey: "hub.adminsDescription", icon: ShieldCheck },
       { tab: "centers", labelKey: "center.adminNav", descriptionKey: "hub.centersDescription", icon: Building2 },
     ],
